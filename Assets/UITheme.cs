@@ -1,42 +1,15 @@
 using UnityEngine;
-using UnityEngine.UI;
-using TMPro;
 
 /// <summary>
-/// Automatically applies colors from a UITheme asset to UI components.
+/// A ScriptableObject that holds the color palette for the application's UI theme.
+/// Create instances via Assets > Create > UI > Theme.
 /// </summary>
-public class ThemeApplier : MonoBehaviour
+[CreateAssetMenu(fileName = "NewTheme", menuName = "UI/Theme")]
+public class UITheme : ScriptableObject
 {
-	public UITheme theme;
-
-	public enum Role { Primary, Secondary, Background, TextPrimary, TextOnPrimary }
-	public Role role;
-
-	void Start()
-	{
-		ApplyTheme();
-	}
-
-	public void ApplyTheme()
-	{
-		if (theme == null) return;
-
-		Color targetColor = role switch
-		{
-			Role.Primary => theme.primaryColor,
-			Role.Secondary => theme.secondaryColor,
-			Role.Background => theme.backgroundColor,
-			Role.TextPrimary => theme.textPrimary,
-			Role.TextOnPrimary => theme.textOnPrimary,
-			_ => Color.white
-		};
-
-		// Apply to Image (Buttons, Panels)
-		Image img = GetComponent<Image>();
-		if (img != null) img.color = targetColor;
-
-		// Apply to Text (TMP)
-		TextMeshProUGUI txt = GetComponent<TextMeshProUGUI>();
-		if (txt != null) txt.color = targetColor;
-	}
+	public Color primaryColor = new Color(0.2f, 0.4f, 0.8f);
+	public Color secondaryColor = new Color(0.3f, 0.6f, 0.9f);
+	public Color backgroundColor = new Color(0.1f, 0.1f, 0.15f);
+	public Color textPrimary = Color.white;
+	public Color textOnPrimary = Color.white;
 }
