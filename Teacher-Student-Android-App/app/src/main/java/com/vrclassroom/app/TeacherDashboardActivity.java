@@ -66,9 +66,9 @@ public class TeacherDashboardActivity extends AppCompatActivity {
 
             // Navigate back to LoginActivity and clear the entire back stack
             Intent intent = new Intent(TeacherDashboardActivity.this,
-                                       LoginActivity.class);
+                    LoginActivity.class);
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK
-                          | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                    | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             startActivity(intent);
             finish();
         });

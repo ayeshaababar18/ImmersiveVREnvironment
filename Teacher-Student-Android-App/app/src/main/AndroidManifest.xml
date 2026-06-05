@@ -55,6 +55,20 @@
             android:name=".StudentHomeActivity"
             android:exported="false" />
 
+        <!-- ============================================================= -->
+        <!-- ForgotPasswordActivity — Password reset screen                 -->
+        <!-- ============================================================= -->
+        <activity
+            android:name=".ForgotPasswordActivity"
+            android:exported="false" />
+
+        <!-- ============================================================= -->
+        <!-- ProfileEditActivity — Edit display name                        -->
+        <!-- ============================================================= -->
+        <activity
+            android:name=".ProfileEditActivity"
+            android:exported="false" />
+
     </application>
 
 </manifest>

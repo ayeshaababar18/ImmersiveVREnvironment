@@ -33,6 +33,7 @@ public class StudentHomeActivity extends AppCompatActivity {
     private FirebaseAuth mAuth;
 
     private TextView tvWelcome;
+    private MaterialButton btnEditProfile;
     private MaterialButton btnLogout;
 
     // =========================================================================
@@ -49,6 +50,7 @@ public class StudentHomeActivity extends AppCompatActivity {
 
         // Bind UI elements
         tvWelcome = findViewById(R.id.tvWelcome);
+        btnEditProfile = findViewById(R.id.btnEditProfile);
         btnLogout = findViewById(R.id.btnLogout);
 
         // Display the student's email in the welcome message
@@ -58,6 +60,11 @@ public class StudentHomeActivity extends AppCompatActivity {
                     + "\n" + currentUser.getEmail();
             tvWelcome.setText(welcomeText);
         }
+
+        // EDIT PROFILE: Navigate to ProfileEditActivity
+        btnEditProfile.setOnClickListener(v -> {
+            startActivity(new Intent(StudentHomeActivity.this, ProfileEditActivity.class));
+        });
 
         // LOGOUT: Sign out and return to the login screen
         btnLogout.setOnClickListener(v -> {

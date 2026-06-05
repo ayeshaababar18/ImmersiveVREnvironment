@@ -49,4 +49,24 @@
     <!-- ============== General ============== -->
     <string name="loading">Please wait…</string>
     <string name="error_role_not_found">User role not found. Please contact support.</string>
+    <!-- ============== Login Screen Additions ============== -->
+    <string name="link_forgot_password">Forgot Password?</string>
+
+    <!-- ============== Forgot Password Screen ============== -->
+    <string name="forgot_password_title">Reset Password</string>
+    <string name="forgot_password_subtitle">Enter your email to receive a reset link</string>
+    <string name="btn_send_reset_link">Send Reset Link</string>
+    <string name="link_back_to_login">Back to <b>Login</b></string>
+    <string name="reset_link_sent">Password reset email sent!</string>
+    <string name="reset_link_failed">Failed to send reset email: %1$s</string>
+
+    <!-- ============== Profile Edit Screen ============== -->
+    <string name="profile_edit_title">Edit Profile</string>
+    <string name="hint_display_name">Display Name</string>
+    <string name="btn_edit_profile">Edit Profile</string>
+    <string name="btn_save_profile">Save Changes</string>
+    <string name="profile_save_success">Profile updated successfully!</string>
+    <string name="profile_save_failed">Failed to update profile: %1$s</string>
+    <string name="profile_load_failed">Failed to load profile data: %1$s</string>
+    <string name="error_empty_display_name">Please enter a display name</string>
 </resources>

@@ -53,6 +53,7 @@ public class LoginActivity extends AppCompatActivity {
     private MaterialButton btnLogin;
     private ProgressBar progressBar;
     private TextView tvRegisterLink;
+    private TextView tvForgotPassword;
 
     // =========================================================================
     // Lifecycle
@@ -95,13 +96,14 @@ public class LoginActivity extends AppCompatActivity {
      * Called once during onCreate().
      */
     private void initViews() {
-        tilEmail        = findViewById(R.id.tilEmail);
-        tilPassword     = findViewById(R.id.tilPassword);
-        etEmail         = findViewById(R.id.etEmail);
-        etPassword      = findViewById(R.id.etPassword);
-        btnLogin        = findViewById(R.id.btnLogin);
-        progressBar     = findViewById(R.id.progressBar);
-        tvRegisterLink  = findViewById(R.id.tvRegisterLink);
+        tilEmail         = findViewById(R.id.tilEmail);
+        tilPassword      = findViewById(R.id.tilPassword);
+        etEmail          = findViewById(R.id.etEmail);
+        etPassword       = findViewById(R.id.etPassword);
+        btnLogin         = findViewById(R.id.btnLogin);
+        progressBar      = findViewById(R.id.progressBar);
+        tvRegisterLink   = findViewById(R.id.tvRegisterLink);
+        tvForgotPassword = findViewById(R.id.tvForgotPassword);
     }
 
     // =========================================================================
@@ -120,6 +122,11 @@ public class LoginActivity extends AppCompatActivity {
         tvRegisterLink.setOnClickListener(v -> {
             startActivity(new Intent(LoginActivity.this, RegisterActivity.class));
             finish(); // Remove login from back stack to prevent confusing navigation
+        });
+
+        // FORGOT PASSWORD LINK: Navigate to ForgotPasswordActivity
+        tvForgotPassword.setOnClickListener(v -> {
+            startActivity(new Intent(LoginActivity.this, ForgotPasswordActivity.class));
         });
     }
 
