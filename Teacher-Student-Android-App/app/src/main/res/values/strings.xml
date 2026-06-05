@@ -76,4 +76,12 @@
     <string name="code_generated_success">Room Code generated successfully!</string>
     <string name="code_generation_failed">Failed to save session: %1$s</string>
     <string name="label_room_code">Your Session Code</string>
+
+    <!-- ============== Intent Bridge & Mute All ============== -->
+    <string name="switch_mute_all">Mute All Students</string>
+    <string name="btn_launch_vr">Launch VR Classroom</string>
+    <string name="error_no_code_generated">Please generate a room code first.</string>
+    <string name="error_unity_app_not_installed">Unity VR App is not installed on this device!</string>
+    <string name="mute_status_updated">Mute status updated</string>
+    <string name="mute_status_failed">Failed to update mute status</string>
 </resources>

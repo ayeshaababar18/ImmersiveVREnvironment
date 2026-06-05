@@ -17,13 +17,14 @@ package com.vrclassroom.app;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.TextView;
-
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.DatabaseReference;
@@ -41,9 +42,11 @@ public class TeacherDashboardActivity extends AppCompatActivity {
 
     private FirebaseAuth mAuth;
     private DatabaseReference mDatabase;
+    private String currentRoomCode = null;
 
     private TextView tvWelcome, tvRoomCode;
-    private MaterialButton btnGenerateCode, btnLogout;
+    private MaterialButton btnGenerateCode, btnLaunchVr, btnLogout;
+    private SwitchMaterial switchMuteAll;
 
     // =========================================================================
     // Lifecycle
@@ -62,6 +65,8 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         tvWelcome = findViewById(R.id.tvWelcome);
         tvRoomCode = findViewById(R.id.tvRoomCode);
         btnGenerateCode = findViewById(R.id.btnGenerateCode);
+        btnLaunchVr = findViewById(R.id.btnLaunchVr);
+        switchMuteAll = findViewById(R.id.switchMuteAll);
         btnLogout = findViewById(R.id.btnLogout);
 
         // Display the teacher's email in the welcome message
@@ -74,6 +79,18 @@ public class TeacherDashboardActivity extends AppCompatActivity {
 
         // GENERATE CODE: Create a new session
         btnGenerateCode.setOnClickListener(v -> generateRoomCode());
+
+        // MUTE ALL: Update Firebase database when toggled
+        switchMuteAll.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (currentRoomCode != null) {
+                mDatabase.child("sessions").child(currentRoomCode).child("isMuted")
+                        .setValue(isChecked)
+                        .addOnFailureListener(e -> Toast.makeText(this, R.string.mute_status_failed, Toast.LENGTH_SHORT).show());
+            }
+        });
+
+        // LAUNCH VR: Send intent to Unity App
+        btnLaunchVr.setOnClickListener(v -> launchUnityApp());
 
         // LOGOUT: Sign out and return to the login screen
         btnLogout.setOnClickListener(v -> {
@@ -108,6 +125,7 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         Map<String, Object> sessionData = new HashMap<>();
         sessionData.put("teacherId", currentUser.getUid());
         sessionData.put("status", "waiting");
+        sessionData.put("isMuted", false);
         sessionData.put("createdAt", System.currentTimeMillis());
 
         // Save to Firebase at /sessions/{roomCodeStr}
@@ -116,7 +134,13 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                 .addOnCompleteListener(task -> {
                     btnGenerateCode.setEnabled(true);
                     if (task.isSuccessful()) {
+                        currentRoomCode = roomCodeStr;
                         tvRoomCode.setText(roomCodeStr);
+                        
+                        // Reveal In-Session Controls and Intent Bridge
+                        switchMuteAll.setVisibility(View.VISIBLE);
+                        btnLaunchVr.setVisibility(View.VISIBLE);
+                        
                         Toast.makeText(this, R.string.code_generated_success, Toast.LENGTH_SHORT).show();
                     } else {
                         tvRoomCode.setText(R.string.default_room_code);
@@ -124,5 +148,28 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                         Toast.makeText(this, getString(R.string.code_generation_failed, errorMsg), Toast.LENGTH_LONG).show();
                     }
                 });
+    }
+
+    // =========================================================================
+    // Unity Intent Bridge
+    // =========================================================================
+
+    private void launchUnityApp() {
+        if (currentRoomCode == null) {
+            Toast.makeText(this, R.string.error_no_code_generated, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        // Use the agreed-upon package name for the Unity application
+        Intent launchIntent = getPackageManager().getLaunchIntentForPackage("com.fyp.vrclassroom3d");
+        
+        if (launchIntent != null) {
+            // Pass the 6-digit room code to Unity
+            launchIntent.putExtra("ROOM_CODE", currentRoomCode);
+            startActivity(launchIntent);
+        } else {
+            // Unity app is not installed on this device
+            Toast.makeText(this, R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
+        }
     }
 }
