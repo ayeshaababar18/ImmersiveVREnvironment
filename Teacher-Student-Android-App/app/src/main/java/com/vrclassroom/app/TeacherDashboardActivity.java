@@ -19,11 +19,19 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.widget.TextView;
 
+import android.widget.Toast;
+
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.database.DatabaseReference;
+import com.google.firebase.database.FirebaseDatabase;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Random;
 
 public class TeacherDashboardActivity extends AppCompatActivity {
 
@@ -32,9 +40,10 @@ public class TeacherDashboardActivity extends AppCompatActivity {
     // =========================================================================
 
     private FirebaseAuth mAuth;
+    private DatabaseReference mDatabase;
 
-    private TextView tvWelcome;
-    private MaterialButton btnLogout;
+    private TextView tvWelcome, tvRoomCode;
+    private MaterialButton btnGenerateCode, btnLogout;
 
     // =========================================================================
     // Lifecycle
@@ -45,11 +54,14 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_teacher_dashboard);
 
-        // Initialize Firebase Auth
+        // Initialize Firebase Auth & DB
         mAuth = FirebaseAuth.getInstance();
+        mDatabase = FirebaseDatabase.getInstance().getReference();
 
         // Bind UI elements
         tvWelcome = findViewById(R.id.tvWelcome);
+        tvRoomCode = findViewById(R.id.tvRoomCode);
+        btnGenerateCode = findViewById(R.id.btnGenerateCode);
         btnLogout = findViewById(R.id.btnLogout);
 
         // Display the teacher's email in the welcome message
@@ -59,6 +71,9 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                     + "\n" + currentUser.getEmail();
             tvWelcome.setText(welcomeText);
         }
+
+        // GENERATE CODE: Create a new session
+        btnGenerateCode.setOnClickListener(v -> generateRoomCode());
 
         // LOGOUT: Sign out and return to the login screen
         btnLogout.setOnClickListener(v -> {
@@ -72,5 +87,42 @@ public class TeacherDashboardActivity extends AppCompatActivity {
             startActivity(intent);
             finish();
         });
+    }
+
+    // =========================================================================
+    // Room Code Generation
+    // =========================================================================
+
+    private void generateRoomCode() {
+        FirebaseUser currentUser = mAuth.getCurrentUser();
+        if (currentUser == null) return;
+
+        btnGenerateCode.setEnabled(false);
+        tvRoomCode.setText(R.string.loading);
+
+        // Generate a random 6-digit code (100000 to 999999)
+        int randomCode = 100000 + new Random().nextInt(900000);
+        String roomCodeStr = String.valueOf(randomCode);
+
+        // Prepare session data
+        Map<String, Object> sessionData = new HashMap<>();
+        sessionData.put("teacherId", currentUser.getUid());
+        sessionData.put("status", "waiting");
+        sessionData.put("createdAt", System.currentTimeMillis());
+
+        // Save to Firebase at /sessions/{roomCodeStr}
+        mDatabase.child("sessions").child(roomCodeStr)
+                .setValue(sessionData)
+                .addOnCompleteListener(task -> {
+                    btnGenerateCode.setEnabled(true);
+                    if (task.isSuccessful()) {
+                        tvRoomCode.setText(roomCodeStr);
+                        Toast.makeText(this, R.string.code_generated_success, Toast.LENGTH_SHORT).show();
+                    } else {
+                        tvRoomCode.setText(R.string.default_room_code);
+                        String errorMsg = task.getException() != null ? task.getException().getMessage() : "Unknown error";
+                        Toast.makeText(this, getString(R.string.code_generation_failed, errorMsg), Toast.LENGTH_LONG).show();
+                    }
+                });
     }
 }

@@ -69,4 +69,11 @@
     <string name="profile_save_failed">Failed to update profile: %1$s</string>
     <string name="profile_load_failed">Failed to load profile data: %1$s</string>
     <string name="error_empty_display_name">Please enter a display name</string>
+
+    <!-- ============== Generate Room Code ============== -->
+    <string name="default_room_code">------</string>
+    <string name="btn_generate_code">Generate Room Code</string>
+    <string name="code_generated_success">Room Code generated successfully!</string>
+    <string name="code_generation_failed">Failed to save session: %1$s</string>
+    <string name="label_room_code">Your Session Code</string>
 </resources>
