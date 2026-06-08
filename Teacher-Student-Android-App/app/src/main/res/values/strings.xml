@@ -46,6 +46,17 @@
     <string name="welcome_student">Welcome, Student!</string>
     <string name="student_placeholder">Your session keypad and tools will appear here.</string>
 
+    <!-- ============== Join Session ============== -->
+    <string name="btn_join_session">Join Session</string>
+    <string name="join_session_title">Join Session</string>
+    <string name="hint_room_code">Enter 6-digit Room Code</string>
+    <string name="btn_join">Join</string>
+    <string name="error_invalid_room_code">Please enter a valid 6-digit room code</string>
+    <string name="error_room_not_found">Room code not found</string>
+    <string name="error_not_authenticated">You must be logged in to join a session</string>
+    <string name="error_join_failed">Failed to join session</string>
+    <string name="error_db">Database error occurred</string>
+
     <!-- ============== General ============== -->
     <string name="loading">Please wait…</string>
     <string name="error_role_not_found">User role not found. Please contact support.</string>

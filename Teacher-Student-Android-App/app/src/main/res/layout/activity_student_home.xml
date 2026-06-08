@@ -67,6 +67,20 @@
         app:layout_constraintEnd_toEndOf="parent"
         android:layout_marginBottom="16dp" />
 
+    <!-- Join Session Button -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnJoinSession"
+        android:layout_width="0dp"
+        android:layout_height="56dp"
+        android:text="@string/btn_join_session"
+        android:textSize="16sp"
+        android:textAllCaps="false"
+        app:cornerRadius="12dp"
+        app:layout_constraintBottom_toTopOf="@id/btnEditProfile"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        android:layout_marginBottom="16dp" />
+
     <!-- Logout Button -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnLogout"

@@ -34,6 +34,7 @@ public class StudentHomeActivity extends AppCompatActivity {
 
     private TextView tvWelcome;
     private MaterialButton btnEditProfile;
+    private MaterialButton btnJoinSession;
     private MaterialButton btnLogout;
 
     // =========================================================================
@@ -51,6 +52,7 @@ public class StudentHomeActivity extends AppCompatActivity {
         // Bind UI elements
         tvWelcome = findViewById(R.id.tvWelcome);
         btnEditProfile = findViewById(R.id.btnEditProfile);
+        btnJoinSession = findViewById(R.id.btnJoinSession);
         btnLogout = findViewById(R.id.btnLogout);
 
         // Display the student's email in the welcome message
@@ -64,6 +66,11 @@ public class StudentHomeActivity extends AppCompatActivity {
         // EDIT PROFILE: Navigate to ProfileEditActivity
         btnEditProfile.setOnClickListener(v -> {
             startActivity(new Intent(StudentHomeActivity.this, ProfileEditActivity.class));
+        });
+
+        // JOIN SESSION: Navigate to JoinSessionActivity
+        btnJoinSession.setOnClickListener(v -> {
+            startActivity(new Intent(StudentHomeActivity.this, JoinSessionActivity.class));
         });
 
         // LOGOUT: Sign out and return to the login screen
