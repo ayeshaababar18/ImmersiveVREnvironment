@@ -21,6 +21,7 @@ import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.button.MaterialButton;
@@ -47,6 +48,10 @@ public class TeacherDashboardActivity extends AppCompatActivity {
     private TextView tvWelcome, tvRoomCode;
     private MaterialButton btnGenerateCode, btnLaunchVr, btnLogout;
     private SwitchMaterial switchMuteAll;
+    private android.widget.LinearLayout llParticipants;
+    private TextView tvParticipantsLabel;
+    private com.google.firebase.database.DatabaseReference participantsRef;
+    private com.google.firebase.database.ValueEventListener participantsListener;
 
     // =========================================================================
     // Lifecycle
@@ -67,6 +72,8 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         btnGenerateCode = findViewById(R.id.btnGenerateCode);
         btnLaunchVr = findViewById(R.id.btnLaunchVr);
         switchMuteAll = findViewById(R.id.switchMuteAll);
+        tvParticipantsLabel = findViewById(R.id.tvParticipantsLabel);
+        llParticipants = findViewById(R.id.llParticipants);
         btnLogout = findViewById(R.id.btnLogout);
 
         // Display the teacher's email in the welcome message
@@ -83,8 +90,19 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         // MUTE ALL: Update Firebase database when toggled
         switchMuteAll.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (currentRoomCode != null) {
-                mDatabase.child("sessions").child(currentRoomCode).child("isMuted")
-                        .setValue(isChecked)
+                Map<String, Object> updates = new HashMap<>();
+                updates.put("isMuted", isChecked);
+                if (isChecked) {
+                    FirebaseUser user = mAuth.getCurrentUser();
+                    updates.put("mutedBy", user != null ? user.getUid() : "");
+                    updates.put("mutedAt", System.currentTimeMillis());
+                } else {
+                    updates.put("mutedBy", null);
+                    updates.put("mutedAt", null);
+                }
+
+                mDatabase.child("sessions").child(currentRoomCode)
+                        .updateChildren(updates)
                         .addOnFailureListener(e -> Toast.makeText(this, R.string.mute_status_failed, Toast.LENGTH_SHORT).show());
             }
         });
@@ -126,6 +144,8 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         sessionData.put("teacherId", currentUser.getUid());
         sessionData.put("status", "waiting");
         sessionData.put("isMuted", false);
+        // Initialize participants as an empty map
+        sessionData.put("participants", new HashMap<>());
         sessionData.put("createdAt", System.currentTimeMillis());
 
         // Save to Firebase at /sessions/{roomCodeStr}
@@ -140,6 +160,11 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                         // Reveal In-Session Controls and Intent Bridge
                         switchMuteAll.setVisibility(View.VISIBLE);
                         btnLaunchVr.setVisibility(View.VISIBLE);
+                        tvParticipantsLabel.setVisibility(View.VISIBLE);
+                        llParticipants.setVisibility(View.VISIBLE);
+
+                        // Attach participants listener to update roster UI
+                        attachParticipantsListener(currentRoomCode);
                         
                         Toast.makeText(this, R.string.code_generated_success, Toast.LENGTH_SHORT).show();
                     } else {
@@ -148,6 +173,39 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                         Toast.makeText(this, getString(R.string.code_generation_failed, errorMsg), Toast.LENGTH_LONG).show();
                     }
                 });
+    }
+
+    private void attachParticipantsListener(String roomCode) {
+        if (participantsRef != null && participantsListener != null) {
+            participantsRef.removeEventListener(participantsListener);
+        }
+        participantsRef = mDatabase.child("sessions").child(roomCode).child("participants");
+        participantsListener = new com.google.firebase.database.ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull com.google.firebase.database.DataSnapshot snapshot) {
+                llParticipants.removeAllViews();
+                for (com.google.firebase.database.DataSnapshot child : snapshot.getChildren()) {
+                    String name = child.child("displayName").getValue(String.class);
+                    Boolean isMuted = child.child("isMuted").getValue(Boolean.class);
+                    Boolean raised = child.child("raisedHand").getValue(Boolean.class);
+
+                    StringBuilder line = new StringBuilder();
+                    line.append(name != null ? name : "(unknown)");
+                    if (isMuted != null && isMuted) line.append(" — muted");
+                    if (raised != null && raised) line.append(" — raised hand");
+
+                    TextView tv = new TextView(TeacherDashboardActivity.this);
+                    tv.setText(line.toString());
+                    tv.setTextSize(16f);
+                    tv.setPadding(8,8,8,8);
+                    llParticipants.addView(tv);
+                }
+            }
+
+            @Override
+            public void onCancelled(@NonNull com.google.firebase.database.DatabaseError error) { }
+        };
+        participantsRef.addValueEventListener(participantsListener);
     }
 
     // =========================================================================
@@ -170,6 +228,14 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         } else {
             // Unity app is not installed on this device
             Toast.makeText(this, R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (participantsRef != null && participantsListener != null) {
+            participantsRef.removeEventListener(participantsListener);
         }
     }
 }

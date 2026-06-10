@@ -69,6 +69,11 @@
             android:name=".ProfileEditActivity"
             android:exported="false" />
 
+        <!-- JoinSessionActivity — Enter 6-digit room code and join session -->
+        <activity
+            android:name=".JoinSessionActivity"
+            android:exported="false" />
+
     </application>
 
 </manifest>
