@@ -126,7 +126,12 @@ public class LoginActivity extends AppCompatActivity {
 
         // FORGOT PASSWORD LINK: Navigate to ForgotPasswordActivity
         tvForgotPassword.setOnClickListener(v -> {
-            startActivity(new Intent(LoginActivity.this, ForgotPasswordActivity.class));
+            Intent intent = new Intent(LoginActivity.this, ForgotPasswordActivity.class);
+            String email = etEmail.getText() != null ? etEmail.getText().toString().trim() : "";
+            if (!TextUtils.isEmpty(email)) {
+                intent.putExtra(ForgotPasswordActivity.EXTRA_EMAIL, email);
+            }
+            startActivity(intent);
         });
     }
 

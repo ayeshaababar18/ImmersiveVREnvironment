@@ -35,6 +35,7 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.UserProfileChangeRequest;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 
@@ -54,8 +55,8 @@ public class RegisterActivity extends AppCompatActivity {
     private DatabaseReference mDatabase;
 
     // UI elements
-    private TextInputLayout tilEmail, tilPassword, tilConfirmPassword;
-    private TextInputEditText etEmail, etPassword, etConfirmPassword;
+    private TextInputLayout tilFullName, tilEmail, tilPassword, tilConfirmPassword;
+    private TextInputEditText etFullName, etEmail, etPassword, etConfirmPassword;
     private RadioGroup rgRole;
     private MaterialButton btnRegister;
     private ProgressBar progressBar;
@@ -89,9 +90,11 @@ public class RegisterActivity extends AppCompatActivity {
      * Binds all UI elements from the XML layout to Java fields.
      */
     private void initViews() {
+        tilFullName         = findViewById(R.id.tilFullName);
         tilEmail            = findViewById(R.id.tilEmail);
         tilPassword         = findViewById(R.id.tilPassword);
         tilConfirmPassword  = findViewById(R.id.tilConfirmPassword);
+        etFullName          = findViewById(R.id.etFullName);
         etEmail             = findViewById(R.id.etEmail);
         etPassword          = findViewById(R.id.etPassword);
         etConfirmPassword   = findViewById(R.id.etConfirmPassword);
@@ -125,59 +128,68 @@ public class RegisterActivity extends AppCompatActivity {
     // =========================================================================
 
     /**
-     * Validates all input fields (email, password, confirm password, role),
+    * Validates all input fields (full name, email, password, confirm password, role),
      * then creates a new user via Firebase Auth. On success, writes the
-     * user's profile (email + role) to the Realtime Database.
+    * user's profile (full name + email + role) to the Realtime Database.
      */
     private void attemptRegistration() {
         // Clear any previous error states
+        tilFullName.setError(null);
         tilEmail.setError(null);
         tilPassword.setError(null);
         tilConfirmPassword.setError(null);
 
         // Read input values
+        String fullName         = etFullName.getText().toString().trim();
         String email           = etEmail.getText().toString().trim();
         String password        = etPassword.getText().toString().trim();
         String confirmPassword = etConfirmPassword.getText().toString().trim();
 
         // ---- INPUT VALIDATION ----
 
-        // 1. Email must not be empty
+        // 1. Full name must not be empty
+        if (TextUtils.isEmpty(fullName)) {
+            tilFullName.setError(getString(R.string.error_empty_full_name));
+            etFullName.requestFocus();
+            return;
+        }
+
+        // 2. Email must not be empty
         if (TextUtils.isEmpty(email)) {
             tilEmail.setError(getString(R.string.error_empty_email));
             etEmail.requestFocus();
             return;
         }
 
-        // 2. Email must be a valid format
+        // 3. Email must be a valid format
         if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
             tilEmail.setError(getString(R.string.error_invalid_email));
             etEmail.requestFocus();
             return;
         }
 
-        // 3. Password must not be empty
+        // 4. Password must not be empty
         if (TextUtils.isEmpty(password)) {
             tilPassword.setError(getString(R.string.error_empty_password));
             etPassword.requestFocus();
             return;
         }
 
-        // 4. Password must be at least 6 characters (Firebase minimum)
+        // 5. Password must be at least 6 characters (Firebase minimum)
         if (password.length() < 6) {
             tilPassword.setError(getString(R.string.error_password_short));
             etPassword.requestFocus();
             return;
         }
 
-        // 5. Confirm password must match
+        // 6. Confirm password must match
         if (!password.equals(confirmPassword)) {
             tilConfirmPassword.setError(getString(R.string.error_password_mismatch));
             etConfirmPassword.requestFocus();
             return;
         }
 
-        // 6. A role must be selected
+        // 7. A role must be selected
         int selectedRoleId = rgRole.getCheckedRadioButtonId();
         if (selectedRoleId == -1) {
             // No radio button is selected
@@ -201,7 +213,11 @@ public class RegisterActivity extends AppCompatActivity {
                     // Account created in Firebase Auth — now save profile to DB
                     FirebaseUser user = mAuth.getCurrentUser();
                     if (user != null) {
-                        saveUserToDatabase(user.getUid(), email, role);
+                        UserProfileChangeRequest profileUpdates = new UserProfileChangeRequest.Builder()
+                            .setDisplayName(fullName)
+                            .build();
+                        user.updateProfile(profileUpdates)
+                            .addOnCompleteListener(profileTask -> saveUserToDatabase(user.getUid(), fullName, email, role));
                     }
                 } else {
                     // Registration failed — show the Firebase error message
@@ -226,16 +242,19 @@ public class RegisterActivity extends AppCompatActivity {
      * Database structure created:
      *   users/
      *     {uid}/
-     *       email: "user@example.com"
+    *       fullName: "Jane Doe"
+    *       email: "user@example.com"
      *       role:  "teacher" | "student"
      *
      * @param uid   The Firebase UID assigned to the new user
+     * @param fullName The user's full name
      * @param email The user's email address
      * @param role  The selected role ("teacher" or "student")
      */
-    private void saveUserToDatabase(String uid, String email, String role) {
+    private void saveUserToDatabase(String uid, String fullName, String email, String role) {
         // Build the user profile as a Map (lightweight, no model class needed)
         Map<String, Object> userProfile = new HashMap<>();
+        userProfile.put("fullName", fullName);
         userProfile.put("email", email);
         userProfile.put("role", role);
 

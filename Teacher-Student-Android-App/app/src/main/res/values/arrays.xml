@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="profile_departments">
+        <item>Select Department</item>
+        <item>Computer Science</item>
+        <item>Software Engineering</item>
+        <item>Information Technology</item>
+        <item>Electrical Engineering</item>
+        <item>Business Administration</item>
+        <item>Mathematics</item>
+        <item>Physics</item>
+        <item>English</item>
+        <item>Other</item>
+    </string-array>
+
+    <string-array name="profile_avatar_options">
+        <item>Select Avatar</item>
+        <item>Avatar Alpha</item>
+        <item>Avatar Beta</item>
+        <item>Avatar Gamma</item>
+        <item>Avatar Delta</item>
+    </string-array>
+</resources>
