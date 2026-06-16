@@ -219,7 +219,7 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         }
 
         // Use the agreed-upon package name for the Unity application
-        Intent launchIntent = getPackageManager().getLaunchIntentForPackage("com.fyp.vrclassroom3d");
+        Intent launchIntent = getPackageManager().getLaunchIntentForPackage("com.cust.vrenvironment");
         
         if (launchIntent != null) {
             // Pass the 6-digit room code to Unity

@@ -12,7 +12,7 @@ import android.content.pm.PackageManager;
  */
 public class UnityBridge {
 
-    public static final String UNITY_PACKAGE = "com.fyp.vrclassroom3d";
+    public static final String UNITY_PACKAGE = "com.cust.vrenvironment";
     public static final String EXTRA_ROOM_CODE = "ROOM_CODE";
     public static final String EXTRA_USER_ID = "USER_ID";
 
