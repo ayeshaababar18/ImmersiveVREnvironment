@@ -10,7 +10,12 @@ namespace ImmersiveVREnvironment.Network
     public class FusionConnectionManager : MonoBehaviour, INetworkRunnerCallbacks
     {
         public NetworkRunner RunnerPrefab;
+        [Tooltip("The VRPlayer prefab with a NetworkObject attached")]
+        public NetworkPrefabRef PlayerPrefab;
+        
         private NetworkRunner _runner;
+        private Dictionary<PlayerRef, NetworkObject> _spawnedCharacters = new Dictionary<PlayerRef, NetworkObject>();
+        
         private string _currentRoomName;
         private bool _isReconnecting = false;
         private bool _isTeacher = false;
@@ -29,6 +34,21 @@ namespace ImmersiveVREnvironment.Network
             }
         }
 
+        private void Start()
+        {
+            // Automatically connect using the room code from the Android Intent
+            string roomCode = AndroidIntentReceiver.SharedRoomCode;
+            
+            // If the room code is empty (e.g. testing in Editor without Intent fallback), use a default
+            if (string.IsNullOrEmpty(roomCode))
+            {
+                roomCode = "DEFAULT_ROOM";
+            }
+            
+            // For now, defaulting isTeacher to false, but you can read this from Intent too if needed
+            StartGame(roomCode, false);
+        }
+
         public async void StartGame(string roomName, bool isTeacher)
         {
             _currentRoomName = roomName;
@@ -39,7 +59,7 @@ namespace ImmersiveVREnvironment.Network
             {
                 GameMode = isTeacher ? GameMode.Host : GameMode.Client,
                 SessionName = roomName,
-                Scene = SceneManager.GetActiveScene().buildIndex,
+                Scene = SceneRef.FromIndex(SceneManager.GetActiveScene().buildIndex),
                 SceneManager = gameObject.AddComponent<NetworkSceneManagerDefault>()
             });
 
@@ -71,8 +91,27 @@ namespace ImmersiveVREnvironment.Network
             StartGame(_currentRoomName, _isTeacher); 
         }
 
-        public void OnPlayerJoined(NetworkRunner runner, PlayerRef player) { }
-        public void OnPlayerLeft(NetworkRunner runner, PlayerRef player) { }
+        public void OnPlayerJoined(NetworkRunner runner, PlayerRef player) 
+        { 
+            if (runner.IsServer)
+            {
+                // Create a unique position for the player
+                Vector3 spawnPosition = new Vector3((player.RawEncoded%runner.Config.Simulation.PlayerCount) * 3, 1, 0);
+                NetworkObject networkPlayerObject = runner.Spawn(PlayerPrefab, spawnPosition, Quaternion.identity, player);
+                
+                // Keep track of the player avatars so we can despawn them when they leave
+                _spawnedCharacters.Add(player, networkPlayerObject);
+            }
+        }
+
+        public void OnPlayerLeft(NetworkRunner runner, PlayerRef player) 
+        { 
+            if (_spawnedCharacters.TryGetValue(player, out NetworkObject networkObject))
+            {
+                runner.Despawn(networkObject);
+                _spawnedCharacters.Remove(player);
+            }
+        }
         public void OnInput(NetworkRunner runner, NetworkInput input) { }
         public void OnInputMissing(NetworkRunner runner, PlayerRef player, NetworkInput input) { }
         public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason) { }
