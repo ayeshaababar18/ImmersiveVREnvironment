@@ -11,7 +11,7 @@
 | 7 (E2-US2) | Join Session | Android Studio | Ayesha | ✅ Done | Student Join Session functionality and connection management implemented. |
 | 8 (E5-US2) | Mute All | Android & Unity | Collaborative | ✅ Done | Teacher Intent Bridge and Mute All controls implemented. |
 | 🌐 (Core) | Core VR / Net Setup | Unity 3D | Mujtaba | ✅ Done | XR Toolkit (360 interaction), Photon Fusion (network), and Photon Voice 2 (spatial audio) initialized. |
-| 9 (E5-US1) | Participant Roster | Unity 3D | Mujtaba | ⏳ Left | Network player system is initialized, but the networked 3D list UI (Roster) showing connected peers is likely pending. |
-| 10 (E2-US4) | Auto-Reconnect | Android & Unity | Collaborative | ⏳ Left | Mobile network state tracking (Android) and Photon fail-safe drop-in loop (Unity) to be built. |
-| 11 (E5-US5) | Raise Hand | Unity 3D | Mujtaba | ⏳ Left | Interaction script and UI that allows a student to ping the teacher's question queue. |
-| 12 (E3-US1) | Scene Rendering | Unity 3D | Mujtaba | ⏳ Left | Optimizing the 3D lecture hall, placing the desks, and setting up the teacher's presentation stage. |
+| 9 (E5-US1) | Participant Roster | Unity 3D | Mujtaba | ✅ Done | Completed today. Network player system and 3D list UI active. |
+| 10 (E2-US4) | Auto-Reconnect | Android & Unity | Collaborative | ✅ Done | Completed today. Network state tracking and fail-safe loops in place. |
+| 11 (E5-US5) | Raise Hand | Unity 3D | Mujtaba | ✅ Done | Completed today. Interaction script and teacher ping UI implemented. |
+| 12 (E3-US1) | Scene Rendering | Unity 3D | Mujtaba | ✅ Done | Completed today. 3D lecture hall optimized and desks/presentation stage set up. |
