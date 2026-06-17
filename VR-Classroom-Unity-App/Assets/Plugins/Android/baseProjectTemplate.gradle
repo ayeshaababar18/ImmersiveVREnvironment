@@ -23,10 +23,30 @@ allprojects {
         }
     }
 
-    tasks.whenTaskAdded { task ->
-        if (task.name.toLowerCase().contains("checkaarmetadata")) {
-            task.enabled = false
+    gradle.taskGraph.whenReady {
+        allprojects {
+            tasks.each { task ->
+                if (task.name.toLowerCase().contains("checkaarmetadata")) {
+                    task.enabled = false
+                }
+            }
         }
+    }
+
+    subprojects {
+        afterEvaluate { project ->
+            if (project.hasProperty('android')) {
+                project.android {
+                    compileSdkVersion 34
+                    buildToolsVersion "34.0.0"
+                }
+            }
+        }
+    }
+
+    configurations.all {
+        resolutionStrategy.force 'androidx.credentials:credentials:1.2.0-rc01'
+        resolutionStrategy.force 'androidx.credentials:credentials-play-services-auth:1.2.0-rc01'
     }
 }
 
