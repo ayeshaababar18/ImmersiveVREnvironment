@@ -1,0 +1,2 @@
+"# Implement Room Session & Participant Roster (E2-US1, E2-US2, E5-US1)\n\n## Background\n\nThe project is a Unity 6 VR classroom app using **Photon Fusion 2** (v2.0.12, `GameMode.Shared`) and **Firebase RTDB**. Epic 1 (auth, dashboard) is complete. We now
+<truncated 6832 bytes>
