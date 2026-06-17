@@ -1,0 +1,2 @@
+"# Task: Implement Room Session & Participant Roster\n\n## Scripts\n- [x] Create `PlayerData.cs` — Networked player identity (avatar-ready)\n- [x] Create `RoomManager.cs` — Room create/join with Firebase persistence + Photon Fusion 2\n- [x] Modify `Das
+<truncated 291 bytes>
