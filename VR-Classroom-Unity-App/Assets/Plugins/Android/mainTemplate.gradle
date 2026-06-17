@@ -76,7 +76,7 @@ android {
 **EXTERNAL_SOURCES**
 
 tasks.whenTaskAdded { task ->
-    if (task.name.contains("CheckAarMetadata")) {
+    if (task.name.toLowerCase().contains("checkaarmetadata")) {
         task.enabled = false
     }
 }

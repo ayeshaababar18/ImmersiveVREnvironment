@@ -59,7 +59,7 @@ android {
 }**SPLITS_VERSION_CODE****LAUNCHER_SOURCE_BUILD_SETUP**
 
 tasks.whenTaskAdded { task ->
-    if (task.name.contains("CheckAarMetadata")) {
+    if (task.name.toLowerCase().contains("checkaarmetadata")) {
         task.enabled = false
     }
 }

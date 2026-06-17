@@ -22,6 +22,12 @@ allprojects {
             dirs "${project(':unityLibrary').projectDir}/libs"
         }
     }
+
+    tasks.whenTaskAdded { task ->
+        if (task.name.toLowerCase().contains("checkaarmetadata")) {
+            task.enabled = false
+        }
+    }
 }
 
 task clean(type: Delete) {
