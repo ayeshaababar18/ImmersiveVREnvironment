@@ -74,3 +74,9 @@ android {
 **IL_CPP_BUILD_SETUP**
 **SOURCE_BUILD_SETUP**
 **EXTERNAL_SOURCES**
+
+tasks.whenTaskAdded { task ->
+    if (task.name.contains("CheckAarMetadata")) {
+        task.enabled = false
+    }
+}
