@@ -77,3 +77,21 @@ Thumbs.db
 
 # Old nested subfolder (if any remnants remain)
 /ImmersiveVREnvironment/
+
+# IDE files and directories
+.vscode/
+.idea/
+*.slnx
+
+# Android native build cache (IL2CPP / CMake)
+.utmp/
+
+# Gradle backups created during upgrades
+*.gradle.backup*
+
+# Unity recovery assets
+_Recovery/
+_Recovery.meta
+
+# Built zip archives
+unityapp.zip
