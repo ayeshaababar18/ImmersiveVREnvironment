@@ -154,6 +154,13 @@ public class RegisterActivity extends AppCompatActivity {
             return;
         }
 
+        // 1.5. Full name must only contain alphabets and spaces
+        if (!fullName.matches("^[a-zA-Z\\s]+$")) {
+            tilFullName.setError("Name can only contain alphabets");
+            etFullName.requestFocus();
+            return;
+        }
+
         // 2. Email must not be empty
         if (TextUtils.isEmpty(email)) {
             tilEmail.setError(getString(R.string.error_empty_email));

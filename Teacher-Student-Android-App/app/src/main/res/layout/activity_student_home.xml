@@ -22,10 +22,10 @@
             android:textStyle="bold"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/btnLogout" />
+            app:layout_constraintEnd_toStartOf="@id/btnTopLogout" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnLogout"
+            android:id="@+id/btnTopLogout"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -146,6 +146,16 @@
                     android:textSize="16sp"
                     android:visibility="gone" />
 
+                <TextView
+                    android:id="@+id/tvMuteStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/session_status_unmuted"
+                    android:textColor="@color/text_hint"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnEnterVrClassroom"
                     android:layout_width="match_parent"
@@ -189,12 +199,13 @@
             app:layout_constraintGuide_percent="0.52" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnLogout"
+            android:id="@+id/btnRaiseHand"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="0dp"
             android:layout_height="56dp"
             android:layout_marginTop="20dp"
-            android:text="@string/btn_logout_text"
+            android:enabled="false"
+            android:text="@string/btn_raise_hand"
             android:textAllCaps="false"
             android:textSize="15sp"
             app:cornerRadius="16dp"

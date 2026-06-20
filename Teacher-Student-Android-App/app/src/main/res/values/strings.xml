@@ -65,6 +65,8 @@
     <string name="btn_join">Join</string>
     <string name="error_invalid_room_code">Please enter a valid 6-digit room code</string>
     <string name="error_room_not_found">Room code not found</string>
+    <string name="error_room_expired">This room code is no longer active</string>
+    <string name="error_room_full">This classroom is full</string>
     <string name="error_not_authenticated">You must be logged in to join a session</string>
     <string name="error_join_failed">Failed to join session</string>
     <string name="error_db">Database error occurred</string>
@@ -73,6 +75,7 @@
     <!-- ============== General ============== -->
     <string name="loading">Please wait…</string>
     <string name="error_role_not_found">User role not found. Please contact support.</string>
+    
     <!-- ============== Login Screen Additions ============== -->
     <string name="link_forgot_password">Forgot Password?</string>
 
@@ -107,6 +110,7 @@
     <string name="error_empty_registration_id">Please enter your registration or employee ID</string>
     <string name="error_empty_department">Please select a department</string>
     <string name="error_empty_avatar">Please select a 3D avatar</string>
+    <string name="error_name_too_long">Name cannot be longer than 40 characters</string>
 
     <!-- ============== Generate Room Code ============== -->
     <string name="default_room_code">------</string>
@@ -118,8 +122,26 @@
     <!-- ============== Intent Bridge & Mute All ============== -->
     <string name="switch_mute_all">Mute All Students</string>
     <string name="btn_launch_vr">Launch VR Classroom</string>
+    <string name="btn_end_session">End Session</string>
     <string name="error_no_code_generated">Please generate a room code first.</string>
     <string name="error_unity_app_not_installed">Unity VR App is not installed on this device!</string>
     <string name="mute_status_updated">Mute status updated</string>
     <string name="mute_status_failed">Failed to update mute status</string>
+    <string name="participant_roster_empty">No students have joined yet.</string>
+    <string name="session_ended">Session ended</string>
+    <string name="session_restored">Previous active session restored</string>
+    <string name="session_status_muted">Teacher has muted students</string>
+    <string name="session_status_unmuted">Students can speak</string>
+    <string name="btn_raise_hand">Raise Hand</string>
+    <string name="btn_lower_hand">Lower Hand</string>
+    <string name="hand_status_updated">Hand status updated</string>
+
+    <!-- ============== Teacher Dashboard Enhancements ============== -->
+    <string name="btn_share_code">Share Code</string>
+    <string name="share_code_text">Join my VR Classroom using code: %1$s</string>
+    <string name="btn_view_history">View History</string>
+    <string name="title_previous_meetings">Previous Meetings</string>
+    <string name="label_participants_count">%1$d Participants</string>
+    <string name="no_previous_meetings">No previous meetings found.</string>
+
 </resources>

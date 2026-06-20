@@ -36,8 +36,11 @@ namespace ImmersiveVREnvironment.Network
 
         private void Start()
         {
+            AndroidIntentReceiver.ReadIntent();
+
             // Automatically connect using the room code from the Android Intent
             string roomCode = AndroidIntentReceiver.SharedRoomCode;
+            bool isTeacher = AndroidIntentReceiver.SharedIsTeacher;
             
             // If the room code is empty (e.g. testing in Editor without Intent fallback), use a default
             if (string.IsNullOrEmpty(roomCode))
@@ -45,8 +48,7 @@ namespace ImmersiveVREnvironment.Network
                 roomCode = "DEFAULT_ROOM";
             }
             
-            // For now, defaulting isTeacher to false, but you can read this from Intent too if needed
-            StartGame(roomCode, false);
+            StartGame(roomCode, isTeacher);
         }
 
         public async void StartGame(string roomName, bool isTeacher)

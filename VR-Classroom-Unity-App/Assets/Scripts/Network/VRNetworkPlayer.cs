@@ -2,7 +2,6 @@ using Fusion;
 using Photon.Voice.PUN;
 using Photon.Voice.Unity;
 using UnityEngine;
-using UnityEngine.XR.Interaction.Toolkit;
 
 namespace ImmersiveVREnvironment.Network
 {

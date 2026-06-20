@@ -7,27 +7,40 @@ using TMPro;
 /// </summary>
 public class AndroidIntentReceiver : MonoBehaviour
 {
+	public const string ExtraRoomCode = "ROOM_CODE";
+	public const string ExtraUserId = "USER_ID";
+	public const string ExtraUserRole = "USER_ROLE";
+	public const string ExtraIsTeacher = "IS_TEACHER";
+	public const string ExtraConnectedTeacher = "CONNECTED_TEACHER";
+	public const string ExtraAvatarId = "AVATAR_ID";
+
 	[Header("UI (Optional for Testing)")]
 	public TextMeshProUGUI debugText;
 
 	// Shared variables for the Network Spawner to use
 	public static string SharedRoomCode { get; private set; } = "";
+	public static string SharedUserId { get; private set; } = "";
+	public static string SharedUserRole { get; private set; } = "";
+	public static string SharedConnectedTeacher { get; private set; } = "";
+	public static bool SharedIsTeacher { get; private set; } = false;
 	public static int SharedAvatarID { get; private set; } = 0; // Default to avatar 0
 
 	void Start()
 	{
-		CheckForAndroidIntent();
+		ReadIntent();
+		UpdateDebugText();
 	}
 
-	private void CheckForAndroidIntent()
+	public static void ReadIntent()
 	{
 		// 1. PC Testing Mock
 		if (Application.platform != RuntimePlatform.Android)
 		{
 			Debug.Log("[Intent Bridge] Running in Editor. Mocking data.");
 			SharedRoomCode = "123456";
+			SharedUserRole = "teacher";
+			SharedIsTeacher = true;
 			SharedAvatarID = 0;
-			if (debugText != null) debugText.text = "PC Test - Code: " + SharedRoomCode + " | Avatar: " + SharedAvatarID;
 			return;
 		}
 
@@ -39,23 +52,56 @@ public class AndroidIntentReceiver : MonoBehaviour
 			AndroidJavaObject intent = currentActivity.Call<AndroidJavaObject>("getIntent");
 
 			// Extract Room Code
-			if (intent.Call<bool>("hasExtra", "ROOM_CODE"))
+			if (intent.Call<bool>("hasExtra", ExtraRoomCode))
 			{
-				SharedRoomCode = intent.Call<string>("getStringExtra", "ROOM_CODE");
+				SharedRoomCode = intent.Call<string>("getStringExtra", ExtraRoomCode);
+			}
+
+			if (intent.Call<bool>("hasExtra", ExtraUserId))
+			{
+				SharedUserId = intent.Call<string>("getStringExtra", ExtraUserId);
+			}
+
+			if (intent.Call<bool>("hasExtra", ExtraUserRole))
+			{
+				SharedUserRole = intent.Call<string>("getStringExtra", ExtraUserRole);
+			}
+
+			if (intent.Call<bool>("hasExtra", ExtraIsTeacher))
+			{
+				SharedIsTeacher = intent.Call<bool>("getBooleanExtra", ExtraIsTeacher, false);
+			}
+			else
+			{
+				SharedIsTeacher = string.Equals(SharedUserRole, "teacher", System.StringComparison.OrdinalIgnoreCase);
+			}
+
+			if (intent.Call<bool>("hasExtra", ExtraConnectedTeacher))
+			{
+				SharedConnectedTeacher = intent.Call<string>("getStringExtra", ExtraConnectedTeacher);
 			}
 
 			// Extract Avatar ID (Sent as an integer from Android Studio)
-			if (intent.Call<bool>("hasExtra", "AVATAR_ID"))
+			if (intent.Call<bool>("hasExtra", ExtraAvatarId))
 			{
-				SharedAvatarID = intent.Call<int>("getIntExtra", "AVATAR_ID", 0);
+				SharedAvatarID = intent.Call<int>("getIntExtra", ExtraAvatarId, 0);
 			}
 
-			Debug.Log($"[Intent Bridge] SUCCESS! Room: {SharedRoomCode} | Avatar ID: {SharedAvatarID}");
-			if (debugText != null) debugText.text = $"Room: {SharedRoomCode} | Avatar: {SharedAvatarID}";
+			Debug.Log($"[Intent Bridge] SUCCESS! Room: {SharedRoomCode} | Role: {SharedUserRole} | Teacher: {SharedIsTeacher} | User: {SharedUserId} | Avatar ID: {SharedAvatarID}");
 		}
 		catch (System.Exception e)
 		{
 			Debug.LogError("[Intent Bridge] Error reading Intent: " + e.Message);
 		}
+	}
+
+	private void UpdateDebugText()
+	{
+		if (debugText == null)
+		{
+			return;
+		}
+
+		debugText.text = $"Room: {SharedRoomCode} | Role: {SharedUserRole} | Avatar: {SharedAvatarID}";
 	}
 }

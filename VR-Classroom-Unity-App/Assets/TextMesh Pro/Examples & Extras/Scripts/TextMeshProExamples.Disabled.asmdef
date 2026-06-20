@@ -1,0 +1,16 @@
+{
+    "name": "TextMeshProExamplesDisabled",
+    "rootNamespace": "",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "TEXTMESHPRO_EXAMPLES_ENABLED"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -23,13 +23,17 @@ import java.util.Map;
 
 public class JoinSessionActivity extends AppCompatActivity {
 
+    private static final int DEFAULT_MAX_PARTICIPANTS = 30;
+    private static final String PREFS_NAME = "vr_classroom_session";
+    private static final String PREF_ROOM_CODE = "last_room_code";
+
     private EditText etRoomCode;
     private MaterialButton btnJoin;
 
     private FirebaseAuth mAuth;
     private DatabaseReference mDatabase;
     private DatabaseReference sessionRef;
-    private com.google.firebase.database.ValueEventListener isMutedListener;
+    private ValueEventListener isMutedListener;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -53,7 +57,6 @@ public class JoinSessionActivity extends AppCompatActivity {
             return;
         }
 
-        // Check session existence
         mDatabase.child("sessions").child(code).addListenerForSingleValueEvent(new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
@@ -68,57 +71,99 @@ public class JoinSessionActivity extends AppCompatActivity {
                     return;
                 }
 
-                String uid = currentUser.getUid();
-                String displayName = currentUser.getDisplayName() != null ? currentUser.getDisplayName() : currentUser.getEmail();
+                String status = snapshot.child("status").getValue(String.class);
+                if (!isSessionActive(status)) {
+                    Toast.makeText(JoinSessionActivity.this, R.string.error_room_expired, Toast.LENGTH_SHORT).show();
+                    return;
+                }
 
-                Map<String, Object> participantData = new HashMap<>();
-                participantData.put("displayName", displayName);
-                participantData.put("isMuted", false);
-                participantData.put("raisedHand", false);
-                participantData.put("joinedAt", System.currentTimeMillis());
+                long participantCount = snapshot.child("participants").getChildrenCount();
+                Integer maxParticipants = snapshot.child("maxParticipants").getValue(Integer.class);
+                int max = maxParticipants != null ? maxParticipants : DEFAULT_MAX_PARTICIPANTS;
+                boolean alreadyJoined = snapshot.child("participants").child(currentUser.getUid()).exists();
+                if (!alreadyJoined && participantCount >= max) {
+                    Toast.makeText(JoinSessionActivity.this, R.string.error_room_full, Toast.LENGTH_SHORT).show();
+                    return;
+                }
 
-                mDatabase.child("sessions").child(code).child("participants").child(uid)
-                        .setValue(participantData)
-                        .addOnCompleteListener(task -> {
-                            if (task.isSuccessful()) {
-                                // Attach a listener to observe session-level changes (e.g., isMuted)
-                                sessionRef = mDatabase.child("sessions").child(code);
-                                isMutedListener = new com.google.firebase.database.ValueEventListener() {
-                                    @Override
-                                    public void onDataChange(@NonNull DataSnapshot snapshot) {
-                                        Boolean muted = null;
-                                        if (snapshot.child("isMuted").getValue() != null) {
-                                            muted = snapshot.child("isMuted").getValue(Boolean.class);
+                final String uid = currentUser.getUid();
+                final Boolean sessionMuted = snapshot.child("isMuted").getValue(Boolean.class);
+
+                // Fetch the real name from the users database node
+                mDatabase.child("users").child(uid).addListenerForSingleValueEvent(new ValueEventListener() {
+                    @Override
+                    public void onDataChange(@NonNull DataSnapshot userSnapshot) {
+                        // Priority: DB fullName > Firebase Auth displayName > email
+                        String name = null;
+                        if (userSnapshot.exists()) {
+                            name = userSnapshot.child("fullName").getValue(String.class);
+                        }
+                        if (TextUtils.isEmpty(name)) {
+                            name = currentUser.getDisplayName();
+                        }
+                        if (TextUtils.isEmpty(name)) {
+                            name = currentUser.getEmail();
+                        }
+                        if (TextUtils.isEmpty(name)) {
+                            name = "Student";
+                        }
+
+                        Map<String, Object> participantData = new HashMap<>();
+                        participantData.put("displayName", name);
+                        participantData.put("isMuted", sessionMuted != null && sessionMuted);
+                        participantData.put("raisedHand", false);
+                        participantData.put("lastSeenAt", System.currentTimeMillis());
+                        participantData.put("joinedAt", System.currentTimeMillis());
+
+                        mDatabase.child("sessions").child(code).child("participants").child(uid)
+                                .updateChildren(participantData)
+                                .addOnCompleteListener(task -> {
+                                    if (task.isSuccessful()) {
+                                        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                                                .edit()
+                                                .putString(PREF_ROOM_CODE, code)
+                                                .apply();
+
+                                        sessionRef = mDatabase.child("sessions").child(code);
+                                        isMutedListener = new ValueEventListener() {
+                                            @Override
+                                            public void onDataChange(@NonNull DataSnapshot s) {
+                                                Boolean muted = s.child("isMuted").getValue(Boolean.class);
+                                                if (muted != null && muted) {
+                                                    Toast.makeText(JoinSessionActivity.this, R.string.mute_status_updated, Toast.LENGTH_SHORT).show();
+                                                } else if (muted != null) {
+                                                    Toast.makeText(JoinSessionActivity.this, "Unmuted", Toast.LENGTH_SHORT).show();
+                                                }
+                                            }
+
+                                            @Override
+                                            public void onCancelled(@NonNull DatabaseError error) { }
+                                        };
+                                        sessionRef.addValueEventListener(isMutedListener);
+
+                                        Intent launchIntent = UnityBridge.createLaunchIntent(
+                                                JoinSessionActivity.this,
+                                                code,
+                                                uid,
+                                                false
+                                        );
+                                        if (launchIntent != null) {
+                                            startActivity(launchIntent);
+                                        } else {
+                                            Toast.makeText(JoinSessionActivity.this, R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
                                         }
-                                        if (muted != null && muted) {
-                                            Toast.makeText(JoinSessionActivity.this, R.string.mute_status_updated, Toast.LENGTH_SHORT).show();
-                                        } else if (muted != null) {
-                                            Toast.makeText(JoinSessionActivity.this, "Unmuted", Toast.LENGTH_SHORT).show();
-                                        }
+                                        finish();
+                                    } else {
+                                        Toast.makeText(JoinSessionActivity.this, R.string.error_join_failed, Toast.LENGTH_LONG).show();
                                     }
-
-                                    @Override
-                                    public void onCancelled(@NonNull DatabaseError error) { }
-                                };
-                                sessionRef.addValueEventListener(isMutedListener);
-
-                                // Start lightweight foreground reconnect monitoring while activity is alive
-                                ConnectionManager.getInstance().startMonitoring(() -> {
-                                    // No-op callback; could trigger a lightweight read to confirm connectivity
                                 });
+                    }
 
-                                // Launch Unity with ROOM_CODE and USER_ID
-                                Intent launchIntent = UnityBridge.createLaunchIntent(JoinSessionActivity.this, code, uid);
-                                if (launchIntent != null) {
-                                    startActivity(launchIntent);
-                                } else {
-                                    Toast.makeText(JoinSessionActivity.this, R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
-                                }
-                                finish();
-                            } else {
-                                Toast.makeText(JoinSessionActivity.this, R.string.error_join_failed, Toast.LENGTH_LONG).show();
-                            }
-                        });
+                    @Override
+                    public void onCancelled(@NonNull DatabaseError error) {
+                        Toast.makeText(JoinSessionActivity.this, R.string.error_db, Toast.LENGTH_SHORT).show();
+                    }
+                });
             }
 
             @Override
@@ -128,12 +173,15 @@ public class JoinSessionActivity extends AppCompatActivity {
         });
     }
 
+    private boolean isSessionActive(String status) {
+        return TextUtils.isEmpty(status) || "active".equals(status) || "waiting".equals(status);
+    }
+
     @Override
     protected void onDestroy() {
         super.onDestroy();
         if (sessionRef != null && isMutedListener != null) {
             sessionRef.removeEventListener(isMutedListener);
         }
-        ConnectionManager.getInstance().stopMonitoring();
     }
 }
