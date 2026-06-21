@@ -1,72 +1,74 @@
 apply plugin: 'com.android.application'
-apply from: 'setupSymbols.gradle'
-apply from: '../shared/keepUnitySymbols.gradle'
-apply from: '../shared/common.gradle'
 
 dependencies {
     implementation project(':unityLibrary')
 }
 
 android {
-    namespace "**NAMESPACE**"
-    ndkPath "**NDKPATH**"
-    ndkVersion "**NDKVERSION**"
-    compileSdk **APIVERSION**
-    buildToolsVersion "**BUILDTOOLS**"
+    compileSdkVersion **APIVERSION**
+    buildToolsVersion '**BUILDTOOLS**'
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
     }
 
     defaultConfig {
-        minSdk **MINSDK**
-        targetSdk **TARGETSDK**
+        minSdkVersion **MINSDKVERSION**
+        targetSdkVersion **TARGETSDKVERSION**
         applicationId '**APPLICATIONID**'
         ndk {
             abiFilters **ABIFILTERS**
-            debugSymbolLevel **DEBUGSYMBOLLEVEL**
         }
         versionCode **VERSIONCODE**
         versionName '**VERSIONNAME**'
     }
 
-    androidResources {
+    aaptOptions {
         noCompress = **BUILTIN_NOCOMPRESS** + unityStreamingAssets.tokenize(', ')
-        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~"
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
     }**SIGN**
 
-    lint {
+    lintOptions {
         abortOnError false
+        checkReleaseBuilds false
+    }
+
+    signingConfigs {
+        debug {
+            storeFile file("C:/Users/Ismail's Notebook/ImmersiveVREnvironment/VR-Classroom-Unity-App/Assets/Plugins/Android/debug.keystore")
+            storePassword 'android'
+            keyAlias 'AndroidDebugKey'
+            keyPassword 'android'
+        }
     }
 
     buildTypes {
         debug {
             minifyEnabled **MINIFY_DEBUG**
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')**SIGNCONFIG**
+            proguardFiles getDefaultProguardFile('proguard-android.txt')**SIGNCONFIG**
             jniDebuggable true
         }
         release {
             minifyEnabled **MINIFY_RELEASE**
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')**SIGNCONFIG**
+            proguardFiles getDefaultProguardFile('proguard-android.txt')**SIGNCONFIG**
         }
-    }**PACKAGING****PLAY_ASSET_PACKS****SPLITS**
+    }**PACKAGING_OPTIONS****PLAY_ASSET_PACKS****SPLITS**
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
 **BUILT_APK_LOCATION**
     bundle {
         language {
-            enableSplit false
+            enableSplit = false
         }
         density {
-            enableSplit false
+            enableSplit = false
         }
         abi {
-            enableSplit true
-        }
-        texture {
-            enableSplit true
+            enableSplit = true
         }
     }
-
-	**GOOGLE_PLAY_DEPENDENCIES**
 }**SPLITS_VERSION_CODE****LAUNCHER_SOURCE_BUILD_SETUP**
-
