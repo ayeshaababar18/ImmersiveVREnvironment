@@ -53,26 +53,50 @@ namespace ImmersiveVREnvironment.Network
 
         public async void StartGame(string roomName, bool isTeacher)
         {
-            _currentRoomName = roomName;
-            _isTeacher = isTeacher;
-            
-            // Start or join (creates a new session if it doesn't exist)
-            var result = await _runner.StartGame(new StartGameArgs()
+            try
             {
-                GameMode = isTeacher ? GameMode.Host : GameMode.Client,
-                SessionName = roomName,
-                Scene = SceneRef.FromIndex(SceneManager.GetActiveScene().buildIndex),
-                SceneManager = gameObject.AddComponent<NetworkSceneManagerDefault>()
-            });
+                if (_runner == null)
+                {
+                    Debug.LogError("Cannot start Fusion: NetworkRunner is missing.");
+                    return;
+                }
 
-            if (result.Ok)
-            {
-                Debug.Log("Successfully joined session: " + roomName);
-                _isReconnecting = false;
+                if (string.IsNullOrWhiteSpace(roomName))
+                {
+                    roomName = "DEFAULT_ROOM";
+                }
+
+                _currentRoomName = roomName;
+                _isTeacher = isTeacher;
+
+                var sceneManager = gameObject.GetComponent<NetworkSceneManagerDefault>();
+                if (sceneManager == null)
+                {
+                    sceneManager = gameObject.AddComponent<NetworkSceneManagerDefault>();
+                }
+                
+                // Start or join (creates a new session if it doesn't exist)
+                var result = await _runner.StartGame(new StartGameArgs()
+                {
+                    GameMode = isTeacher ? GameMode.Host : GameMode.Client,
+                    SessionName = roomName,
+                    Scene = SceneRef.FromIndex(SceneManager.GetActiveScene().buildIndex),
+                    SceneManager = sceneManager
+                });
+
+                if (result.Ok)
+                {
+                    Debug.Log("Successfully joined session: " + roomName);
+                    _isReconnecting = false;
+                }
+                else
+                {
+                    Debug.LogError($"Failed to Start: {result.ShutdownReason}");
+                }
             }
-            else
+            catch (Exception ex)
             {
-                Debug.LogError($"Failed to Start: {result.ShutdownReason}");
+                Debug.LogError("Fusion startup failed without closing Unity: " + ex);
             }
         }
 
@@ -89,6 +113,13 @@ namespace ImmersiveVREnvironment.Network
 
         private void AttemptReconnect()
         {
+            if (string.IsNullOrWhiteSpace(_currentRoomName))
+            {
+                Debug.LogWarning("Reconnect skipped because no room name is available.");
+                _isReconnecting = false;
+                return;
+            }
+
             Debug.Log("Attempting auto-reconnect to session: " + _currentRoomName);
             StartGame(_currentRoomName, _isTeacher); 
         }
@@ -97,12 +128,21 @@ namespace ImmersiveVREnvironment.Network
         { 
             if (runner.IsServer)
             {
-                // Create a unique position for the player
-                Vector3 spawnPosition = new Vector3((player.RawEncoded%runner.Config.Simulation.PlayerCount) * 3, 1, 0);
-                NetworkObject networkPlayerObject = runner.Spawn(PlayerPrefab, spawnPosition, Quaternion.identity, player);
-                
-                // Keep track of the player avatars so we can despawn them when they leave
-                _spawnedCharacters.Add(player, networkPlayerObject);
+                try
+                {
+                    // Create a unique position for the player.
+                    Vector3 spawnPosition = new Vector3((player.RawEncoded % runner.Config.Simulation.PlayerCount) * 3, 1, 0);
+                    NetworkObject networkPlayerObject = runner.Spawn(PlayerPrefab, spawnPosition, Quaternion.identity, player);
+                    
+                    if (networkPlayerObject != null)
+                    {
+                        _spawnedCharacters[player] = networkPlayerObject;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogError("Could not spawn network player, keeping scene open: " + ex);
+                }
             }
         }
 
