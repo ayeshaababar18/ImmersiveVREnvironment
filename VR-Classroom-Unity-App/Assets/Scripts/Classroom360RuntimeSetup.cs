@@ -20,7 +20,9 @@ public sealed class Classroom360RuntimeSetup : MonoBehaviour
     private Quaternion _nativeStartRotation = Quaternion.identity;
     private Quaternion _startRotation = Quaternion.identity;
     private Quaternion _startInputSystemAttitude = Quaternion.identity;
-    private Quaternion _landscapeCorrection = Quaternion.Euler(90f, 0f, 0f);
+    private const float PitchFromNativeYaw = -1f;
+    private const float YawFromNativePitch = 1f;
+    private const float RollFromNativeRoll = -1f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Create()
@@ -220,7 +222,7 @@ public sealed class Classroom360RuntimeSetup : MonoBehaviour
             }
 
             var nativeRelativeRotation = Quaternion.Inverse(_nativeStartRotation) * nativeRotation;
-            ApplyRigRotation(_landscapeCorrection * nativeRelativeRotation, "native-android");
+            ApplyRigRotation(RemapLandscapePhoneRotation(nativeRelativeRotation), "native-android");
             return;
         }
 
@@ -231,7 +233,7 @@ public sealed class Classroom360RuntimeSetup : MonoBehaviour
             var inputSystemRotation = Quaternion.Inverse(_startInputSystemAttitude) * attitude;
             if (!IsNearlyIdentity(inputSystemRotation))
             {
-                ApplyRigRotation(_landscapeCorrection * inputSystemRotation, "input-system");
+                ApplyRigRotation(RemapLandscapePhoneRotation(inputSystemRotation), "input-system");
                 return;
             }
         }
@@ -250,7 +252,7 @@ public sealed class Classroom360RuntimeSetup : MonoBehaviour
         }
 
         var relativeRotation = Quaternion.Inverse(_startRotation) * GyroToUnity(Input.gyro.attitude);
-        ApplyRigRotation(_landscapeCorrection * relativeRotation, "unity-gyro");
+        ApplyRigRotation(RemapLandscapePhoneRotation(relativeRotation), "unity-gyro");
     }
 
     private void ApplyRigRotation(Quaternion rotation, string source)
@@ -266,6 +268,29 @@ public sealed class Classroom360RuntimeSetup : MonoBehaviour
         {
             Debug.Log($"[Classroom360] Rotation source: {source}, angle: {Quaternion.Angle(rotation, Quaternion.identity):F1}");
         }
+    }
+
+    private static Quaternion RemapLandscapePhoneRotation(Quaternion phoneRelativeRotation)
+    {
+        var euler = ToSignedEuler(phoneRelativeRotation.eulerAngles);
+
+        return Quaternion.Euler(
+            euler.y * PitchFromNativeYaw,
+            euler.x * YawFromNativePitch,
+            euler.z * RollFromNativeRoll);
+    }
+
+    private static Vector3 ToSignedEuler(Vector3 euler)
+    {
+        return new Vector3(
+            ToSignedAngle(euler.x),
+            ToSignedAngle(euler.y),
+            ToSignedAngle(euler.z));
+    }
+
+    private static float ToSignedAngle(float angle)
+    {
+        return angle > 180f ? angle - 360f : angle;
     }
 
     private static bool IsNearlyIdentity(Quaternion rotation)
