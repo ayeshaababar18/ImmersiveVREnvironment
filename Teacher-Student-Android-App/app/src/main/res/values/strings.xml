@@ -32,7 +32,9 @@
     <string name="btn_register">Register</string>
     <string name="link_have_account">Already have an account? <b>Login</b></string>
     <string name="error_password_short">Password must be at least 6 characters</string>
+    <string name="error_password_alpha_number">Password must contain at least one alphabet and one number</string>
     <string name="error_password_mismatch">Passwords do not match</string>
+    <string name="error_name_letters_only">Name can only contain alphabets and spaces</string>
     <string name="error_no_role_selected">Please select your role</string>
     <string name="register_failed">Registration failed: %1$s</string>
     <string name="register_success">Account created successfully!</string>
@@ -70,6 +72,7 @@
     <string name="error_not_authenticated">You must be logged in to join a session</string>
     <string name="error_join_failed">Failed to join session</string>
     <string name="error_db">Database error occurred</string>
+    <string name="error_offline">You are offline. Please check your internet connection.</string>
     <string name="error_reset_email_not_found">No account was found with that email address</string>
 
     <!-- ============== General ============== -->
@@ -110,7 +113,7 @@
     <string name="error_empty_registration_id">Please enter your registration or employee ID</string>
     <string name="error_empty_department">Please select a department</string>
     <string name="error_empty_avatar">Please select a 3D avatar</string>
-    <string name="error_name_too_long">Name cannot be longer than 40 characters</string>
+    <string name="error_name_too_long">Name cannot be longer than 25 alphabets</string>
 
     <!-- ============== Generate Room Code ============== -->
     <string name="default_room_code">------</string>
@@ -126,12 +129,32 @@
     <string name="error_no_code_generated">Please generate a room code first.</string>
     <string name="error_unity_app_not_installed">Unity VR App is not installed on this device!</string>
     <string name="mute_status_updated">Mute status updated</string>
+    <string name="participant_mute_updated">Student mute status updated</string>
     <string name="mute_status_failed">Failed to update mute status</string>
     <string name="participant_roster_empty">No students have joined yet.</string>
     <string name="session_ended">Session ended</string>
     <string name="session_restored">Previous active session restored</string>
     <string name="session_status_muted">Teacher has muted students</string>
     <string name="session_status_unmuted">Students can speak</string>
+    <string name="session_status_closed">Teacher ended the session</string>
+    <string name="btn_leave_class">Leave Class</string>
+    <string name="leave_class_confirm_title">Leave class?</string>
+    <string name="leave_class_confirm_message">You will be removed from the current classroom session.</string>
+    <string name="leave_class_success">You left the class</string>
+    <string name="logout_end_session_title">Logout and end session?</string>
+    <string name="logout_end_session_message">Your active class will be closed for students before logout.</string>
+    <string name="end_session_confirm_title">End session?</string>
+    <string name="end_session_confirm_message">Students will no longer be able to join this classroom.</string>
+    <string name="btn_confirm">Confirm</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="label_selected_avatar">Selected Avatar</string>
+    <string name="label_active_session_details">Ongoing Session Details</string>
+    <string name="session_details_teacher">Room: %1$s - Status: %2$s - Students: %3$d/%4$d</string>
+    <string name="session_details_student">Room: %1$s - Teacher: %2$s - Students: %3$d/%4$d</string>
+    <string name="participant_muted">Muted</string>
+    <string name="participant_unmuted">Unmuted</string>
+    <string name="btn_mute_student">Mute</string>
+    <string name="btn_unmute_student">Unmute</string>
     <string name="btn_raise_hand">Raise Hand</string>
     <string name="btn_lower_hand">Lower Hand</string>
     <string name="hand_status_updated">Hand status updated</string>

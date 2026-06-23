@@ -33,7 +33,7 @@ public class ProfileEditActivity extends AppCompatActivity {
 
     private static final String DEFAULT_DEPARTMENT = "Select Department";
     private static final String DEFAULT_AVATAR = "Select Avatar";
-    private static final int MAX_DISPLAY_NAME_LENGTH = 40;
+    private static final int MAX_DISPLAY_NAME_LENGTH = 25;
 
     private FirebaseAuth mAuth;
     private DatabaseReference mDatabase;
@@ -159,6 +159,11 @@ public class ProfileEditActivity extends AppCompatActivity {
     }
 
     private void saveProfileData() {
+        if (!NetworkUtils.isOnline(this)) {
+            Toast.makeText(this, R.string.error_offline, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
         tilFullName.setError(null);
         tilRegistrationId.setError(null);
         tilDepartment.setError(null);
@@ -177,6 +182,12 @@ public class ProfileEditActivity extends AppCompatActivity {
 
         if (fullName.length() > MAX_DISPLAY_NAME_LENGTH) {
             tilFullName.setError(getString(R.string.error_name_too_long));
+            etFullName.requestFocus();
+            return;
+        }
+
+        if (!fullName.matches("^[a-zA-Z\\s]+$")) {
+            tilFullName.setError(getString(R.string.error_name_letters_only));
             etFullName.requestFocus();
             return;
         }

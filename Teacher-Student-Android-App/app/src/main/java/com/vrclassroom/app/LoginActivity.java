@@ -145,6 +145,11 @@ public class LoginActivity extends AppCompatActivity {
      * Realtime Database and routes them accordingly.
      */
     private void attemptLogin() {
+        if (!NetworkUtils.isOnline(this)) {
+            Toast.makeText(this, R.string.error_offline, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
         // Clear any previous error states
         tilEmail.setError(null);
         tilPassword.setError(null);

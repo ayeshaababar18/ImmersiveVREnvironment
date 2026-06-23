@@ -13,8 +13,8 @@ public static class CommandLineBuild
 
         PlayerSettings.productName = "VR Classroom Unity";
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.cust.vrenvironment");
-        PlayerSettings.bundleVersion = "0.6";
-        PlayerSettings.Android.bundleVersionCode = 6;
+        PlayerSettings.bundleVersion = "0.7";
+        PlayerSettings.Android.bundleVersionCode = 7;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
         PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.SetIl2CppCompilerConfiguration(BuildTargetGroup.Android, Il2CppCompilerConfiguration.Debug);

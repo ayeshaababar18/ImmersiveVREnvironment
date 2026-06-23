@@ -18,10 +18,12 @@ package com.vrclassroom.app;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.button.MaterialButton;
@@ -51,7 +53,8 @@ public class TeacherDashboardActivity extends AppCompatActivity {
     private DatabaseReference mDatabase;
     private String currentRoomCode = null;
 
-    private TextView tvWelcome, tvRoomCode;
+    private TextView tvWelcome, tvRoomCode, tvTeacherAvatar, tvTeacherSessionDetails;
+    private ImageView ivTeacherAvatar;
     private MaterialButton btnGenerateCode, btnLaunchVr, btnEndSession, btnLogout, btnShareCode, btnViewHistory;
     private android.widget.ImageButton btnRefreshParticipants;
     private SwitchMaterial switchMuteAll;
@@ -76,6 +79,9 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         // Bind UI elements
         tvWelcome = findViewById(R.id.tvWelcome);
         tvRoomCode = findViewById(R.id.tvRoomCode);
+        tvTeacherAvatar = findViewById(R.id.tvTeacherAvatar);
+        tvTeacherSessionDetails = findViewById(R.id.tvTeacherSessionDetails);
+        ivTeacherAvatar = findViewById(R.id.ivTeacherAvatar);
         btnGenerateCode = findViewById(R.id.btnGenerateCode);
         btnLaunchVr = findViewById(R.id.btnLaunchVr);
         btnEndSession = findViewById(R.id.btnEndSession);
@@ -104,6 +110,7 @@ public class TeacherDashboardActivity extends AppCompatActivity {
             String welcomeText = getString(R.string.welcome_teacher)
                     + "\n" + currentUser.getEmail();
             tvWelcome.setText(welcomeText);
+            loadTeacherProfile(currentUser.getUid());
         }
 
         // GENERATE CODE: Create a new session
@@ -135,21 +142,10 @@ public class TeacherDashboardActivity extends AppCompatActivity {
 
         // LAUNCH VR: Send intent to Unity App
         btnLaunchVr.setOnClickListener(v -> launchUnityApp());
-        btnEndSession.setOnClickListener(v -> endCurrentSession());
+        btnEndSession.setOnClickListener(v -> confirmEndCurrentSession());
 
         // LOGOUT: Sign out and return to the login screen
-        btnLogout.setOnClickListener(v -> {
-            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(PREF_ROOM_CODE).apply();
-            mAuth.signOut();
-
-            // Navigate back to LoginActivity and clear the entire back stack
-            Intent intent = new Intent(TeacherDashboardActivity.this,
-                    LoginActivity.class);
-            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK
-                    | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            startActivity(intent);
-            finish();
-        });
+        btnLogout.setOnClickListener(v -> confirmLogout());
     }
 
     // =========================================================================
@@ -157,6 +153,11 @@ public class TeacherDashboardActivity extends AppCompatActivity {
     // =========================================================================
 
     private void generateRoomCode() {
+        if (!NetworkUtils.isOnline(this)) {
+            Toast.makeText(this, R.string.error_offline, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
         FirebaseUser currentUser = mAuth.getCurrentUser();
         if (currentUser == null) return;
 
@@ -223,6 +224,8 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                         tvParticipantsLabel.setVisibility(View.VISIBLE);
                         llParticipants.setVisibility(View.VISIBLE);
                         btnRefreshParticipants.setVisibility(View.VISIBLE);
+                        tvTeacherSessionDetails.setVisibility(View.VISIBLE);
+                        updateTeacherSessionDetails("active", 0);
 
                         // Attach participants listener to update roster UI
                         attachParticipantsListener(currentRoomCode);
@@ -256,7 +259,17 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                 .addOnFailureListener(e -> Toast.makeText(this, R.string.mute_status_failed, Toast.LENGTH_SHORT).show());
     }
 
-    private void endCurrentSession() {
+    private void confirmEndCurrentSession() {
+        if (currentRoomCode == null) return;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.end_session_confirm_title)
+                .setMessage(R.string.end_session_confirm_message)
+                .setPositiveButton(R.string.btn_confirm, (dialog, which) -> endCurrentSession(null))
+                .setNegativeButton(R.string.btn_cancel, null)
+                .show();
+    }
+
+    private void endCurrentSession(Runnable afterEnd) {
         if (currentRoomCode == null) return;
         Map<String, Object> updates = new HashMap<>();
         updates.put("status", "closed");
@@ -274,8 +287,12 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                     tvParticipantsLabel.setVisibility(View.GONE);
                     llParticipants.setVisibility(View.GONE);
                     btnRefreshParticipants.setVisibility(View.GONE);
+                    tvTeacherSessionDetails.setVisibility(View.GONE);
                     tvRoomCode.setText(R.string.default_room_code);
                     currentRoomCode = null;
+                    if (afterEnd != null) {
+                        afterEnd.run();
+                    }
                 });
     }
 
@@ -299,9 +316,13 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                             tvParticipantsLabel.setVisibility(View.VISIBLE);
                             llParticipants.setVisibility(View.VISIBLE);
                             btnRefreshParticipants.setVisibility(View.VISIBLE);
+                            tvTeacherSessionDetails.setVisibility(View.VISIBLE);
                             
                             Boolean isMuted = snapshot.child("isMuted").getValue(Boolean.class);
                             switchMuteAll.setChecked(isMuted != null && isMuted);
+                            long participantCount = snapshot.child("participants").getChildrenCount();
+                            Integer max = snapshot.child("maxParticipants").getValue(Integer.class);
+                            updateTeacherSessionDetails("active", participantCount, max != null ? max : MAX_PARTICIPANTS);
 
                             attachParticipantsListener(currentRoomCode);
                             Toast.makeText(TeacherDashboardActivity.this, R.string.session_restored, Toast.LENGTH_SHORT).show();
@@ -337,16 +358,24 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                     String name = child.child("displayName").getValue(String.class);
                     Boolean isMuted = child.child("isMuted").getValue(Boolean.class);
                     Boolean raised = child.child("raisedHand").getValue(Boolean.class);
+                    String participantId = child.getKey();
 
                     View participantView = getLayoutInflater().inflate(R.layout.item_participant, llParticipants, false);
                     TextView tvName = participantView.findViewById(R.id.tvParticipantName);
                     TextView tvMuted = participantView.findViewById(R.id.tvParticipantMuted);
                     TextView tvStatus = participantView.findViewById(R.id.tvParticipantStatus);
+                    MaterialButton btnMuteParticipant = participantView.findViewById(R.id.btnMuteParticipant);
 
                     tvName.setText(name != null ? name : "(unknown)");
                     
                     if (isMuted != null && isMuted) {
                         tvMuted.setVisibility(View.VISIBLE);
+                        tvMuted.setText(R.string.participant_muted);
+                        btnMuteParticipant.setText(R.string.btn_unmute_student);
+                    } else {
+                        tvMuted.setVisibility(View.VISIBLE);
+                        tvMuted.setText(R.string.participant_unmuted);
+                        btnMuteParticipant.setText(R.string.btn_mute_student);
                     }
                     if (raised != null && raised) {
                         tvStatus.setVisibility(View.VISIBLE);
@@ -355,8 +384,11 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                         } catch (Exception e) {}
                     }
 
+                    btnMuteParticipant.setOnClickListener(v -> setParticipantMuted(participantId, !(isMuted != null && isMuted)));
+
                     llParticipants.addView(participantView);
                 }
+                updateTeacherSessionDetails("active", snapshot.getChildrenCount());
             }
 
             @Override
@@ -385,6 +417,78 @@ public class TeacherDashboardActivity extends AppCompatActivity {
             // Unity app is not installed on this device
             Toast.makeText(this, R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
         }
+    }
+
+    private void confirmLogout() {
+        if (currentRoomCode == null) {
+            signOutToLogin();
+            return;
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.logout_end_session_title)
+                .setMessage(R.string.logout_end_session_message)
+                .setPositiveButton(R.string.btn_confirm, (dialog, which) -> endCurrentSession(this::signOutToLogin))
+                .setNegativeButton(R.string.btn_cancel, null)
+                .show();
+    }
+
+    private void signOutToLogin() {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(PREF_ROOM_CODE).apply();
+        mAuth.signOut();
+
+        Intent intent = new Intent(TeacherDashboardActivity.this, LoginActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
+        finish();
+    }
+
+    private void setParticipantMuted(String participantId, boolean muted) {
+        if (currentRoomCode == null || participantId == null) return;
+        mDatabase.child("sessions").child(currentRoomCode).child("participants").child(participantId).child("isMuted")
+                .setValue(muted)
+                .addOnSuccessListener(unused -> Toast.makeText(this, R.string.participant_mute_updated, Toast.LENGTH_SHORT).show())
+                .addOnFailureListener(e -> Toast.makeText(this, R.string.mute_status_failed, Toast.LENGTH_SHORT).show());
+    }
+
+    private void updateTeacherSessionDetails(String status, long participantCount) {
+        updateTeacherSessionDetails(status, participantCount, MAX_PARTICIPANTS);
+    }
+
+    private void updateTeacherSessionDetails(String status, long participantCount, int maxParticipants) {
+        if (tvTeacherSessionDetails == null || currentRoomCode == null) return;
+        tvTeacherSessionDetails.setText(getString(
+                R.string.session_details_teacher,
+                currentRoomCode,
+                status,
+                participantCount,
+                maxParticipants));
+    }
+
+    private void loadTeacherProfile(String uid) {
+        mDatabase.child("users").child(uid).addListenerForSingleValueEvent(new com.google.firebase.database.ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull com.google.firebase.database.DataSnapshot snapshot) {
+                String avatarId = snapshot.child("avatarId").getValue(String.class);
+                if (android.text.TextUtils.isEmpty(avatarId)) {
+                    avatarId = "No avatar selected";
+                }
+                tvTeacherAvatar.setText(getString(R.string.label_selected_avatar) + ": " + avatarId);
+                ivTeacherAvatar.setImageResource(getAvatarIcon(avatarId));
+            }
+
+            @Override
+            public void onCancelled(@NonNull com.google.firebase.database.DatabaseError error) {
+            }
+        });
+    }
+
+    private int getAvatarIcon(String avatarId) {
+        if ("Avatar Alpha".equals(avatarId)) return android.R.drawable.ic_menu_myplaces;
+        if ("Avatar Beta".equals(avatarId)) return android.R.drawable.ic_menu_compass;
+        if ("Avatar Gamma".equals(avatarId)) return android.R.drawable.ic_menu_gallery;
+        if ("Avatar Delta".equals(avatarId)) return android.R.drawable.ic_menu_manage;
+        return android.R.drawable.sym_def_app_icon;
     }
 
     // =========================================================================

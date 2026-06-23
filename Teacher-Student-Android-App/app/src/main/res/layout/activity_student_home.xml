@@ -71,6 +71,19 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent" />
 
+        <TextView
+            android:id="@+id/tvStudentAvatar"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:text="@string/label_selected_avatar"
+            android:textColor="@color/text_hint"
+            android:textSize="14sp"
+            app:layout_constraintTop_toBottomOf="@id/ivHero"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent" />
+
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardJoinSession"
             android:layout_width="0dp"
@@ -79,7 +92,7 @@
             app:cardCornerRadius="28dp"
             app:cardElevation="12dp"
             app:cardUseCompatPadding="true"
-            app:layout_constraintTop_toBottomOf="@id/ivHero"
+            app:layout_constraintTop_toBottomOf="@id/tvStudentAvatar"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent">
 
@@ -156,6 +169,16 @@
                     android:textSize="14sp"
                     android:visibility="gone" />
 
+                <TextView
+                    android:id="@+id/tvStudentSessionDetails"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/label_active_session_details"
+                    android:textColor="@color/text_hint"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnEnterVrClassroom"
                     android:layout_width="match_parent"
@@ -165,6 +188,18 @@
                     android:text="@string/btn_enter_vr_classroom"
                     android:textAllCaps="false"
                     android:textSize="16sp"
+                    app:cornerRadius="16dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnLeaveClass"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/btn_leave_class"
+                    android:textAllCaps="false"
+                    android:textSize="16sp"
+                    android:visibility="gone"
                     app:cornerRadius="16dp" />
 
                 <ProgressBar

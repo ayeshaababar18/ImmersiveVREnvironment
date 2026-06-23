@@ -1,4 +1,6 @@
 using Fusion;
+using Photon.Voice.Unity;
+using System.Collections;
 using UnityEngine;
 
 namespace ImmersiveVREnvironment.Classroom
@@ -10,6 +12,8 @@ namespace ImmersiveVREnvironment.Classroom
         public override void Spawned()
         {
             if (Instance == null) Instance = this;
+            StartCoroutine(RequestMicrophonePermission());
+            SetLocalMicrophoneMuted(false);
         }
 
         // Teacher calls this method from their UI button
@@ -35,8 +39,30 @@ namespace ImmersiveVREnvironment.Classroom
 
         private void MuteLocalMicrophone()
         {
-            // ToDo: Implement actual integration with Photon Voice or Unity Audio
+            SetLocalMicrophoneMuted(true);
             Debug.Log("Local microphone muted by Mute All command.");
+        }
+
+        public static void SetLocalMicrophoneMuted(bool muted)
+        {
+            var recorders = FindObjectsOfType<Recorder>();
+            foreach (var recorder in recorders)
+            {
+                recorder.TransmitEnabled = !muted;
+                recorder.RecordingEnabled = !muted;
+            }
+
+            Debug.Log($"Local microphone transmit state: {(muted ? "muted" : "enabled")}");
+        }
+
+        private static IEnumerator RequestMicrophonePermission()
+        {
+            if (Application.HasUserAuthorization(UserAuthorization.Microphone))
+            {
+                yield break;
+            }
+
+            yield return Application.RequestUserAuthorization(UserAuthorization.Microphone);
         }
     }
 }
