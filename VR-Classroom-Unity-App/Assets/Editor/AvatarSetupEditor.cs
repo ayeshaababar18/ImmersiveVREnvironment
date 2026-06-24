@@ -1,345 +1,161 @@
-#if UNITY_EDITOR
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using TMPro;
-using ImmersiveVREnvironment.Avatar;
 
-// ============================================================
-// ImmersiveVR / Create Avatar Selection Scene
-//
-// Run this once from the Unity menu bar to generate
-// AvatarSelectionScene.unity with the full Avatar UI Canvas
-// already wired up.  Placeholder capsule avatars (Blue / Red /
-// Green) are created so you can test immediately; swap them
-// for your real FBX prefabs in the AvatarSelectionManager
-// inspector once the scene is open.
-// ============================================================
-public class AvatarSetupEditor : EditorWindow
+#if UNITY_EDITOR
+namespace ImmersiveVREnvironment.Avatar.Editor
 {
-    // ── Palette ──────────────────────────────────────────────
-    private static readonly Color ColBackground  = new Color(0.07f, 0.07f, 0.12f, 0.93f);
-    private static readonly Color ColPanelAccent = new Color(0.12f, 0.14f, 0.22f, 1.00f);
-    private static readonly Color ColBtnNav      = new Color(0.18f, 0.22f, 0.38f, 1.00f);
-    private static readonly Color ColBtnConfirm  = new Color(0.13f, 0.42f, 0.82f, 1.00f);
-    private static readonly Color ColDivider     = new Color(1.00f, 1.00f, 1.00f, 0.12f);
-    private static readonly Color ColTextTitle   = Color.white;
-    private static readonly Color ColTextCounter = new Color(0.65f, 0.82f, 1.00f, 1.00f);
-    private static readonly Color ColTextFooter  = new Color(0.50f, 0.50f, 0.62f, 1.00f);
-    private static readonly Color ColTextStatus  = new Color(0.35f, 0.90f, 0.50f, 1.00f);
-
-    // ── Menu entry ───────────────────────────────────────────
-    [MenuItem("ImmersiveVR/Create Avatar Selection Scene")]
-    public static void CreateAvatarSelectionScene()
+    public class AvatarSetupEditor : EditorWindow
     {
-        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-
-        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-
-        BuildLight();
-        BuildCamera();
-        BuildEventSystem();
-
-        GameObject stageRoot   = BuildPreviewStage(out Transform previewAnchor);
-        AvatarSelectionManager manager = AttachManager(stageRoot, previewAnchor);
-        BuildCanvas(stageRoot.transform, manager);
-
-        const string scenePath = "Assets/Scenes/AvatarSelectionScene.unity";
-        EditorSceneManager.SaveScene(scene, scenePath);
-        AddSceneToBuildSettings(scenePath);
-
-        Selection.activeGameObject = stageRoot;
-        Debug.Log("[AvatarSetupEditor] AvatarSelectionScene.unity created and saved.");
-    }
-
-    // ── Scene elements ────────────────────────────────────────
-
-    private static void BuildLight()
-    {
-        var go    = new GameObject("Directional Light");
-        var light = go.AddComponent<Light>();
-        light.type      = LightType.Directional;
-        light.intensity = 1.2f;
-        light.color     = new Color(1f, 0.96f, 0.88f);
-        go.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
-    }
-
-    private static void BuildCamera()
-    {
-        var go  = new GameObject("Main Camera");
-        var cam = go.AddComponent<Camera>();
-        cam.clearFlags       = CameraClearFlags.SolidColor;
-        cam.backgroundColor  = new Color(0.06f, 0.06f, 0.10f);
-        cam.fieldOfView      = 60f;
-        go.tag               = "MainCamera";
-        go.transform.position = new Vector3(0f, 1.4f, -3.2f);
-        go.transform.rotation = Quaternion.Euler(8f, 0f, 0f);
-        go.AddComponent<AudioListener>();
-    }
-
-    private static void BuildEventSystem()
-    {
-        if (Object.FindAnyObjectByType<EventSystem>() != null) return;
-        var go = new GameObject("EventSystem");
-        go.AddComponent<EventSystem>();
-        go.AddComponent<StandaloneInputModule>();
-    }
-
-    private static GameObject BuildPreviewStage(out Transform previewAnchor)
-    {
-        var root = new GameObject("AvatarStage");
-        root.transform.position = Vector3.zero;
-
-        // Circular platform the avatar stands on
-        var platform              = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        platform.name             = "PreviewPlatform";
-        platform.transform.SetParent(root.transform);
-        platform.transform.localPosition = Vector3.zero;
-        platform.transform.localScale    = new Vector3(1.8f, 0.07f, 1.8f);
-        var platMat                = new Material(Shader.Find("Standard"));
-        platMat.color              = new Color(0.14f, 0.14f, 0.22f);
-        platform.GetComponent<Renderer>().sharedMaterial = platMat;
-
-        // Glow ring accent (thin torus-style ring via scaled cylinder)
-        var ring              = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        ring.name             = "PlatformRing";
-        ring.transform.SetParent(root.transform);
-        ring.transform.localPosition = new Vector3(0f, 0.075f, 0f);
-        ring.transform.localScale    = new Vector3(1.85f, 0.005f, 1.85f);
-        var ringMat           = new Material(Shader.Find("Standard"));
-        ringMat.color         = new Color(0.2f, 0.45f, 0.9f);
-        ringMat.EnableKeyword("_EMISSION");
-        ringMat.SetColor("_EmissionColor", new Color(0.1f, 0.3f, 0.8f) * 1.8f);
-        ring.GetComponent<Renderer>().sharedMaterial = ringMat;
-
-        // Preview anchor — avatar prefabs are instantiated here
-        var anchor       = new GameObject("PreviewAnchor");
-        anchor.transform.SetParent(root.transform);
-        anchor.transform.localPosition = new Vector3(0f, 0.15f, 0f);
-        previewAnchor    = anchor.transform;
-
-        return root;
-    }
-
-    private static AvatarSelectionManager AttachManager(GameObject root, Transform anchor)
-    {
-        AvatarSelectionManager mgr = root.AddComponent<AvatarSelectionManager>();
-        mgr.previewTransform    = anchor;
-        mgr.classroomSceneName  = "SampleScene";
-
-        // Placeholder capsule avatars — replace with real prefabs in the Inspector
-        var blue  = CreatePlaceholderAvatar("Avatar_Blue",  new Color(0.20f, 0.42f, 0.90f));
-        var red   = CreatePlaceholderAvatar("Avatar_Red",   new Color(0.85f, 0.20f, 0.22f));
-        var green = CreatePlaceholderAvatar("Avatar_Green", new Color(0.18f, 0.72f, 0.32f));
-
-        mgr.avatarPrefabs = new[] { blue, red, green };
-
-        // These live in the hierarchy as disabled objects for now.
-        // Ideally move them to a prefabs folder and assign as proper prefab references.
-        blue.SetActive(false);
-        red.SetActive(false);
-        green.SetActive(false);
-
-        return mgr;
-    }
-
-    // ── Canvas ────────────────────────────────────────────────
-
-    private static void BuildCanvas(Transform parent, AvatarSelectionManager manager)
-    {
-        // Root canvas — World Space so it works in VR / 3D scene
-        var canvasGO = new GameObject("AvatarSelectionCanvas");
-        canvasGO.transform.SetParent(parent, false);
-
-        var canvas            = canvasGO.AddComponent<Canvas>();
-        canvas.renderMode     = RenderMode.WorldSpace;
-        canvasGO.AddComponent<CanvasScaler>();
-        canvasGO.AddComponent<GraphicRaycaster>();
-        canvasGO.AddComponent<UIFader>();
-
-        var cr              = canvasGO.GetComponent<RectTransform>();
-        cr.sizeDelta        = new Vector2(780f, 880f);
-        cr.localScale       = new Vector3(0.003f, 0.003f, 0.003f);
-        cr.localPosition    = new Vector3(1.65f, 1.15f, 0.15f);
-        cr.localRotation    = Quaternion.Euler(0f, -18f, 0f);
-
-        // ── Background glass panel ────────────────────────────
-        MakeImage("Panel_BG", canvasGO.transform,
-            new Vector2(780, 880), Vector2.zero, ColBackground, anchorFill: true);
-
-        // Top accent strip
-        MakeImage("Panel_TopAccent", canvasGO.transform,
-            new Vector2(780, 70), new Vector2(0, 405), ColPanelAccent);
-
-        // ── Title ─────────────────────────────────────────────
-        MakeTMP("Txt_Title", canvasGO.transform,
-            "SELECT YOUR AVATAR", 50, FontStyles.Bold, ColTextTitle,
-            new Vector2(0, 375), new Vector2(700, 72));
-
-        // ── Counter "Avatar 1 of 3" ───────────────────────────
-        var indexTMP = MakeTMP("Txt_Counter", canvasGO.transform,
-            "Avatar 1 of 3", 28, FontStyles.Normal, ColTextCounter,
-            new Vector2(0, 295), new Vector2(500, 48));
-
-        // ── Divider ───────────────────────────────────────────
-        MakeImage("Divider", canvasGO.transform,
-            new Vector2(620, 2), new Vector2(0, 262), ColDivider);
-
-        // ── Left / Right nav buttons ──────────────────────────
-        var btnPrev = MakeButton("Btn_Previous", canvasGO.transform,
-            "◀", new Vector2(-255, 55), new Vector2(115, 115), ColBtnNav, 44);
-
-        var btnNext = MakeButton("Btn_Next", canvasGO.transform,
-            "▶", new Vector2(255, 55), new Vector2(115, 115), ColBtnNav, 44);
-
-        // Hint text between the arrows
-        MakeTMP("Txt_SwipeHint", canvasGO.transform,
-            "tap to browse", 22, FontStyles.Italic, ColTextFooter,
-            new Vector2(0, 55), new Vector2(260, 40));
-
-        // ── Confirm button ────────────────────────────────────
-        var btnConfirm = MakeButton("Btn_Confirm", canvasGO.transform,
-            "CONFIRM  →  ENTER CLASSROOM",
-            new Vector2(0, -215), new Vector2(560, 78), ColBtnConfirm, 28);
-
-        // ── Status text ───────────────────────────────────────
-        var statusTMP = MakeTMP("Txt_Status", canvasGO.transform,
-            "", 26, FontStyles.Italic, ColTextStatus,
-            new Vector2(0, -305), new Vector2(560, 48));
-
-        // ── Footer ────────────────────────────────────────────
-        MakeTMP("Txt_Footer", canvasGO.transform,
-            "◀ ▶  Browse avatars · Confirm to enter the VR classroom",
-            20, FontStyles.Normal, ColTextFooter,
-            new Vector2(0, -395), new Vector2(680, 38));
-
-        // ── Wire AvatarSelectionUI ────────────────────────────
-        var ui                = canvasGO.AddComponent<AvatarSelectionUI>();
-        ui.selectionManager   = manager;
-        ui.previousButton     = btnPrev;
-        ui.nextButton         = btnNext;
-        ui.confirmButton      = btnConfirm;
-        ui.avatarIndexText    = indexTMP;
-        ui.statusText         = statusTMP;
-    }
-
-    // ── Factory helpers ───────────────────────────────────────
-
-    private static GameObject CreatePlaceholderAvatar(string name, Color color)
-    {
-        var go   = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        go.name  = name;
-        var mat  = new Material(Shader.Find("Standard"));
-        mat.color = color;
-        go.GetComponent<Renderer>().sharedMaterial = mat;
-        return go;
-    }
-
-    private static Image MakeImage(string name, Transform parent,
-        Vector2 size, Vector2 pos, Color color, bool anchorFill = false)
-    {
-        var go  = new GameObject(name);
-        go.transform.SetParent(parent, false);
-        var img = go.AddComponent<Image>();
-        img.color = color;
-        var rt  = go.GetComponent<RectTransform>();
-        if (anchorFill)
+        [MenuItem("ImmersiveVR/Setup Professional Wardrobe")]
+        public static void SetupAvatarWardrobe()
         {
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.sizeDelta = Vector2.zero;
+            // 1. Root & Lighting
+            GameObject wardrobeRoot = new GameObject("AvatarWardrobe_Pro");
+            
+            // Setup Preview Platform
+            GameObject platform = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            platform.name = "PreviewPlatform";
+            platform.transform.SetParent(wardrobeRoot.transform);
+            platform.transform.localPosition = new Vector3(0, 0, 0);
+            platform.transform.localScale = new Vector3(2, 0.1f, 2);
+            
+            // Create Preview Transform Anchor
+            GameObject previewAnchor = new GameObject("PreviewAnchor");
+            previewAnchor.transform.SetParent(wardrobeRoot.transform);
+            previewAnchor.transform.localPosition = new Vector3(0, 0.1f, 0);
+
+            // 2. Setup Manager
+            AvatarSelectionManager manager = wardrobeRoot.AddComponent<AvatarSelectionManager>();
+            manager.previewTransform = previewAnchor.transform;
+            
+            // Generate Placeholder Prefabs
+            GameObject placeholder1 = CreateColoredCapsule("Avatar_Red", Color.red);
+            GameObject placeholder2 = CreateColoredCapsule("Avatar_Blue", Color.blue);
+            GameObject placeholder3 = CreateColoredCapsule("Avatar_Green", Color.green);
+            
+            manager.avatarPrefabs = new GameObject[] { placeholder1, placeholder2, placeholder3 };
+
+            // Hide placeholders from hierarchy
+            placeholder1.SetActive(false);
+            placeholder2.SetActive(false);
+            placeholder3.SetActive(false);
+
+            // 3. UI Canvas (Glassmorphic Overlay)
+            GameObject canvasGO = new GameObject("WardrobeCanvasOverlay");
+            canvasGO.transform.SetParent(wardrobeRoot.transform);
+            Canvas canvas = canvasGO.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvasGO.AddComponent<CanvasScaler>();
+            canvasGO.AddComponent<GraphicRaycaster>();
+            
+            RectTransform canvasRect = canvasGO.GetComponent<RectTransform>();
+            canvasRect.sizeDelta = new Vector2(800, 600);
+            canvasRect.localScale = new Vector3(0.01f, 0.01f, 0.01f);
+            canvasRect.localPosition = new Vector3(2.5f, 1.5f, 2f); // Offset to the side for professional look
+            canvasRect.localRotation = Quaternion.Euler(0, -35, 0);
+
+            // Add EventSystem if missing
+            if (FindObjectOfType<UnityEngine.EventSystems.EventSystem>() == null)
+            {
+                GameObject eventSystem = new GameObject("EventSystem");
+                eventSystem.AddComponent<UnityEngine.EventSystems.EventSystem>();
+                eventSystem.AddComponent<UnityEngine.EventSystems.StandaloneInputModule>();
+            }
+
+            // Create Dark Glass Panel Background
+            GameObject panelGO = new GameObject("GlassPanel");
+            panelGO.transform.SetParent(canvasGO.transform, false);
+            Image panelImg = panelGO.AddComponent<Image>();
+            panelImg.color = new Color(0.1f, 0.1f, 0.1f, 0.85f);
+            RectTransform panelRect = panelGO.GetComponent<RectTransform>();
+            panelRect.anchorMin = Vector2.zero;
+            panelRect.anchorMax = Vector2.one;
+            panelRect.sizeDelta = Vector2.zero;
+
+            // Title
+            GameObject titleGO = new GameObject("Txt_Title");
+            titleGO.transform.SetParent(canvasGO.transform, false);
+            TextMeshProUGUI titleText = titleGO.AddComponent<TextMeshProUGUI>();
+            titleText.text = "SELECT YOUR AVATAR";
+            titleText.alignment = TextAlignmentOptions.Center;
+            titleText.color = Color.white;
+            titleText.fontSize = 48;
+            titleText.fontStyle = FontStyles.Bold;
+            titleText.rectTransform.anchoredPosition = new Vector2(0, 220);
+            titleText.rectTransform.sizeDelta = new Vector2(600, 80);
+
+            // Create Buttons
+            Button btnPrev = CreateButton(canvasGO.transform, "Btn_Previous", "<", new Vector2(-150, 0), new Vector2(100, 100));
+            Button btnNext = CreateButton(canvasGO.transform, "Btn_Next", ">", new Vector2(150, 0), new Vector2(100, 100));
+            Button btnConfirm = CreateButton(canvasGO.transform, "Btn_Confirm", "CONFIRM", new Vector2(0, -200), new Vector2(300, 80));
+            
+            // Create Status Text
+            GameObject statusTextGO = new GameObject("Txt_Status");
+            statusTextGO.transform.SetParent(canvasGO.transform, false);
+            TextMeshProUGUI statusText = statusTextGO.AddComponent<TextMeshProUGUI>();
+            statusText.text = "";
+            statusText.alignment = TextAlignmentOptions.Center;
+            statusText.color = Color.green;
+            statusText.rectTransform.anchoredPosition = new Vector2(0, -100);
+            statusText.rectTransform.sizeDelta = new Vector2(400, 50);
+
+            // 4. Setup UI Script
+            AvatarSelectionUI uiScript = canvasGO.AddComponent<AvatarSelectionUI>();
+            uiScript.selectionManager = manager;
+            uiScript.previousButton = btnPrev;
+            uiScript.nextButton = btnNext;
+            uiScript.confirmButton = btnConfirm;
+            uiScript.statusText = statusText;
+
+            // 5. Select the root object in Editor
+            Selection.activeGameObject = wardrobeRoot;
+            Debug.Log("Professional Avatar Wardrobe generated successfully!");
         }
-        else
+
+        private static GameObject CreateColoredCapsule(string name, Color color)
         {
-            rt.sizeDelta        = size;
-            rt.anchoredPosition = pos;
+            GameObject capsule = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            capsule.name = name;
+            Renderer rend = capsule.GetComponent<Renderer>();
+            Material mat = new Material(Shader.Find("Standard"));
+            mat.color = color;
+            rend.material = mat;
+            return capsule;
         }
-        return img;
+
+        private static Button CreateButton(Transform parent, string name, string labelText, Vector2 pos, Vector2 size)
+        {
+            GameObject btnGO = new GameObject(name);
+            btnGO.transform.SetParent(parent, false);
+            
+            Image img = btnGO.AddComponent<Image>();
+            img.color = new Color(0.3f, 0.3f, 0.3f, 1f); 
+            
+            Button btn = btnGO.AddComponent<Button>();
+            
+            RectTransform rect = btnGO.GetComponent<RectTransform>();
+            rect.anchoredPosition = pos;
+            rect.sizeDelta = size;
+            
+            GameObject textGO = new GameObject("Text");
+            textGO.transform.SetParent(btnGO.transform, false);
+            TextMeshProUGUI tmpText = textGO.AddComponent<TextMeshProUGUI>();
+            tmpText.text = labelText;
+            tmpText.color = Color.white;
+            tmpText.fontSize = 32;
+            tmpText.fontStyle = FontStyles.Bold;
+            tmpText.alignment = TextAlignmentOptions.Center;
+            
+            RectTransform textRect = textGO.GetComponent<RectTransform>();
+            textRect.anchorMin = Vector2.zero;
+            textRect.anchorMax = Vector2.one;
+            textRect.offsetMin = Vector2.zero;
+            textRect.offsetMax = Vector2.zero;
+            
+            return btn;
+        }
     }
-
-    private static TextMeshProUGUI MakeTMP(string name, Transform parent,
-        string text, float fontSize, FontStyles style, Color color,
-        Vector2 pos, Vector2 size)
-    {
-        var go  = new GameObject(name);
-        go.transform.SetParent(parent, false);
-        var tmp         = go.AddComponent<TextMeshProUGUI>();
-        tmp.text        = text;
-        tmp.fontSize    = fontSize;
-        tmp.fontStyle   = style;
-        tmp.color       = color;
-        tmp.alignment   = TextAlignmentOptions.Center;
-        var rt          = go.GetComponent<RectTransform>();
-        rt.sizeDelta        = size;
-        rt.anchoredPosition = pos;
-        return tmp;
-    }
-
-    private static Button MakeButton(string name, Transform parent,
-        string label, Vector2 pos, Vector2 size, Color bgColor, int fontSize)
-    {
-        // Container
-        var go  = new GameObject(name);
-        go.transform.SetParent(parent, false);
-
-        var img  = go.AddComponent<Image>();
-        img.color = bgColor;
-
-        var btn  = go.AddComponent<Button>();
-        var cb   = btn.colors;
-        cb.highlightedColor = Lighten(bgColor, 0.18f);
-        cb.pressedColor     = Darken(bgColor, 0.12f);
-        cb.selectedColor    = Lighten(bgColor, 0.08f);
-        btn.colors          = cb;
-
-        // Smooth hover/press scale (already used in the rest of the project)
-        go.AddComponent<HoverScale>();
-
-        var rt              = go.GetComponent<RectTransform>();
-        rt.anchoredPosition = pos;
-        rt.sizeDelta        = size;
-
-        // Label
-        var textGO  = new GameObject("Label");
-        textGO.transform.SetParent(go.transform, false);
-        var tmp         = textGO.AddComponent<TextMeshProUGUI>();
-        tmp.text        = label;
-        tmp.color       = Color.white;
-        tmp.fontSize    = fontSize;
-        tmp.fontStyle   = FontStyles.Bold;
-        tmp.alignment   = TextAlignmentOptions.Center;
-        var textRT      = textGO.GetComponent<RectTransform>();
-        textRT.anchorMin = Vector2.zero;
-        textRT.anchorMax = Vector2.one;
-        textRT.offsetMin = new Vector2(8, 0);
-        textRT.offsetMax = new Vector2(-8, 0);
-
-        return btn;
-    }
-
-    // ── Build-settings registration ───────────────────────────
-
-    private static void AddSceneToBuildSettings(string scenePath)
-    {
-        var existing = EditorBuildSettings.scenes;
-        foreach (var s in existing)
-            if (s.path == scenePath) return;
-
-        var updated = new EditorBuildSettingsScene[existing.Length + 1];
-        existing.CopyTo(updated, 0);
-        updated[existing.Length] = new EditorBuildSettingsScene(scenePath, true);
-        EditorBuildSettings.scenes = updated;
-        Debug.Log($"[AvatarSetupEditor] Added {scenePath} to Build Settings.");
-    }
-
-    // ── Color utilities ───────────────────────────────────────
-
-    private static Color Lighten(Color c, float amount) =>
-        new Color(Mathf.Clamp01(c.r + amount), Mathf.Clamp01(c.g + amount), Mathf.Clamp01(c.b + amount), c.a);
-
-    private static Color Darken(Color c, float amount) =>
-        new Color(Mathf.Clamp01(c.r - amount), Mathf.Clamp01(c.g - amount), Mathf.Clamp01(c.b - amount), c.a);
 }
 #endif

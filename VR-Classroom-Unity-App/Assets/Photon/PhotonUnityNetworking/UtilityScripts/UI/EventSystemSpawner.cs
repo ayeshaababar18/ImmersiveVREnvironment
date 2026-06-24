@@ -29,7 +29,7 @@ namespace Photon.Pun.UtilityScripts
             #endif
 
             #if UNITY_6000_0_OR_NEWER
-            EventSystem sceneEventSystem = FindAnyObjectByType<EventSystem>();
+            EventSystem sceneEventSystem = FindFirstObjectByType<EventSystem>();
             #else
             EventSystem sceneEventSystem = FindObjectOfType<EventSystem>();
             #endif

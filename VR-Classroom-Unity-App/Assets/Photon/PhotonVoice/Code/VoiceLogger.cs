@@ -39,7 +39,7 @@ namespace Photon.Voice.Unity
             // look for VoiceLogger at the root
             VoiceLogger vlRoot = null;
             #if UNITY_6000_0_OR_NEWER
-            VoiceLogger[] vlArray = FindObjectsByType<VoiceLogger>();
+            VoiceLogger[] vlArray = FindObjectsByType<VoiceLogger>(FindObjectsSortMode.InstanceID);
             #else
             VoiceLogger[] vlArray = FindObjectsOfType<VoiceLogger>();
             #endif

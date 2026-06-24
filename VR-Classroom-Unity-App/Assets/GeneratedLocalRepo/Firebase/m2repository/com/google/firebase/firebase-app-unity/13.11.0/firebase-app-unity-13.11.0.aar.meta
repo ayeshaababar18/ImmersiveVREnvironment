@@ -1,7 +1,5 @@
 fileFormatVersion: 2
 guid: e68a3c97c0cc912469ebca15c70dcdc7
-labels:
-- gpsr
 PluginImporter:
   externalObjects: {}
   serializedVersion: 2
@@ -16,7 +14,7 @@ PluginImporter:
   - first:
       Android: Android
     second:
-      enabled: 0
+      enabled: 1
       settings: {}
   - first:
       Any: 

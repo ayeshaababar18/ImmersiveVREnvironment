@@ -1,8 +1,8 @@
 using Fusion;
+using System.Collections;
 using Photon.Voice.PUN;
 using Photon.Voice.Unity;
 using UnityEngine;
-using UnityEngine.XR.Interaction.Toolkit;
 
 namespace ImmersiveVREnvironment.Network
 {
@@ -63,11 +63,13 @@ namespace ImmersiveVREnvironment.Network
             }
             else
             {
+                StartCoroutine(RequestMicrophonePermission());
                 // It IS the local player. 
                 // Ensure Voice recording is enabled for us
                 if (voiceView != null && voiceView.RecorderInUse != null)
                 {
                     voiceView.RecorderInUse.TransmitEnabled = true;
+                    voiceView.RecorderInUse.RecordingEnabled = true;
                 }
                 
                 // We could also enforce camera/audio are ON here just in case they were disabled in the prefab
@@ -78,6 +80,16 @@ namespace ImmersiveVREnvironment.Network
                     if (controller != null) controller.SetActive(true);
                 }
             }
+        }
+
+        private static IEnumerator RequestMicrophonePermission()
+        {
+            if (Application.HasUserAuthorization(UserAuthorization.Microphone))
+            {
+                yield break;
+            }
+
+            yield return Application.RequestUserAuthorization(UserAuthorization.Microphone);
         }
     }
 }

@@ -61,7 +61,7 @@ namespace Photon.Voice.PUN
                 if (instance == null)
                 {
                     #if UNITY_6000_0_OR_NEWER
-                    PunVoiceClient[] objects = FindObjectsByType<PunVoiceClient>();
+                    PunVoiceClient[] objects = FindObjectsByType<PunVoiceClient>(FindObjectsSortMode.InstanceID);
                     #else
                     PunVoiceClient[] objects = FindObjectsOfType<PunVoiceClient>();
                     #endif

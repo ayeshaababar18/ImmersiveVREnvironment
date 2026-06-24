@@ -188,7 +188,7 @@ namespace Photon.Voice.PUN.UtilityScripts
             if (this.IncreaseLogLevels)
             {
                 #if UNITY_6000_0_OR_NEWER
-                VoiceLogger[] vlArray = FindObjectsByType<VoiceLogger>();
+                VoiceLogger[] vlArray = FindObjectsByType<VoiceLogger>(FindObjectsSortMode.InstanceID);
                 #else
                 VoiceLogger[] vlArray = FindObjectsOfType<VoiceLogger>();
                 #endif

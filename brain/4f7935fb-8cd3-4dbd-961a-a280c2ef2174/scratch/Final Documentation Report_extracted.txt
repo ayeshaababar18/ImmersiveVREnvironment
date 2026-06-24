@@ -1,0 +1,127 @@
+Final Documentation Report: Immersive VR Environment
+This document summarizes the progress of the Immersive VR Environment project, detailing completed and pending user stories, test cases for the implemented features, and architectural diagrams illustrating the system's design.
+1. Project Strategy Summary (Two-App Architecture)
+To mitigate cognitive overload and ease the development workflow, the project utilizes a Two-App Strategy:
+Native Android App (2D Gateway): Handles secure authentication, user profiling, session creation, and routing. Built in Android Studio.
+Unity 3D App (VR Immersive Engine): Handles heavy 3D rendering, avatar customization, and real-time networked interaction (Photon Fusion).
+The Native App acts as a secure lobby that seamlessly hands over session credentials (Room Code) to the Unity App via an Android Intent.
+
+2. Status of User Stories
+The workflow was divided into two distinct domains. Below is the summary of what is DONE and what is LEFT (assigned to Unity).
+✅ What is DONE (Android Domain - Ayesha)
+All foundational logic, authentication, and database session management are successfully implemented in the Native Android application.
+Epic/ID
+Feature Title
+Status
+Platform
+E1-US1
+Registration
+Done
+Android
+E1-US2
+Secure Login
+Done
+Android
+E1-US4
+Password Reset
+Done
+Android
+E1-US5
+Profile Editing
+Done
+Android
+E2-US1
+Generate Room Code
+Done
+Android (Teacher Dashboard)
+E2-US2
+Join Session
+Done
+Android (Student Gateway)
+E2-US4
+Auto-Reconnect (Trigger)
+Done
+Android (ConnectionManager listener)
+E5-US2
+Mute All (Trigger)
+Done
+Android (Teacher Dashboard switch)
+⏳ What is LEFT (VR Domain - Mujtaba)
+These features require implementation in the Unity 3D environment and will be triggered post-launch from the Android app.
+Epic/ID
+Feature Title
+Status
+Platform
+E1-US3
+Avatar UI
+Pending
+Unity 3D
+E3-US1
+Scene Rendering
+Pending
+Unity 3D
+E5-US1
+Participant Roster
+Pending
+Unity 3D
+E5-US5
+Raise Hand
+Pending
+Unity 3D
+E2-US4
+Auto-Reconnect (Execution)
+Pending
+Unity 3D (Photon Network)
+E5-US2
+Mute All (Execution)
+Pending
+Unity 3D (Audio Stream Cut)
+
+3. Test Cases for Completed User Stories
+TC01: Registration (E1-US1)
+Pre-condition: User is on the Registration Screen.
+Action: Enter valid Email, Password, Name, and select Role (Teacher/Student), then click Register.
+Expected Result: Account is created in Firebase Auth. User profile data is saved in Realtime Database under /users/{uid}. User is redirected to Login.
+TC02: Secure Login (E1-US2)
+Pre-condition: User has a registered account.
+Action: Enter Email and Password, then click Login.
+Expected Result: Firebase authenticates credentials. The app retrieves the role and routes the user to the Teacher Dashboard or Student Home.
+TC03: Generate Room Code (E2-US1)
+Pre-condition: Teacher is logged into the Teacher Dashboard.
+Action: Click "Generate Room Code".
+Expected Result: A 6-digit random code is generated. A new session node is created in Firebase at /sessions/{roomCode}. UI updates to display the code, participant roster, and Launch VR button.
+TC04: Join Session (E2-US2)
+Pre-condition: Student is logged in and navigates to Join Session screen. A valid session exists.
+Action: Enter the 6-digit Room Code and click Join.
+Expected Result: Student is added to /sessions/{roomCode}/participants node. The Unity VR app is automatically launched via Intent with ROOM_CODE and USER_ID passed as extras.
+TC05: Mute All Trigger (E5-US2)
+Pre-condition: Teacher has generated a session and students have joined.
+Action: Teacher toggles the "Mute All" switch on the dashboard.
+Expected Result: The isMuted value in the Firebase /sessions/{roomCode} node updates instantly to true.
+
+4. Architectural Diagrams
+Architecture & Data Flow
+Unity VR App (Photon)Firebase Realtime DBTeacher (Android App)Student (Android App)Unity VR App (Photon)Firebase Realtime DBTeacher (Android App)Student (Android App)1. Generate Session (E2-US1)2. Return 6-Digit Code3. Enter 6-Digit Code (E2-US2)4. Validate Code & Add to Participants5. Validation Success6. Launch Intent (Pass Code & UID)6. Launch Intent (Pass Code & UID)7. Connect to Photon Fusion Room8. Toggle Mute All (E5-US2)9. Unity Listener Detects Mute10. Cut Audio Streams
+Firebase Database Structure
+⚠️ Failed to render Mermaid diagram: Parse error on line 7
+graph TD
+    Root[Firebase Realtime Database]
+    Root --> UsersNode[/users/]
+    Root --> SessionsNode[/sessions/]
+
+    UsersNode --> UID[uid_12345]
+    UID --> Email(email: "teacher@test.com")
+    UID --> Role(role: "Teacher")
+    UID --> Name(name: "John Doe")
+
+    SessionsNode --> RoomCode[room_543210]
+    RoomCode --> Status(status: "active")
+    RoomCode --> Muted(isMuted: true)
+    RoomCode --> Participants[/participants/]
+    
+    Participants --> PUID[student_uid_678]
+    PUID --> PName(displayName: "Jane Smith")
+    PUID --> PMuted(isMuted: false)
+    PUID --> PRaised(raisedHand: true)
+NOTE
+The Android components act as the source of truth for Identity and Session configuration. Unity acts strictly as the renderer and live interaction handler. All Unity instances listen to Firebase for macroscopic changes (like "Mute All") and manage microscopic physics/voice via Photon Fusion.

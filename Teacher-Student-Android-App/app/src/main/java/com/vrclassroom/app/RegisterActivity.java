@@ -61,6 +61,7 @@ public class RegisterActivity extends AppCompatActivity {
     private MaterialButton btnRegister;
     private ProgressBar progressBar;
     private TextView tvLoginLink;
+    private static final int MAX_NAME_LENGTH = 25;
 
     // =========================================================================
     // Lifecycle
@@ -133,6 +134,11 @@ public class RegisterActivity extends AppCompatActivity {
     * user's profile (full name + email + role) to the Realtime Database.
      */
     private void attemptRegistration() {
+        if (!NetworkUtils.isOnline(this)) {
+            Toast.makeText(this, R.string.error_offline, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
         // Clear any previous error states
         tilFullName.setError(null);
         tilEmail.setError(null);
@@ -150,6 +156,19 @@ public class RegisterActivity extends AppCompatActivity {
         // 1. Full name must not be empty
         if (TextUtils.isEmpty(fullName)) {
             tilFullName.setError(getString(R.string.error_empty_full_name));
+            etFullName.requestFocus();
+            return;
+        }
+
+        // 1.5. Full name must only contain alphabets and spaces
+        if (!fullName.matches("^[a-zA-Z\\s]+$")) {
+            tilFullName.setError(getString(R.string.error_name_letters_only));
+            etFullName.requestFocus();
+            return;
+        }
+
+        if (fullName.length() > MAX_NAME_LENGTH) {
+            tilFullName.setError(getString(R.string.error_name_too_long));
             etFullName.requestFocus();
             return;
         }
@@ -178,6 +197,12 @@ public class RegisterActivity extends AppCompatActivity {
         // 5. Password must be at least 6 characters (Firebase minimum)
         if (password.length() < 6) {
             tilPassword.setError(getString(R.string.error_password_short));
+            etPassword.requestFocus();
+            return;
+        }
+
+        if (!password.matches(".*[A-Za-z].*") || !password.matches(".*\\d.*")) {
+            tilPassword.setError(getString(R.string.error_password_alpha_number));
             etPassword.requestFocus();
             return;
         }
@@ -255,6 +280,7 @@ public class RegisterActivity extends AppCompatActivity {
         // Build the user profile as a Map (lightweight, no model class needed)
         Map<String, Object> userProfile = new HashMap<>();
         userProfile.put("fullName", fullName);
+        userProfile.put("displayName", fullName);
         userProfile.put("email", email);
         userProfile.put("role", role);
 

@@ -1,0 +1,103 @@
+The Master Project Strategy (The "Two-App" Architecture)
+To solve your team's UI struggles in Unity and to satisfy your supervisor's demand for pedagogical value, we have officially moved to a Two-App Strategy.
+The Problem: Throwing students straight into a VR headset to fill out login forms causes the "Technological Novelty Effect" and cognitive overload.
+The Solution: All authentication, database storage, and session setups happen natively in a familiar 2D Android Studio app. The heavy 3D rendering and multiplayer networking happen in a separate Unity app.
+The Bridge: The two apps are linked by an Android Intent. When a user finishes their setup in Android Studio and clicks "Launch", the phone automatically minimizes Android Studio, opens Unity, and securely hands over the 6-digit room code.
+Firebase: Handles the secure login, user profile data, and role verification (Teacher vs. Student) inside Android Studio.
+Photon Fusion: Handles the live multiplayer lobbies, 3D voice chat (Mute All), and real-time interactions (Raise Hand) inside Unity.
+The Final Workload Division (Zero Overlap)
+To keep your workflow completely clean, Mujtaba is handling the shared login gate and the student's immersive experience. You are handling the teacher's administrative controls and the classroom presentation logic.
+Here is the exact breakdown of who builds what:
+🎒 Mujtaba's Responsibility: Authentication & Student Experience
+In Android Studio (2D Native):
+Core Login/Registration Gate: A single screen connected to Firebase with a toggle for "I am a Teacher" or "I am a Student".
+Account Utilities: Password reset and profile editing screens.
+Student Gateway: The keypad screen where students type the 6-digit code to join the class.
+In Unity 3D (Immersive VR):
+Avatar Wardrobe: The 3D UI menu where students customize their virtual appearance.
+Student Desks: Setting up the camera viewport and seating arrangements facing the board.
+Participant Roster: The networked 3D list showing all connected peers in the room.
+📱 Ayesha's Domain: The Native Android Gateway (Android Studio)
+You are responsible for the entire user onboarding, security, and session routing. You will build these interfaces in Android Studio and connect them to Firebase.
+Sequence 1 [E1-US1]: Registration - Building the XML signup forms for users. 
+Sequence 2 [E1-US2]: Secure Login - Authenticating the credentials via Firebase. 
+Sequence 3 [E1-US4]: Password Reset - Creating the recovery flow for forgotten passwords. 
+Sequence 4 [E1-US5]: Profile Editing - Allowing users to update their account details natively. 
+Sequence 6 [E2-US1]: Generate Room Code - The Teacher dashboard where you generate the 6-digit session key. 
+Sequence 7 [E2-US2]: Join Session - The Student dashboard where they type in the code to launch the VR class. 
+🥽 Mujtaba's Domain: The VR Engine & Networking (Unity 3D)
+Mujtaba will focus entirely on what happens after your Android app launches the Unity VR environment. He handles the 3D graphics and the Photon Fusion multiplayer synchronization.
+Sequence 5 [E1-US3]: Avatar UI - Building the 3D wardrobe selection menu so students can customize their look before entering the room. 
+Sequence 8 [E5-US1]: Participant Roster - Creating the networked 3D list that displays all active users currently in the VR room. 
+Sequence 11 [E5-US5]: Raise Hand - Developing the interaction script and UI that allows a student to ping the teacher's question queue. 
+Sequence 12 [E3-US1]: Scene Rendering - Optimizing the 3D lecture hall, placing the desks, and setting up the teacher's presentation stage. 
+🤝 The Collaborative Features (Built Together)
+These two features require your Android app to send a specific signal to Mujtaba's Unity app. You will build the 2D buttons/triggers, and he will write the 3D execution code.
+Sequence 9 [E2-US4]: Auto-Reconnect - You track the mobile network state in Android; he writes the Photon fail-safe loop to drop them back into the room if they disconnect. 
+Sequence 10 [E5-US2]: Mute All - You design the master "Mute All" button on your Teacher Dashboard; he writes the Unity script that actually cuts the audio streams in the VR room when that button is pressed. 
+📊 Official Task Division Matrix
+Sequence
+Epic/ID
+Feature Title
+Platform
+Assigned Lead
+1
+E1-US1
+Registration 
+Android Studio
+Ayesha
+2
+E1-US2
+Secure Login 
+Android Studio
+Ayesha
+3
+E1-US4
+Password Reset 
+Android Studio
+Ayesha
+4
+E1-US5
+Profile Editing 
+Android Studio
+Ayesha
+5
+E1-US3
+Avatar UI 
+Unity 3D
+Mujtaba
+6
+E2-US1
+Generate Room Code 
+Android Studio
+Ayesha
+7
+E2-US2
+Join Session 
+Android Studio
+Ayesha
+8
+E5-US1
+Participant Roster 
+Unity 3D
+Mujtaba
+9
+E2-US4
+Auto-Reconnect 
+Android & Unity
+Collaborative
+10
+E5-US2
+Mute All 
+Android & Unity
+Collaborative
+11
+E5-US5
+Raise Hand 
+Unity 3D
+Mujtaba
+12
+E3-US1
+Scene Rendering 
+Unity 3D
+Mujtaba

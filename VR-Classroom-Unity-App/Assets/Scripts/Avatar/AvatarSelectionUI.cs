@@ -6,75 +6,68 @@ namespace ImmersiveVREnvironment.Avatar
 {
     public class AvatarSelectionUI : MonoBehaviour
     {
-        [Header("Manager Reference")]
+        [Header("References")]
         public AvatarSelectionManager selectionManager;
-
-        [Header("Navigation Buttons")]
-        public Button previousButton;
+        
+        [Header("Cycle Controls")]
         public Button nextButton;
-
-        [Header("Action Button")]
+        public Button previousButton;
+        
+        [Header("Action Buttons")]
         public Button confirmButton;
-
-        [Header("Display Text")]
-        public TextMeshProUGUI avatarIndexText;   // "Avatar 2 of 3"
-        public TextMeshProUGUI statusText;         // "Loading classroom..." / ""
+        public TextMeshProUGUI statusText;
 
         private void Start()
         {
             if (selectionManager == null)
-                selectionManager = FindAnyObjectByType<AvatarSelectionManager>();
+            {
+                selectionManager = FindObjectOfType<AvatarSelectionManager>();
+            }
 
-            if (previousButton != null) previousButton.onClick.AddListener(OnPreviousClicked);
-            if (nextButton      != null) nextButton.onClick.AddListener(OnNextClicked);
-            if (confirmButton   != null) confirmButton.onClick.AddListener(OnConfirmClicked);
-
-            selectionManager.onAvatarChanged += RefreshCounter;
-
-            // Populate counter immediately with the starting selection
-            RefreshCounter();
-            ClearStatus();
-        }
-
-        private void OnDestroy()
-        {
-            if (selectionManager != null)
-                selectionManager.onAvatarChanged -= RefreshCounter;
-        }
-
-        private void OnPreviousClicked()
-        {
-            selectionManager?.PreviousAvatar();
-            ClearStatus();
+            // Hook up listeners
+            if (nextButton != null)
+                nextButton.onClick.AddListener(OnNextClicked);
+                
+            if (previousButton != null)
+                previousButton.onClick.AddListener(OnPreviousClicked);
+                
+            if (confirmButton != null)
+                confirmButton.onClick.AddListener(OnConfirmClicked);
         }
 
         private void OnNextClicked()
         {
-            selectionManager?.NextAvatar();
-            ClearStatus();
+            if (selectionManager != null)
+            {
+                selectionManager.NextAvatar();
+                UpdateStatus("");
+            }
+        }
+
+        private void OnPreviousClicked()
+        {
+            if (selectionManager != null)
+            {
+                selectionManager.PreviousAvatar();
+                UpdateStatus("");
+            }
         }
 
         private void OnConfirmClicked()
         {
-            SetStatus("Loading classroom...");
-            if (confirmButton != null) confirmButton.interactable = false;
-            selectionManager?.ConfirmSelection();
+            if (selectionManager != null)
+            {
+                selectionManager.ConfirmSelection();
+                UpdateStatus("Avatar Saved Successfully!");
+            }
         }
 
-        private void RefreshCounter()
+        private void UpdateStatus(string message)
         {
-            if (avatarIndexText == null || selectionManager == null) return;
-            avatarIndexText.text = $"Avatar {selectionManager.GetCurrentIndex() + 1} of {selectionManager.GetAvatarCount()}";
-        }
-
-        private void SetStatus(string message)
-        {
-            if (statusText != null) statusText.text = message;
-        }
-
-        private void ClearStatus()
-        {
-            if (statusText != null) statusText.text = "";
+            if (statusText != null)
+            {
+                statusText.text = message;
+            }
         }
     }
 }

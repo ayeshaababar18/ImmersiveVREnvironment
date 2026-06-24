@@ -1817,7 +1817,7 @@ namespace Fusion.Editor {
       GameObject go = null;
 
       foreach(var c in components) {
-        var found = UnityEngine.Object.FindAnyObjectByType(c);
+        var found = UnityEngine.Object.FindFirstObjectByType(c);
         if (found)
           continue;
 
@@ -1836,7 +1836,7 @@ namespace Fusion.Editor {
         preferredGameObjectName = typeof(T).Name;
 
       T comp;
-      comp = UnityEngine.Object.FindAnyObjectByType<T>();
+      comp = UnityEngine.Object.FindFirstObjectByType<T>();
       if (comp == null) {
         // T was not found in scene, create a new gameobject and add T, as well as other required components
         if (onThisObject == null)
@@ -12155,7 +12155,6 @@ namespace Fusion.Editor {
   using UnityEngine;
   using UnityEngine.SceneManagement;
 
-#pragma warning disable CS0618
   internal class FusionHierarchyWindowOverlay {
 
     [RuntimeInitializeOnLoadMethod]
@@ -12264,7 +12263,6 @@ namespace Fusion.Editor {
       }
     }
   }
-#pragma warning restore CS0618
 }
 
 
@@ -12790,7 +12788,7 @@ namespace Fusion.Editor {
     [MenuItem("GameObject/Fusion/Scene/Setup Multi-Peer AudioListener Handling", false, FusionAssistants.PRIORITY + 1)]
     public static void HandleAudioListeners() {
       int count = 0;
-      foreach (var listener in Object.FindObjectsOfType<AudioListener>(false)) {
+      foreach (var listener in Object.FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)) {
         count++;
         listener.EnsureComponentHasVisibilityNode();
       }
@@ -12801,7 +12799,7 @@ namespace Fusion.Editor {
     [MenuItem("GameObject/Fusion/Scene/Setup Multi-Peer Lights Handling", false, FusionAssistants.PRIORITY + 1)]
     public static void HandleLights() {
       int count = 0;
-      foreach (var listener in Object.FindObjectsOfType<Light>(false)) {
+      foreach (var listener in Object.FindObjectsByType<Light>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)) {
         count++;
         listener.EnsureComponentHasVisibilityNode();
       }
@@ -15121,7 +15119,7 @@ namespace Fusion.Editor {
     static List<NetworkRunner> reusableRunnerList = new List<NetworkRunner>();
 
     public static NetworkRunner[] FindActiveRunners() {
-      var runners = Object.FindObjectsOfType<NetworkRunner>(false);
+      var runners = Object.FindObjectsByType<NetworkRunner>(FindObjectsInactive.Exclude, FindObjectsSortMode.InstanceID);
       reusableRunnerList.Clear();
       for (int i = 0; i < runners.Length; ++i) {
         if (runners[i].IsRunning)
@@ -15134,7 +15132,7 @@ namespace Fusion.Editor {
     }
 
     public static void FindActiveRunners(List<NetworkRunner> nonalloc) {
-      var runners = Object.FindObjectsOfType<NetworkRunner>(false);
+      var runners = Object.FindObjectsByType<NetworkRunner>(FindObjectsInactive.Exclude, FindObjectsSortMode.InstanceID);
       nonalloc.Clear();
       for (int i = 0; i < runners.Length; ++i) {
         if (runners[i].IsRunning)

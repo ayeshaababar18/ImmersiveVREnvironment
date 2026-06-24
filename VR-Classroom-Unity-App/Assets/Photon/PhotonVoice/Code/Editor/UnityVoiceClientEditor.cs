@@ -236,7 +236,7 @@
                 List<RemoteVoiceLink> cachedVoices = this.connection.CachedRemoteVoices;
 
                 #if UNITY_6000_0_OR_NEWER
-                Speaker[] speakers = FindObjectsByType<Speaker>();
+                Speaker[] speakers = FindObjectsByType<Speaker>(FindObjectsSortMode.InstanceID);
                 #else
                 Speaker[] speakers = FindObjectsOfType<Speaker>();
                 #endif

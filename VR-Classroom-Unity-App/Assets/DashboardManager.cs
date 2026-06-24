@@ -67,6 +67,6 @@ public class DashboardManager : MonoBehaviour
 	}
 
 	// 2. Navigation Logic
-	public void JoinClassroom() { SceneManager.LoadScene("ClassroomScene"); }
+	public void JoinClassroom() { SceneManager.LoadScene("SampleScene"); }
 	public void Logout() { FirebaseAuth.DefaultInstance.SignOut(); SceneManager.LoadScene("AuthScene"); }
 }

@@ -1,0 +1,5 @@
+pluginManagement {
+}
+
+include ':launcher', ':unityLibrary'
+**INCLUDES**

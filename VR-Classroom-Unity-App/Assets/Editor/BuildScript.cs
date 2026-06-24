@@ -6,7 +6,12 @@ public class BuildScript
 {
     public static void BuildAndroid()
     {
-        string[] scenes = { "Assets/Scenes/SampleScene.unity" };
+        string[] scenes =
+        {
+            "Assets/Scenes/AuthScene.unity",
+            "Assets/Scenes/DashboardScene.unity",
+            "Assets/Scenes/SampleScene.unity"
+        };
         string outputPath = "builds/VR-Classroom.apk";
 
         BuildPlayerOptions buildPlayerOptions = new BuildPlayerOptions();

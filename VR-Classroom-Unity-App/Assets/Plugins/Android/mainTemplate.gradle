@@ -14,7 +14,6 @@
 }
 // Android Resolver Repos End
 apply plugin: 'com.android.library'
-apply from: '../shared/keepUnitySymbols.gradle'
 **APPLY_PLUGINS**
 
 dependencies {
@@ -28,17 +27,16 @@ dependencies {
     implementation 'com.google.firebase:firebase-common:22.0.1' // Assets/Firebase/Editor/AppDependencies.xml:16
     implementation 'com.google.firebase:firebase-database:22.0.1' // Assets/Firebase/Editor/DatabaseDependencies.xml:16
     implementation 'com.google.firebase:firebase-database-unity:13.11.0' // Assets/Firebase/Editor/DatabaseDependencies.xml:25
+    implementation 'com.google.protobuf:protobuf-javalite:3.25.5'
 // Android Resolver Dependencies End
+    implementation 'androidx.appcompat:appcompat:1.6.1'
 **DEPS**}
 
 // Android Resolver Exclusions Start
 android {
-    namespace "com.unity3d.player"
-    ndkPath "**NDKPATH**"
-    ndkVersion "**NDKVERSION**"
-  packaging {
-      exclude ('/lib/arm64-v8a/*' + '*')
+  packagingOptions {
       exclude ('/lib/armeabi/*' + '*')
+      exclude ('/lib/armeabi-v7a/*' + '*')
       exclude ('/lib/mips/*' + '*')
       exclude ('/lib/mips64/*' + '*')
       exclude ('/lib/x86/*' + '*')
@@ -48,7 +46,7 @@ android {
 // Android Resolver Exclusions End
 android {
     compileSdkVersion **APIVERSION**
-    buildToolsVersion '**BUILDTOOLS**'
+    buildToolsVersion "**BUILDTOOLS**"
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
@@ -56,11 +54,9 @@ android {
     }
 
     defaultConfig {
-**DEFAULT_CONFIG_SETUP**
-        minSdk **MINSDK**
-        targetSdk **TARGETSDK**
+        minSdkVersion **MINSDKVERSION**
+        targetSdkVersion **TARGETSDKVERSION**
         ndk {
-            debugSymbolLevel **DEBUGSYMBOLLEVEL**
             abiFilters **ABIFILTERS**
         }
         versionCode **VERSIONCODE**
@@ -68,21 +64,16 @@ android {
         consumerProguardFiles 'proguard-unity.txt'**USER_PROGUARD**
     }
 
-    lint {
+    lintOptions {
         abortOnError false
+        checkReleaseBuilds false
     }
 
-    androidResources {
+    aaptOptions {
         noCompress = **BUILTIN_NOCOMPRESS** + unityStreamingAssets.tokenize(', ')
         ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
-    }**PACKAGING**
-}**REPOSITORIES**
+    }**PACKAGING_OPTIONS**
+}
 **IL_CPP_BUILD_SETUP**
 **SOURCE_BUILD_SETUP**
 **EXTERNAL_SOURCES**
-
-tasks.whenTaskAdded { task ->
-    if (task.name.toLowerCase().contains("checkaarmetadata")) {
-        task.enabled = false
-    }
-}

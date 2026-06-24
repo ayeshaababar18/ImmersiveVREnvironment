@@ -3,9 +3,11 @@ package com.vrclassroom.app;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
 import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -31,14 +33,16 @@ public class ProfileEditActivity extends AppCompatActivity {
 
     private static final String DEFAULT_DEPARTMENT = "Select Department";
     private static final String DEFAULT_AVATAR = "Select Avatar";
+    private static final int MAX_DISPLAY_NAME_LENGTH = 25;
 
     private FirebaseAuth mAuth;
     private DatabaseReference mDatabase;
     private String currentUid;
 
-    private android.widget.TextView tvProfileUid;
     private Chip chipEmail;
     private Chip chipRole;
+    private ImageView ivProfileAvatarPlaceholder;
+    private TextView tvProfileUid;
     private TextInputLayout tilFullName;
     private TextInputLayout tilRegistrationId;
     private TextInputLayout tilDepartment;
@@ -66,16 +70,16 @@ public class ProfileEditActivity extends AppCompatActivity {
         currentUid = user.getUid();
 
         initViews();
-        tvProfileUid.setText("UID: " + currentUid);
         setupDropdowns();
         setupClickListeners();
         loadProfileData();
     }
 
     private void initViews() {
-        tvProfileUid = findViewById(R.id.tvProfileUid);
         chipEmail = findViewById(R.id.chipEmail);
         chipRole = findViewById(R.id.chipRole);
+        ivProfileAvatarPlaceholder = findViewById(R.id.ivProfileAvatarPlaceholder);
+        tvProfileUid = findViewById(R.id.tvProfileUid);
         tilFullName = findViewById(R.id.tilFullName);
         tilRegistrationId = findViewById(R.id.tilRegistrationId);
         tilDepartment = findViewById(R.id.tilDepartment);
@@ -106,6 +110,8 @@ public class ProfileEditActivity extends AppCompatActivity {
 
     private void setupClickListeners() {
         btnSaveProfile.setOnClickListener(v -> saveProfileData());
+        actAvatar.setOnItemClickListener((parent, view, position, id) ->
+                updateAvatarPreview(String.valueOf(parent.getItemAtPosition(position))));
     }
 
     private void loadProfileData() {
@@ -134,10 +140,12 @@ public class ProfileEditActivity extends AppCompatActivity {
 
                         chipEmail.setText(email != null ? email : "Email");
                         chipRole.setText(role != null ? role.toUpperCase() : "ACCOUNT ROLE");
+                        tvProfileUid.setText(currentUid);
                         etFullName.setText(fullName != null ? fullName : "");
                         etRegistrationId.setText(registrationId != null ? registrationId : "");
                         actDepartment.setText(!TextUtils.isEmpty(department) ? department : DEFAULT_DEPARTMENT, false);
                         actAvatar.setText(!TextUtils.isEmpty(avatarId) ? avatarId : DEFAULT_AVATAR, false);
+                        updateAvatarPreview(!TextUtils.isEmpty(avatarId) ? avatarId : DEFAULT_AVATAR);
                     }
 
                     @Override
@@ -151,18 +159,35 @@ public class ProfileEditActivity extends AppCompatActivity {
     }
 
     private void saveProfileData() {
+        if (!NetworkUtils.isOnline(this)) {
+            Toast.makeText(this, R.string.error_offline, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
         tilFullName.setError(null);
         tilRegistrationId.setError(null);
         tilDepartment.setError(null);
         tilAvatar.setError(null);
 
-        String fullName = etFullName.getText() != null ? etFullName.getText().toString().trim() : "";
+        String fullName = etFullName.getText() != null ? sanitizeDisplayName(etFullName.getText().toString()) : "";
         String registrationId = etRegistrationId.getText() != null ? etRegistrationId.getText().toString().trim() : "";
         String department = actDepartment.getText() != null ? actDepartment.getText().toString().trim() : "";
         String avatarId = actAvatar.getText() != null ? actAvatar.getText().toString().trim() : "";
 
         if (TextUtils.isEmpty(fullName)) {
             tilFullName.setError(getString(R.string.error_empty_display_name));
+            etFullName.requestFocus();
+            return;
+        }
+
+        if (fullName.length() > MAX_DISPLAY_NAME_LENGTH) {
+            tilFullName.setError(getString(R.string.error_name_too_long));
+            etFullName.requestFocus();
+            return;
+        }
+
+        if (!fullName.matches("^[a-zA-Z\\s]+$")) {
+            tilFullName.setError(getString(R.string.error_name_letters_only));
             etFullName.requestFocus();
             return;
         }
@@ -230,5 +255,25 @@ public class ProfileEditActivity extends AppCompatActivity {
         etRegistrationId.setEnabled(!isLoading);
         actDepartment.setEnabled(!isLoading);
         actAvatar.setEnabled(!isLoading);
+    }
+
+    private String sanitizeDisplayName(String value) {
+        return value == null ? "" : value.trim().replace("<", "").replace(">", "");
+    }
+
+    private void updateAvatarPreview(String avatarId) {
+        if (ivProfileAvatarPlaceholder == null) return;
+
+        int iconRes = android.R.drawable.sym_def_app_icon;
+        if ("Avatar Alpha".equals(avatarId)) {
+            iconRes = android.R.drawable.ic_menu_myplaces;
+        } else if ("Avatar Beta".equals(avatarId)) {
+            iconRes = android.R.drawable.ic_menu_compass;
+        } else if ("Avatar Gamma".equals(avatarId)) {
+            iconRes = android.R.drawable.ic_menu_gallery;
+        } else if ("Avatar Delta".equals(avatarId)) {
+            iconRes = android.R.drawable.ic_menu_manage;
+        }
+        ivProfileAvatarPlaceholder.setImageResource(iconRes);
     }
 }
