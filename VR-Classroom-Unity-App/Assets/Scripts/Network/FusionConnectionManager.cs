@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using Fusion;
+using Fusion.Sockets;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace ImmersiveVREnvironment.Network
+{
+    public class FusionConnectionManager : MonoBehaviour, INetworkRunnerCallbacks
+    {
+        public NetworkRunner RunnerPrefab;
+        [Tooltip("The VRPlayer prefab with a NetworkObject attached")]
+        public NetworkPrefabRef PlayerPrefab;
+        
+        private NetworkRunner _runner;
+        private Dictionary<PlayerRef, NetworkObject> _spawnedCharacters = new Dictionary<PlayerRef, NetworkObject>();
+        
+        private string _currentRoomName;
+        private bool _isReconnecting = false;
+        private bool _isTeacher = false;
+
+        private void Awake()
+        {
+            if (_runner == null)
+            {
+                _runner = gameObject.GetComponent<NetworkRunner>();
+                if (_runner == null)
+                {
+                    _runner = gameObject.AddComponent<NetworkRunner>();
+                }
+                _runner.ProvideInput = true;
+                _runner.AddCallbacks(this);
+            }
+        }
+
+        private void Start()
+        {
+            // Automatically connect using the room code from the Android Intent
+            string roomCode = AndroidIntentReceiver.SharedRoomCode;
+            
+            // If the room code is empty (e.g. testing in Editor without Intent fallback), use a default
+            if (string.IsNullOrEmpty(roomCode))
+            {
+                roomCode = "DEFAULT_ROOM";
+            }
+            
+            // For now, defaulting isTeacher to false, but you can read this from Intent too if needed
+            StartGame(roomCode, false);
+        }
+
+        public async void StartGame(string roomName, bool isTeacher)
+        {
+            _currentRoomName = roomName;
+            _isTeacher = isTeacher;
+            
+            // Start or join (creates a new session if it doesn't exist)
+            var result = await _runner.StartGame(new StartGameArgs()
+            {
+                GameMode = isTeacher ? GameMode.Host : GameMode.Client,
+                SessionName = roomName,
+                Scene = SceneRef.FromIndex(SceneManager.GetActiveScene().buildIndex),
+                SceneManager = gameObject.AddComponent<NetworkSceneManagerDefault>()
+            });
+
+            if (result.Ok)
+            {
+                Debug.Log("Successfully joined session: " + roomName);
+                _isReconnecting = false;
+            }
+            else
+            {
+                Debug.LogError($"Failed to Start: {result.ShutdownReason}");
+            }
+        }
+
+        // Auto-Reconnect Logic (E2-US4)
+        public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason)
+        {
+            Debug.LogWarning($"Disconnected from server: {reason}. Attempting to auto-reconnect...");
+            if (!_isReconnecting)
+            {
+                _isReconnecting = true;
+                Invoke(nameof(AttemptReconnect), 3f); // Retry after 3 seconds
+            }
+        }
+
+        private void AttemptReconnect()
+        {
+            Debug.Log("Attempting auto-reconnect to session: " + _currentRoomName);
+            StartGame(_currentRoomName, _isTeacher); 
+        }
+
+        public void OnPlayerJoined(NetworkRunner runner, PlayerRef player) 
+        { 
+            if (runner.IsServer)
+            {
+                // Create a unique position for the player
+                Vector3 spawnPosition = new Vector3((player.RawEncoded%runner.Config.Simulation.PlayerCount) * 3, 1, 0);
+                NetworkObject networkPlayerObject = runner.Spawn(PlayerPrefab, spawnPosition, Quaternion.identity, player);
+                
+                // Keep track of the player avatars so we can despawn them when they leave
+                _spawnedCharacters.Add(player, networkPlayerObject);
+            }
+        }
+
+        public void OnPlayerLeft(NetworkRunner runner, PlayerRef player) 
+        { 
+            if (_spawnedCharacters.TryGetValue(player, out NetworkObject networkObject))
+            {
+                runner.Despawn(networkObject);
+                _spawnedCharacters.Remove(player);
+            }
+        }
+        public void OnInput(NetworkRunner runner, NetworkInput input) { }
+        public void OnInputMissing(NetworkRunner runner, PlayerRef player, NetworkInput input) { }
+        public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason) { }
+        public void OnConnectedToServer(NetworkRunner runner) { }
+        public void OnConnectRequest(NetworkRunner runner, NetworkRunnerCallbackArgs.ConnectRequest request, byte[] token) { }
+        public void OnConnectFailed(NetworkRunner runner, NetAddress remoteAddress, NetConnectFailedReason reason) { }
+        public void OnUserSimulationMessage(NetworkRunner runner, SimulationMessagePtr message) { }
+        public void OnSessionListUpdated(NetworkRunner runner, List<SessionInfo> sessionList) { }
+        public void OnCustomAuthenticationResponse(NetworkRunner runner, Dictionary<string, object> data) { }
+        public void OnHostMigration(NetworkRunner runner, HostMigrationToken hostMigrationToken) { }
+        public void OnReliableDataReceived(NetworkRunner runner, PlayerRef player, ReliableKey key, ArraySegment<byte> data) { }
+        public void OnReliableDataProgress(NetworkRunner runner, PlayerRef player, ReliableKey key, float progress) { }
+        public void OnSceneLoadDone(NetworkRunner runner) { }
+        public void OnSceneLoadStart(NetworkRunner runner) { }
+        public void OnObjectExitAOI(NetworkRunner runner, NetworkObject obj, PlayerRef player) { }
+        public void OnObjectEnterAOI(NetworkRunner runner, NetworkObject obj, PlayerRef player) { }
+    }
+}

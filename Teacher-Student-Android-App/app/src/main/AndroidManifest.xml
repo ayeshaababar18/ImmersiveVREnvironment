@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ======================================================================= -->
+<!-- AndroidManifest.xml — VR Classroom Teacher-Student App                  -->
+<!-- ======================================================================= -->
+<!-- Declares all activities, permissions, and the app's launcher entry.     -->
+<!-- ======================================================================= -->
+
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Internet permission for Firebase Auth and Realtime Database -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@android:drawable/sym_def_app_icon"
+        android:label="@string/app_name"
+        android:roundIcon="@android:drawable/sym_def_app_icon"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.VRClassroom"
+        tools:targetApi="34">
+
+        <!-- ============================================================= -->
+        <!-- LoginActivity — App entry point (launcher)                     -->
+        <!-- ============================================================= -->
+        <activity
+            android:name=".LoginActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- ============================================================= -->
+        <!-- RegisterActivity — New account creation                        -->
+        <!-- ============================================================= -->
+        <activity
+            android:name=".RegisterActivity"
+            android:exported="false" />
+
+        <!-- ============================================================= -->
+        <!-- TeacherDashboardActivity — Teacher's main hub                  -->
+        <!-- (Room Code Generator, Mute All — built in later tasks)         -->
+        <!-- ============================================================= -->
+        <activity
+            android:name=".TeacherDashboardActivity"
+            android:exported="false" />
+
+        <!-- ============================================================= -->
+        <!-- StudentHomeActivity — Student's landing page                   -->
+        <!-- (Mujtaba's Keypad UI will be added here later)                 -->
+        <!-- ============================================================= -->
+        <activity
+            android:name=".StudentHomeActivity"
+            android:exported="false" />
+
+        <!-- ============================================================= -->
+        <!-- ForgotPasswordActivity — Password reset screen                 -->
+        <!-- ============================================================= -->
+        <activity
+            android:name=".ForgotPasswordActivity"
+            android:exported="false" />
+
+        <!-- ============================================================= -->
+        <!-- ProfileEditActivity — Edit display name                        -->
+        <!-- ============================================================= -->
+        <activity
+            android:name=".ProfileEditActivity"
+            android:exported="false" />
+
+        <!-- JoinSessionActivity — Enter 6-digit room code and join session -->
+        <activity
+            android:name=".JoinSessionActivity"
+            android:exported="false" />
+
+    </application>
+
+</manifest>

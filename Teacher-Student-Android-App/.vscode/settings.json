@@ -1,0 +1,5 @@
+{
+    "markdown.editor.updateLinksOnPaste.enabled": true,
+    "javascript.updateImportsOnPaste.enabled": true,
+    "markdown.updateLinksOnFileMove.enabled": "prompt"
+}

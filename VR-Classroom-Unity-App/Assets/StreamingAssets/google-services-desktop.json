@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "229739888651",
+    "project_id": "immersivevrclassroom",
+    "storage_bucket": "immersivevrclassroom.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:229739888651:android:719b7cefad671276dc070e",
+        "android_client_info": {
+          "package_name": "com.cust.vrenvironment"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD0gjJbKWJpi8UkNispGFHN3jnxZKKshxE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

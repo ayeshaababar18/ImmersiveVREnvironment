@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ======================================================================= -->
+<!-- strings.xml — All user-facing strings (externalized for i18n)           -->
+<!-- ======================================================================= -->
+
+<resources>
+    <!-- App name -->
+    <string name="app_name">VR Classroom</string>
+
+    <!-- ============== Login Screen ============== -->
+    <string name="login_title">Welcome Back</string>
+    <string name="login_subtitle">Sign in to your VR Classroom</string>
+    <string name="hint_email">Email Address</string>
+    <string name="hint_password">Password</string>
+    <string name="btn_login">Login</string>
+    <string name="link_no_account">Don\'t have an account? <b>Register</b></string>
+    <string name="error_empty_email">Please enter your email</string>
+    <string name="error_invalid_email">Please enter a valid email</string>
+    <string name="error_empty_password">Please enter your password</string>
+    <string name="login_failed">Login failed: %1$s</string>
+    <string name="login_success">Login successful!</string>
+
+    <!-- ============== Register Screen ============== -->
+    <string name="register_title">Create Account</string>
+    <string name="register_subtitle">Join the VR Classroom</string>
+    <string name="hint_full_name">Full Name</string>
+    <string name="error_empty_full_name">Please enter your full name</string>
+    <string name="hint_confirm_password">Confirm Password</string>
+    <string name="label_select_role">I am a:</string>
+    <string name="role_teacher">Teacher</string>
+    <string name="role_student">Student</string>
+    <string name="btn_register">Register</string>
+    <string name="link_have_account">Already have an account? <b>Login</b></string>
+    <string name="error_password_short">Password must be at least 6 characters</string>
+    <string name="error_password_mismatch">Passwords do not match</string>
+    <string name="error_no_role_selected">Please select your role</string>
+    <string name="register_failed">Registration failed: %1$s</string>
+    <string name="register_success">Account created successfully!</string>
+
+    <!-- ============== Teacher Dashboard ============== -->
+    <string name="teacher_dashboard_title">Teacher Dashboard</string>
+    <string name="teacher_dashboard_welcome">Welcome back, Teacher</string>
+    <string name="teacher_dashboard_session_code_label">6-Digit Session Code</string>
+    <string name="welcome_teacher">Welcome, Teacher!</string>
+    <string name="dashboard_placeholder">Your room code generator and session tools will appear here.</string>
+    <string name="btn_logout">Logout</string>
+    <string name="btn_logout_text">Logout</string>
+
+    <!-- ============== Student Home ============== -->
+    <string name="student_home_title">Student Home</string>
+    <string name="student_home_welcome">Welcome back, Student</string>
+    <string name="student_home_inspire">Step into the classroom by verifying your room code.</string>
+    <string name="student_home_connected_teacher">Connected Subject/Teacher</string>
+    <string name="welcome_student">Welcome, Student!</string>
+    <string name="student_placeholder">Your session keypad and tools will appear here.</string>
+    <string name="hint_verify_room_code">Enter 6-Digit Room Code</string>
+    <string name="btn_verify_code">Verify Code</string>
+    <string name="btn_enter_vr_classroom">Enter VR Classroom</string>
+    <string name="connected_teacher_placeholder">No session verified yet</string>
+
+    <!-- ============== Join Session ============== -->
+    <string name="btn_join_session">Join Session</string>
+    <string name="join_session_title">Join Session</string>
+    <string name="hint_room_code">Enter 6-digit Room Code</string>
+    <string name="btn_join">Join</string>
+    <string name="error_invalid_room_code">Please enter a valid 6-digit room code</string>
+    <string name="error_room_not_found">Room code not found</string>
+    <string name="error_not_authenticated">You must be logged in to join a session</string>
+    <string name="error_join_failed">Failed to join session</string>
+    <string name="error_db">Database error occurred</string>
+    <string name="error_reset_email_not_found">No account was found with that email address</string>
+
+    <!-- ============== General ============== -->
+    <string name="loading">Please wait…</string>
+    <string name="error_role_not_found">User role not found. Please contact support.</string>
+    <!-- ============== Login Screen Additions ============== -->
+    <string name="link_forgot_password">Forgot Password?</string>
+
+    <!-- ============== Forgot Password Screen ============== -->
+    <string name="forgot_password_title">Reset Password</string>
+    <string name="forgot_password_subtitle">Enter your email to receive a reset link</string>
+    <string name="btn_send_reset_link">Send Reset Link</string>
+    <string name="link_back_to_login">Back to <b>Login</b></string>
+    <string name="reset_link_sent">Password reset email sent!</string>
+    <string name="reset_link_failed">Failed to send reset email: %1$s</string>
+
+    <!-- ============== Profile Edit Screen ============== -->
+    <string name="profile_edit_title">Edit Profile</string>
+    <string name="profile_edit_subtitle">Keep your account information accurate and up to date.</string>
+    <string name="label_account_details">Account Details</string>
+    <string name="label_email">Email</string>
+    <string name="label_role">Role</string>
+    <string name="label_user_id">User ID</string>
+    <string name="hint_display_name">Display Name</string>
+    <string name="hint_profile_full_name">Full Name</string>
+    <string name="hint_registration_id">University Registration / Employee ID</string>
+    <string name="hint_department">Department</string>
+    <string name="hint_avatar_selection">3D Avatar Selection</string>
+    <string name="label_read_only_email">Email</string>
+    <string name="label_read_only_role">Account Role</string>
+    <string name="btn_edit_profile">Edit Profile</string>
+    <string name="btn_save_profile">Save Changes</string>
+    <string name="profile_save_success">Profile updated successfully!</string>
+    <string name="profile_save_failed">Failed to update profile: %1$s</string>
+    <string name="profile_load_failed">Failed to load profile data: %1$s</string>
+    <string name="error_empty_display_name">Please enter a display name</string>
+    <string name="error_empty_registration_id">Please enter your registration or employee ID</string>
+    <string name="error_empty_department">Please select a department</string>
+    <string name="error_empty_avatar">Please select a 3D avatar</string>
+
+    <!-- ============== Generate Room Code ============== -->
+    <string name="default_room_code">------</string>
+    <string name="btn_generate_code">Generate Room Code</string>
+    <string name="code_generated_success">Room Code generated successfully!</string>
+    <string name="code_generation_failed">Failed to save session: %1$s</string>
+    <string name="label_room_code">Your Session Code</string>
+
+    <!-- ============== Intent Bridge & Mute All ============== -->
+    <string name="switch_mute_all">Mute All Students</string>
+    <string name="btn_launch_vr">Launch VR Classroom</string>
+    <string name="error_no_code_generated">Please generate a room code first.</string>
+    <string name="error_unity_app_not_installed">Unity VR App is not installed on this device!</string>
+    <string name="mute_status_updated">Mute status updated</string>
+    <string name="mute_status_failed">Failed to update mute status</string>
+</resources>

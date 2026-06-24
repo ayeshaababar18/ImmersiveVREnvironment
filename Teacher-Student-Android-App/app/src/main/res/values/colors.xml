@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ======================================================================= -->
+<!-- colors.xml — VR Classroom color palette                                 -->
+<!-- ======================================================================= -->
+<!-- Professional dark-blue / teal palette for an educational app.           -->
+<!-- ======================================================================= -->
+
+<resources>
+    <!-- Primary: Deep navy blue — conveys trust and professionalism -->
+    <color name="primary">#1A237E</color>
+    <color name="primary_variant">#0D1642</color>
+    <color name="on_primary">#FFFFFF</color>
+
+    <!-- Secondary: Teal accent — adds vibrancy without being distracting -->
+    <color name="secondary">#00BCD4</color>
+    <color name="secondary_variant">#0097A7</color>
+    <color name="on_secondary">#000000</color>
+
+    <!-- Background and surface -->
+    <color name="background">#FAFAFA</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="on_background">#1C1B1F</color>
+    <color name="on_surface">#1C1B1F</color>
+
+    <!-- Error state (validation failures) -->
+    <color name="error">#B00020</color>
+    <color name="on_error">#FFFFFF</color>
+
+    <!-- Utility colors -->
+    <color name="text_hint">#9E9E9E</color>
+    <color name="divider">#E0E0E0</color>
+    <color name="link_text">#1565C0</color>
+</resources>
