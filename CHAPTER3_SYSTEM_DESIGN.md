@@ -349,7 +349,17 @@ Android device sensors are used to detect phone movement and orientation. The VR
 
 Local Android assets are used to store the classroom environment files inside the application. These assets include the 360-degree classroom image and optimized model resources. Storing these files locally allows the VR classroom screen to load quickly without requiring a separate download during the demo.
 
-## 3.6 Chapter Summary
+## 3.6 Activity Diagrams
+
+<img width="962" height="934" alt="image" src="https://github.com/user-attachments/assets/0dd4958f-76ae-4efe-ba28-c791a59da0b2" />
+
+<img width="962" height="699" alt="image" src="https://github.com/user-attachments/assets/29c97862-5837-475e-952d-a373b504f655" />
+
+<img width="962" height="1110" alt="image" src="https://github.com/user-attachments/assets/49efb89d-fea8-4303-b8d0-0a2cc39e4cdc" />
+
+<img width="962" height="914" alt="image" src="https://github.com/user-attachments/assets/4d4aa283-5c50-4610-8ce0-41b3c6e2ba5d" />
+
+## 3.7 Chapter Summary
 
 This chapter presented the design of the Immersive VR Classroom system. The system follows layered architecture to separate the user interface, controllers, business logic, data access, and external services. The data model is based on users, sessions, participants, and VR assets. Firebase Realtime Database stores the system data in a JSON-like structure.
 
