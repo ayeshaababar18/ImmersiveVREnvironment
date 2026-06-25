@@ -351,11 +351,19 @@ Local Android assets are used to store the classroom environment files inside th
 
 ## 3.6 Activity Diagrams
 
+### 3.6.1
+
 <img width="962" height="934" alt="image" src="https://github.com/user-attachments/assets/0dd4958f-76ae-4efe-ba28-c791a59da0b2" />
+
+### 3.6.2
 
 <img width="962" height="699" alt="image" src="https://github.com/user-attachments/assets/29c97862-5837-475e-952d-a373b504f655" />
 
+### 3.6.3
+
 <img width="962" height="1110" alt="image" src="https://github.com/user-attachments/assets/49efb89d-fea8-4303-b8d0-0a2cc39e4cdc" />
+
+### 3.6.4
 
 <img width="962" height="914" alt="image" src="https://github.com/user-attachments/assets/4d4aa283-5c50-4610-8ce0-41b3c6e2ba5d" />
 
