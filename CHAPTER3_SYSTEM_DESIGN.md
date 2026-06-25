@@ -2,6 +2,130 @@
 
 This chapter explains the system design of the Immersive VR Classroom system. It describes the software architecture, data model, database structure, workflow of the major features, and third-party dependencies used in the application. The system is designed as an Android-based classroom platform supported by Firebase services and a mobile VR classroom viewer.
 
+## 3.1 Class Diagram
+This class diagram represents the architecture of an Android-based immersive VR education application. It consists of 9 classes organized across authentication, role-based dashboards, and utility layers.
+
+@startuml Class_Diagram_VR_Education
+title VR Education Platform - Class Diagram
+
+skinparam ClassBackgroundColor #EEEDFE
+skinparam ClassBorderColor #534AB7
+skinparam ClassFontColor #26215C
+skinparam ClassFontSize 13
+skinparam ClassFontName Arial
+skinparam ClassFontStyle bold
+skinparam ClassAttributeFontColor #3C3489
+skinparam ClassAttributeFontSize 11
+skinparam ClassAttributeFontName Arial
+skinparam ArrowColor #534AB7
+skinparam ArrowThickness 1.2
+skinparam ClassBorderThickness 1.2
+skinparam NoteBackgroundColor #f0effe
+skinparam NoteBorderColor #534AB7
+
+class Login {
+  -email String
+  -password String
+  --
+  +login()
+  +routeByRole()
+}
+
+class ConnectionManager {
+  -instance ConnectionManager
+  -attempt int
+  --
+  +getInstance()
+  +startMonitoring()
+  +stopMonitoring()
+}
+
+class ForgotPassword {
+  -email String
+  --
+  +sendResetEmail()
+}
+
+class Register {
+  -fullName String
+  -email String
+  -password String
+  -role String
+  --
+  +register()
+  +saveToDatabase()
+}
+
+class TeacherDashboard {
+  -roomCode String
+  -isMuted Boolean
+  --
+  +generateRoomCode()
+  +muteAll()
+  +endSession()
+  +launchVR()
+  +viewParticipants()
+  +editProfile()
+  +logout()
+}
+
+class StudentDashboard {
+  -roomCode String
+  -isHandRaised Boolean
+  --
+  +verifyRoomCode()
+  +joinSession()
+  +raiseHand()
+  +enterVR()
+  +leaveSession()
+  +editProfile()
+  +logout()
+}
+
+class ProfileEdit {
+  -fullName String
+  -universityId String
+  -department String
+  -avatarId String
+  --
+  +loadProfile()
+  +saveProfile()
+}
+
+class ScreenRendering {
+  +UNITY_PACKAGE String
+  --
+  +createLaunchIntent() Intent
+}
+
+class NetworkManager {
+  --
+  +isOnline() Boolean
+}
+
+' ── Relationships ──
+
+Login "1" ..> "1" ConnectionManager : monitors connection
+Login "1" --> "0..1" ForgotPassword : reset password
+Login "1" --> "1" Register : new user signup
+Login "1" --> "0..1" TeacherDashboard : teacher login
+Login "1" --> "0..1" StudentDashboard : student login
+
+Register "1" --> "0..1" TeacherDashboard : teacher signup
+Register "1" --> "0..1" StudentDashboard : student signup
+
+TeacherDashboard "1" --> "1" Login : sign out
+TeacherDashboard "1" --> "1" ProfileEdit : update profile
+TeacherDashboard "*" --> "1" ScreenRendering : launch VR session
+TeacherDashboard "1" ..> "1" NetworkManager : check connectivity
+
+StudentDashboard "1" --> "1" Login : sign out
+StudentDashboard "1" --> "1" ProfileEdit : update profile
+StudentDashboard "*" --> "1" ScreenRendering : launch VR session
+StudentDashboard "1" ..> "1" NetworkManager : verify connectivity
+
+@enduml
+
 ## 3.1 Software Architecture
 
 The Immersive VR Classroom system follows a layered architecture. The purpose of using layered architecture is to separate user interface, application control, business rules, data access, and external services. This separation makes the system easier to understand, maintain, test, and extend.
@@ -57,7 +181,6 @@ flowchart TB
     L3 --> L4
     L4 --> L5
 ```
-
 ## 3.2 Data Modeling
 
 The system uses Firebase Realtime Database, which follows a NoSQL JSON tree structure. The main data entities of the system are User, Session, Participant, and VR Asset. The data is organized in a way that supports real-time updates between teacher and student devices.
@@ -161,7 +284,7 @@ The `users` node stores profile and role information for each registered user. T
   }
 }
 ```
-
+ 
 This schema allows the teacher dashboard to monitor participants, control mute state, and view raised hands. It also allows students to join sessions using a room code and remain connected with the correct classroom session.
 
 ## 3.3 Workflow Diagrams
