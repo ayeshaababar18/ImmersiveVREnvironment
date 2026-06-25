@@ -4,12 +4,15 @@ using UnityEditor.Build.Reporting;
 
 public static class BuildScaniversePhoneVR
 {
+    [MenuItem("ImmersiveVR/Build Optimized GLB Android APK")]
     public static void BuildAndroid()
     {
+        CreateOptimizedGlbVrScene.CreateScene();
+
         EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
 
-        PlayerSettings.productName = "Scaniverse Phone VR";
-        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.cust.scaniversephonevr");
+        PlayerSettings.productName = "VR Classroom 3D";
+        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.vrclassroom.unity3d");
         PlayerSettings.bundleVersion = "1.0";
         PlayerSettings.Android.bundleVersionCode = 1;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
@@ -24,8 +27,8 @@ public static class BuildScaniversePhoneVR
         Directory.CreateDirectory("Builds");
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
         {
-            scenes = new[] { "Assets/Scenes/ScaniverseOptimizedVR.unity" },
-            locationPathName = "Builds/ScaniversePhoneVR.apk",
+            scenes = new[] { "Assets/Scenes/OptimizedGlbClassroomVR.unity" },
+            locationPathName = "Builds/VRClassroom3D.apk",
             target = BuildTarget.Android,
             options = BuildOptions.None
         });

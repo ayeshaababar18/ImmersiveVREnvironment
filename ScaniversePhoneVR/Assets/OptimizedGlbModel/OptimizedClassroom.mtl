@@ -1,0 +1,7 @@
+newmtl OptimizedClassroomMaterial
+Kd 1.000 1.000 1.000
+Ka 0.120 0.120 0.120
+Ks 0.000 0.000 0.000
+d 1.0
+illum 2
+map_Kd OptimizedClassroomTexture.jpg

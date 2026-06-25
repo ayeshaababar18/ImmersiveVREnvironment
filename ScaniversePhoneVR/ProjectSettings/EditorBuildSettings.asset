@@ -6,6 +6,7 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/ScaniverseOptimizedVR.unity
-    guid: 7c406f9d17e040f4a91db2d67f96e7ef
-  m_configObjects: {}
+    path: Assets/Scenes/OptimizedGlbClassroomVR.unity
+    guid: 11e9df227621d1e43a651c12a8ee8662
+  m_configObjects:
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: a7e6e0597163b92428aafcece76882c0, type: 2}
