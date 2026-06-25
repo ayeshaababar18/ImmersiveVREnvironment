@@ -7,25 +7,25 @@ This class diagram represents the architecture of an Android-based immersive VR 
 
 <img width="1396" height="1336" alt="class" src="https://github.com/user-attachments/assets/9f8e7c70-2e78-421d-975a-1109ead2650d" />
 
-## 3.1 Software Architecture
+## 3.2 Software Architecture
 
 The Immersive VR Classroom system follows a layered architecture. The purpose of using layered architecture is to separate user interface, application control, business rules, data access, and external services. This separation makes the system easier to understand, maintain, test, and extend.
 
 The application is mainly divided into five layers: Presentation Layer, Application/Controller Layer, Business Logic Layer, Data Access Layer, and Data/External Services Layer.
 
-### 3.1.1 Presentation Layer
+### 3.2.1 Presentation Layer
 
 The Presentation Layer contains all screens that are directly used by the teacher and student. It includes the login screen, registration screen, forgot password screen, profile screen, avatar selection screen, teacher dashboard, student home screen, join session screen, participant roster view, and VR classroom screen.
 
 This layer is responsible for displaying information and collecting input from the user. For example, when a student enters a room code, the input is taken from the Join Session screen. When a teacher creates a classroom session, the action starts from the Teacher Dashboard. This layer does not directly handle database operations or complex decision-making.
 
-### 3.1.2 Application / Controller Layer
+### 3.2.2 Application / Controller Layer
 
 The Application or Controller Layer connects the user interface with the internal logic of the system. It receives actions from the Presentation Layer and forwards them to the correct feature logic.
 
 For example, the login controller receives email and password from the login screen and sends them to the authentication logic. The session controller handles room code generation and room code validation. The VR launch controller opens the VR classroom screen after successful session entry.
 
-### 3.1.3 Business Logic Layer
+### 3.2.3 Business Logic Layer
 
 The Business Logic Layer contains the main rules of the system. It decides how the system should behave based on user input and current data.
 
@@ -33,19 +33,19 @@ This layer includes authentication rules, role-based routing, registration valid
 
 For example, when a student enters a room code, this layer checks whether the session exists and whether it is active. If the session is valid, the student is allowed to join. If the session is invalid or ended, the system rejects the request.
 
-### 3.1.4 Data Access Layer
+### 3.2.4 Data Access Layer
 
 The Data Access Layer manages communication between the application logic and data sources. It contains Firebase Authentication access, Firebase Realtime Database access, repositories, and local asset loading.
 
 This layer is responsible for reading and writing user profiles, roles, sessions, room codes, participant records, mute states, raise hand states, and VR assets. It prevents the rest of the application from directly depending on Firebase queries or local file loading logic.
 
-### 3.1.5 Data / External Services Layer
+### 3.2.5 Data / External Services Layer
 
 The Data and External Services Layer contains the actual services and resources used by the system. This includes Firebase Authentication, Firebase Realtime Database, Android local assets, the classroom panorama, the optimized 3D model asset, and Android device sensors.
 
 Firebase Authentication stores user login accounts. Firebase Realtime Database stores application data such as users, classroom sessions, participants, mute status, and raise hand status. Android local assets store the classroom environment files. Device sensors provide phone movement data for the VR classroom screen.
 
-### 3.1.6 Layered Architecture Diagram
+### 3.2.6 Layered Architecture Diagram
 
 Figure 3-1 shows the layered architecture of the Immersive VR Classroom system.
 
@@ -62,11 +62,11 @@ flowchart TB
     L3 --> L4
     L4 --> L5
 ```
-## 3.2 Data Modeling
+## 3.3 Data Modeling
 
 The system uses Firebase Realtime Database, which follows a NoSQL JSON tree structure. The main data entities of the system are User, Session, Participant, and VR Asset. The data is organized in a way that supports real-time updates between teacher and student devices.
 
-### 3.2.1 Main Data Entities
+### 3.3.1 Main Data Entities
 
 The `User` entity stores information about each registered teacher or student. It includes user ID, name, email, role, and avatar selection.
 
@@ -76,13 +76,13 @@ The `Participant` entity represents a student who has joined a classroom session
 
 The `VR Asset` entity represents local classroom assets used for the immersive environment. These assets include the 360 classroom image and optimized 3D model files.
 
-### 3.2.2 Entity Relationship Description
+### 3.3.2 Entity Relationship Description
 
 One user can be a teacher or a student. A teacher can create many classroom sessions, but each session is created by one teacher. A session can have many participants. A student can join a session as a participant. Each participant belongs to one session.
 
 The VR classroom screen uses local assets and sensor data to render the classroom environment. The VR screen is opened after the session is validated successfully.
 
-### 3.2.3 Entity Relationship Diagram
+### 3.3.3 Entity Relationship Diagram
 
 Figure 3-2 shows the entity relationship of the system.
 
@@ -124,7 +124,7 @@ erDiagram
     VR_ASSET ||--o{ SESSION : supports
 ```
 
-### 3.2.4 Firebase Database Schema
+### 3.3.4 Firebase Database Schema
 
 Firebase Realtime Database stores the system data in a JSON-like node structure. The main root nodes are `users` and `sessions`.
 
@@ -168,11 +168,11 @@ The `users` node stores profile and role information for each registered user. T
  
 This schema allows the teacher dashboard to monitor participants, control mute state, and view raised hands. It also allows students to join sessions using a room code and remain connected with the correct classroom session.
 
-## 3.3 Workflow Diagrams
+## 3.4 Workflow Diagrams
 
 Workflow diagrams describe how the major features of the system work from start to end. The system includes workflows for registration, login, password reset, profile editing, avatar selection, teacher session creation, student session joining, participant roster, mute all, raise hand, auto-reconnect, and VR classroom rendering.
 
-### 3.3.1 Overall System Workflow
+### 3.4.1 Overall System Workflow
 
 The overall workflow starts when the user opens the application. The user can register, login, or reset password. After login, the system checks the role. Teachers are sent to the teacher dashboard, while students are sent to the student home screen. Teachers can create sessions and manage controls. Students can enter room codes and join the VR classroom.
 
@@ -194,7 +194,7 @@ flowchart TD
     M --> N["Open VR Classroom"]
 ```
 
-### 3.3.2 Registration Workflow
+### 3.4.2 Registration Workflow
 
 The registration workflow allows a new teacher or student to create an account. The system validates the fields, creates the account in Firebase Authentication, saves the user profile in Firebase Realtime Database, and then allows the user to login.
 
@@ -211,7 +211,7 @@ flowchart TD
     I --> J["Open Login Screen"]
 ```
 
-### 3.3.3 Login and Role-Based Routing Workflow
+### 3.4.3 Login and Role-Based Routing Workflow
 
 The login workflow authenticates a user using Firebase Authentication. After successful login, the system reads the user role from the database. The teacher is routed to the teacher dashboard, while the student is routed to the student home screen.
 
@@ -227,7 +227,7 @@ flowchart TD
     G -- "Student" --> I["Open Student Home Screen"]
 ```
 
-### 3.3.4 Generate Room Code Workflow
+### 3.4.4 Generate Room Code Workflow
 
 The generate room code workflow allows the teacher to create a classroom session. The system generates a unique code, stores session data in Firebase, and displays the code to the teacher.
 
@@ -242,7 +242,7 @@ flowchart TD
     G --> H["Enable Participant Roster and Session Controls"]
 ```
 
-### 3.3.5 Join Session and VR Launch Workflow
+### 3.4.5 Join Session and VR Launch Workflow
 
 The join session workflow allows a student to enter a classroom using a valid room code. The system checks the session status, adds the student to the participant list, and opens the VR classroom screen.
 
@@ -258,7 +258,7 @@ flowchart TD
     H --> I["Render Classroom View"]
 ```
 
-### 3.3.6 Participant Roster Workflow
+### 3.4.6 Participant Roster Workflow
 
 The participant roster workflow allows the teacher to view students who have joined the session. When a student joins, the participant record is updated in Firebase and the roster is refreshed.
 
@@ -272,7 +272,7 @@ flowchart TD
     E --> B
 ```
 
-### 3.3.7 Mute All Workflow
+### 3.4.7 Mute All Workflow
 
 The mute all workflow allows the teacher to update the mute state of the classroom. The teacher changes the mute state from the dashboard, and Firebase stores the updated value for connected clients.
 
@@ -284,7 +284,7 @@ flowchart TD
     D --> E["Student Audio State Updated"]
 ```
 
-### 3.3.8 Raise Hand Workflow
+### 3.4.8 Raise Hand Workflow
 
 The raise hand workflow allows a student to request teacher attention. The student taps the Raise Hand control, and the participant record is updated in Firebase. The teacher side can read the updated value and show the raised hand status.
 
@@ -298,7 +298,7 @@ flowchart TD
     F --> G["raisedHand Set to False"]
 ```
 
-### 3.3.9 VR Scene Rendering Workflow
+### 3.4.9 VR Scene Rendering Workflow
 
 The VR scene rendering workflow starts after the user enters the VR classroom. The application loads the classroom environment, initializes the renderer, splits the view into two eye screens, and updates the viewing direction using Android sensors.
 
@@ -313,43 +313,43 @@ flowchart TD
     G --> E
 ```
 
-## 3.4 Third-Party Dependencies
+## 3.5 Third-Party Dependencies
 
 The system uses third-party services and platform libraries to support authentication, realtime data syncing, Android development, and VR rendering.
 
-### 3.4.1 Firebase Authentication
+### 3.5.1 Firebase Authentication
 
 Firebase Authentication is used for user registration, login, and password reset. It allows the system to securely manage teacher and student accounts without developing a custom authentication server. It also provides built-in email and password authentication support.
 
-### 3.4.2 Firebase Realtime Database
+### 3.5.2 Firebase Realtime Database
 
 Firebase Realtime Database is used to store application data in a real-time NoSQL database. It stores users, roles, classroom sessions, room codes, participants, mute state, and raise hand state. It also allows teacher and student screens to receive updated data quickly.
 
-### 3.4.3 Android SDK
+### 3.5.3 Android SDK
 
 The Android SDK provides the core libraries required to develop the mobile application. It supports activities, layouts, intents, sensors, lifecycle handling, and device compatibility.
 
-### 3.4.4 Android Studio
+### 3.5.4 Android Studio
 
 Android Studio is used as the main integrated development environment. It provides code editing, XML layout editing, Gradle build support, debugging tools, emulator support, and APK generation.
 
-### 3.4.5 Gradle
+### 3.5.5 Gradle
 
 Gradle is used as the build automation tool for the Android project. It manages dependencies, compiles the project, and generates the APK file for installation and testing.
 
-### 3.4.6 OpenGL ES
+### 3.5.6 OpenGL ES
 
 OpenGL ES is used for rendering the VR classroom screen on Android devices. It allows the application to display the classroom environment in a split-screen stereoscopic format suitable for mobile VR headset viewing.
 
-### 3.4.7 Android Sensors
+### 3.5.7 Android Sensors
 
 Android device sensors are used to detect phone movement and orientation. The VR classroom viewer uses this sensor data to update the user's viewing direction, allowing the user to look around the classroom environment by moving the phone.
 
-### 3.4.8 Local Android Assets
+### 3.5.8 Local Android Assets
 
 Local Android assets are used to store the classroom environment files inside the application. These assets include the 360-degree classroom image and optimized model resources. Storing these files locally allows the VR classroom screen to load quickly without requiring a separate download during the demo.
 
-## 3.5 Chapter Summary
+## 3.6 Chapter Summary
 
 This chapter presented the design of the Immersive VR Classroom system. The system follows layered architecture to separate the user interface, controllers, business logic, data access, and external services. The data model is based on users, sessions, participants, and VR assets. Firebase Realtime Database stores the system data in a JSON-like structure.
 
