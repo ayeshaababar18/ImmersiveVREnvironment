@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Immersive VR Environment</title>
+    <script>
+      let pendingStatusMessage = '';
+
+      function showStatus(message) {
+        const status = document.querySelector('.loading');
+        pendingStatusMessage = message;
+        if (!status) return;
+        status.textContent = message;
+        status.classList.remove('is-hidden');
+      }
+
+      window.addEventListener('DOMContentLoaded', () => {
+        if (pendingStatusMessage) {
+          showStatus(pendingStatusMessage);
+        }
+
+        const testCanvas = document.createElement('canvas');
+        const supportsWebGL = Boolean(
+          testCanvas.getContext('webgl2') ||
+          testCanvas.getContext('webgl') ||
+          testCanvas.getContext('experimental-webgl')
+        );
+
+        if (!supportsWebGL) {
+          showStatus('3D could not start. Enable WebGL / hardware acceleration in this browser or WebView.');
+        }
+
+        window.setTimeout(() => {
+          const loading = document.querySelector('.loading');
+          if (loading && !loading.classList.contains('is-hidden')) {
+            showStatus('3D is still not visible. Check WebGL support, hardware acceleration, and the model path.');
+          }
+        }, 10000);
+      });
+
+      window.addEventListener('error', (event) => {
+        const message = event.message || '';
+        const loading = document.querySelector('.loading');
+        if (
+          message.includes('WebGL') ||
+          message.includes('AFRAME') ||
+          (loading && !loading.classList.contains('is-hidden'))
+        ) {
+          showStatus('3D could not start. Enable WebGL / hardware acceleration in this browser or WebView.');
+        }
+      });
+
+      window.addEventListener('unhandledrejection', (event) => {
+        const message = String(event.reason?.message || event.reason || '');
+        if (message.includes('WebGL') || message.includes('renderer')) {
+          showStatus('3D could not start. Enable WebGL / hardware acceleration in this browser or WebView.');
+        }
+      });
+    </script>
+    <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #dde2e6;
+        font-family: Arial, sans-serif;
+      }
+
+      .loading {
+        position: fixed;
+        left: 16px;
+        bottom: 16px;
+        z-index: 10;
+        padding: 10px 12px;
+        border-radius: 6px;
+        background: rgba(16, 24, 32, 0.82);
+        color: #fff;
+        font-size: 14px;
+      }
+
+      .loading.is-hidden {
+        display: none;
+      }
+    </style>
+    <script>
+      if (!window.AFRAME) {
+        showStatus('A-Frame could not load. Check internet access or bundle A-Frame locally with the app.');
+      } else {
+        AFRAME.registerComponent('fit-scan-model', {
+        schema: {
+          maxSize: { default: 4.5 },
+          floorOffset: { default: 0 }
+        },
+
+        init: function () {
+          this.el.addEventListener('model-loaded', () => {
+            const mesh = this.el.getObject3D('mesh');
+            if (!mesh) return;
+
+            mesh.traverse((node) => {
+              if (!node.isMesh) return;
+              node.castShadow = true;
+              node.receiveShadow = true;
+              if (node.material) {
+                node.material.needsUpdate = true;
+              }
+            });
+
+            const box = new THREE.Box3().setFromObject(mesh);
+            const size = new THREE.Vector3();
+            const center = new THREE.Vector3();
+            box.getSize(size);
+            box.getCenter(center);
+
+            const largestAxis = Math.max(size.x, size.y, size.z) || 1;
+            const scale = this.data.maxSize / largestAxis;
+            mesh.scale.setScalar(scale);
+
+            const scaledBox = new THREE.Box3().setFromObject(mesh);
+            const scaledCenter = new THREE.Vector3();
+            scaledBox.getCenter(scaledCenter);
+
+            mesh.position.x -= scaledCenter.x;
+            mesh.position.z -= scaledCenter.z;
+            mesh.position.y -= scaledBox.min.y - this.data.floorOffset;
+
+            document.querySelector('.loading')?.classList.add('is-hidden');
+          });
+        }
+      });
+      }
+    </script>
+  </head>
+  <body>
+    <div class="loading">Loading 3D environment...</div>
+
+    <a-scene
+      background="color: #dde2e6"
+      renderer="antialias: false; colorManagement: true; physicallyCorrectLights: true; precision: mediump"
+      shadow="type: pcfsoft"
+      vr-mode-ui="enabled: true"
+      webxr="optionalFeatures: local-floor, bounded-floor"
+    >
+      <a-assets timeout="30000">
+        <a-asset-item id="scan-model" src="./model.glb"></a-asset-item>
+      </a-assets>
+
+      <a-entity
+        id="environment-model"
+        gltf-model="#scan-model"
+        fit-scan-model="maxSize: 4.5"
+        position="0 0 0"
+      ></a-entity>
+
+      <a-entity light="type: ambient; intensity: 0.65; color: #ffffff"></a-entity>
+      <a-entity
+        light="type: directional; intensity: 1.2; castShadow: true; shadowMapWidth: 1024; shadowMapHeight: 1024"
+        position="-3 5 4"
+      ></a-entity>
+
+      <a-plane
+        position="0 -0.01 0"
+        rotation="-90 0 0"
+        width="14"
+        height="14"
+        color="#cfd5d9"
+        material="roughness: 0.85; metalness: 0"
+        shadow="receive: true"
+      ></a-plane>
+
+      <a-entity id="rig" position="0 1.6 5">
+        <a-camera
+          look-controls="pointerLockEnabled: false"
+          wasd-controls="acceleration: 18"
+          near="0.05"
+          far="80"
+        ></a-camera>
+      </a-entity>
+    </a-scene>
+  </body>
+</html>

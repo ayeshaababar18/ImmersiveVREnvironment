@@ -2,7 +2,6 @@ package com.vrclassroom.app;
 
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 
 /**
  * UnityBridge
@@ -12,7 +11,7 @@ import android.content.pm.PackageManager;
  */
 public class UnityBridge {
 
-    public static final String UNITY_PACKAGE = "com.cust.vrenvironment";
+    public static final String UNITY_PACKAGE = "com.vrclassroom.app";
     public static final String EXTRA_ROOM_CODE = "ROOM_CODE";
     public static final String EXTRA_USER_ID = "USER_ID";
     public static final String EXTRA_USER_ROLE = "USER_ROLE";
@@ -30,9 +29,7 @@ public class UnityBridge {
 
     public static Intent createLaunchIntent(Context ctx, String roomCode, String userId, boolean isTeacher,
                                             String connectedTeacher, int avatarId) {
-        PackageManager pm = ctx.getPackageManager();
-        Intent launchIntent = pm.getLaunchIntentForPackage(UNITY_PACKAGE);
-        if (launchIntent == null) return null;
+        Intent launchIntent = new Intent(ctx, VrScaniverseActivity.class);
         launchIntent.putExtra(EXTRA_ROOM_CODE, roomCode);
         launchIntent.putExtra(EXTRA_USER_ID, userId);
         launchIntent.putExtra(EXTRA_USER_ROLE, isTeacher ? "teacher" : "student");

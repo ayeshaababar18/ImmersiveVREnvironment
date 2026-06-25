@@ -5,14 +5,8 @@ EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Scenes:
-  - enabled: 0
-    path: Assets/Scenes/AuthScene.unity
-    guid: 5234109957c671c47ac66f8861419336
-  - enabled: 0
-    path: Assets/Scenes/DashboardScene.unity
-    guid: d3a3517cd99d9ba4f892065bc3dacfba
   - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
-    guid: 9fc0d4010bbf28b4594072e72b8655ab
+    path: Assets/Scenes/ScaniverseOptimizedVR.unity
+    guid: 7c406f9d17e040f4a91db2d67f96e7ef
   m_configObjects:
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: 3e56c95112e8374438ce60f8714b0a98, type: 2}

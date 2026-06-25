@@ -1,0 +1,78 @@
+[Licensing::Module] Trying to connect to existing licensing client channel...
+[Licensing::IpcConnector] Connection attempt to the License Client on channel: "LicenseClient-Ismail's Notebook" failed because channel doesn't exist; code: "0x80000002"
+[Licensing::Module] Successfully launched the LicensingClient (PId: 6660)
+[Licensing::IpcConnector] Successfully connected to the License Client on channel: "LicenseClient-Ismail's Notebook" at "2026-06-24T21:32:43.5071646Z"
+[Licensing::Client] Error: Code 10 while verifying Licensing Client signature (process Id: 6660, path: "C:/Program Files/Unity/Hub/Editor/2021.3.37f1/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client.exe")
+[Licensing::Module] Error: LicensingClient has failed validation; ignoring
+[Licensing::Client] Handshaking with LicensingClient:
+  Version:                 1.15.2+c95445e
+  Session Id:              182c621af33c4895b61ebc6e468c5b31
+  Correlation Id:          ab40b824f34f616b6dc61d0f0f0d014a
+  External correlation Id: 8388506331023817952
+  Machine Id:              kcmmwZqyUuAm1ZPSTrBfVxI4e3M=
+[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-Ismail's Notebook" (connect: 26.49s, validation: 1.52s, handshake: 1.04s)
+[Licensing::IpcConnector] Successfully connected to the License Notification on channel: "LicenseClient-Ismail's Notebook-notifications" at "2026-06-24T21:32:46.073015Z"
+[Licensing::Module] Connected to LicensingClient (PId: 6660, launch time: 0.04, total connection time: 29.05s)
+Entitlement-based licensing initiated
+[Licensing::Module] Error: Access token is unavailable; failed to update
+[Licensing::Client] Error: Code 500 while processing request (status: Unable to update licenses. Errors: No ULF license found.,Token not found in cache)
+[Licensing::Client] Error: Code 500 while updating license in client (status: Unable to update licenses. Errors: No ULF license found.,Token not found in cache)
+Built from '2021.3/staging' branch; Version is '2021.3.37f1 (3b6005ad5ad6) revision 3891205'; Using compiler version '192829333'; Build Type 'Release'
+OS: 'Windows 10  (10.0.19045) 64bit Professional' Language: 'en' Physical Memory: 12212 MB
+[Licensing::Client] Successfully resolved entitlements
+[Licensing::Module] Serial number assigned to: "18968433896800-UnityPersXXXX"
+BatchMode: 1, IsHumanControllingUs: 0, StartBugReporterOnCrash: 0, Is64bit: 1, IsPro: 0
+[Package Manager] Server::Start -- Port 50224 was selected
+
+COMMAND LINE ARGUMENTS:
+C:\Program Files\Unity\Hub\Editor\2021.3.37f1\Editor\Unity.exe
+-batchmode
+-quit
+-createProject
+C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR
+-logFile
+C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR-create.log
+C:/Users/Ismail's Notebook/ImmersiveVREnvironment/ScaniversePhoneVR
+[UnityMemory] Configuration Parameters - Can be set up in boot.config
+    "memorysetup-bucket-allocator-granularity=16"
+    "memorysetup-bucket-allocator-bucket-count=8"
+    "memorysetup-bucket-allocator-block-size=33554432"
+    "memorysetup-bucket-allocator-block-count=8"
+    "memorysetup-main-allocator-block-size=16777216"
+    "memorysetup-thread-allocator-block-size=16777216"
+    "memorysetup-gfx-main-allocator-block-size=16777216"
+    "memorysetup-gfx-thread-allocator-block-size=16777216"
+    "memorysetup-cache-allocator-block-size=4194304"
+    "memorysetup-typetree-allocator-block-size=2097152"
+    "memorysetup-profiler-bucket-allocator-granularity=16"
+    "memorysetup-profiler-bucket-allocator-bucket-count=8"
+    "memorysetup-profiler-bucket-allocator-block-size=33554432"
+    "memorysetup-profiler-bucket-allocator-block-count=8"
+    "memorysetup-profiler-allocator-block-size=16777216"
+    "memorysetup-profiler-editor-allocator-block-size=1048576"
+    "memorysetup-temp-allocator-size-main=16777216"
+    "memorysetup-job-temp-allocator-block-size=2097152"
+    "memorysetup-job-temp-allocator-block-size-background=1048576"
+    "memorysetup-job-temp-allocator-reduction-small-platforms=262144"
+    "memorysetup-temp-allocator-size-background-worker=32768"
+    "memorysetup-temp-allocator-size-job-worker=262144"
+    "memorysetup-temp-allocator-size-preload-manager=33554432"
+    "memorysetup-temp-allocator-size-nav-mesh-worker=65536"
+    "memorysetup-temp-allocator-size-audio-worker=65536"
+    "memorysetup-temp-allocator-size-cloud-worker=32768"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gfx=262144"
+Player connection [8212] Host "[IP] 192.168.100.45 [Port] 55496 [Flags] 2 [Guid] 3981653584 [EditorId] 3981653584 [Version] 1048832 [Id] WindowsEditor(7,DESKTOP-5B3UOCV) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" joined multi-casting on [225.0.0.222:54997]...
+
+Player connection [8212] Host "[IP] 192.168.100.45 [Port] 55496 [Flags] 2 [Guid] 3981653584 [EditorId] 3981653584 [Version] 1048832 [Id] WindowsEditor(7,DESKTOP-5B3UOCV) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" joined alternative multi-casting on [225.0.0.222:34997]...
+
+[Physics::Module] Initialized MultithreadedJobDispatcher with {0} workers.
+[Package Manager] Server::EnsureServerProcessIsRunning -- Spent [11] seconds sending health check requests
+[Package Manager] Server::EnsureServerProcessIsRunning -- Spent [13] seconds sending health check requests
+[Package Manager] Server::EnsureServerProcessIsRunning -- Spent [15] seconds sending health check requests
+[Package Manager] Server::EnsureServerProcessIsRunning -- Spent [17] seconds sending health check requests
+[Package Manager] Server::EnsureServerProcessIsRunning -- Spent [19] seconds sending health check requests
+[Package Manager] Server::EnsureServerProcessIsRunning -- Spent [21] seconds sending health check requests
+[Package Manager] Server::EnsureServerProcessIsRunning -- Spent [23] seconds sending health check requests
+[Package Manager] Server::EnsureServerProcessIsRunning -- Spent [26] seconds sending health check requests
+[Licensing::Client] Successfully resolved entitlements

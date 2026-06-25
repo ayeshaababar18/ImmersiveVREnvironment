@@ -18,7 +18,6 @@ public sealed class Classroom360RuntimeSetup : MonoBehaviour
     private bool _hasNativeStartRotation;
     private float _nextFullscreenRefreshTime;
     private Quaternion _nativeStartRotation = Quaternion.identity;
-    private Quaternion _startRotation = Quaternion.identity;
     private Quaternion _startInputSystemAttitude = Quaternion.identity;
     private const float PitchFromNativeYaw = -1f;
     private const float YawFromNativePitch = 1f;
@@ -52,12 +51,6 @@ public sealed class Classroom360RuntimeSetup : MonoBehaviour
 
         _nativeRotationProvider = new NativeAndroidRotationProvider();
         _nativeRotationProvider.Start();
-
-        if (SystemInfo.supportsGyroscope)
-        {
-            Input.gyro.enabled = true;
-            _startRotation = GyroToUnity(Input.gyro.attitude);
-        }
 
 #if ENABLE_INPUT_SYSTEM
         if (AttitudeSensor.current != null)
@@ -195,11 +188,6 @@ public sealed class Classroom360RuntimeSetup : MonoBehaviour
         RenderSettings.skybox.SetFloat("_Exposure", 1f);
     }
 
-    private static Quaternion GyroToUnity(Quaternion attitude)
-    {
-        return new Quaternion(attitude.x, attitude.y, -attitude.z, -attitude.w);
-    }
-
     private static Quaternion InputSystemAttitudeToUnity(Quaternion attitude)
     {
         return new Quaternion(attitude.x, attitude.y, -attitude.z, -attitude.w);
@@ -246,13 +234,7 @@ public sealed class Classroom360RuntimeSetup : MonoBehaviour
             return;
         }
 
-        if (!SystemInfo.supportsGyroscope)
-        {
-            return;
-        }
-
-        var relativeRotation = Quaternion.Inverse(_startRotation) * GyroToUnity(Input.gyro.attitude);
-        ApplyRigRotation(RemapLandscapePhoneRotation(relativeRotation), "unity-gyro");
+        ApplyRigRotation(Quaternion.identity, "waiting-for-sensor");
     }
 
     private void ApplyRigRotation(Quaternion rotation, string source)

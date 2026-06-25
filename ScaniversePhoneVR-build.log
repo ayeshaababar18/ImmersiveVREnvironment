@@ -1,0 +1,258 @@
+[Licensing::Module] Trying to connect to existing licensing client channel...
+[Licensing::IpcConnector] Connection attempt to the License Client on channel: "LicenseClient-Ismail's Notebook" failed because channel doesn't exist; code: "0x80000002"
+[Licensing::Module] Successfully launched the LicensingClient (PId: 8280)
+[Licensing::IpcConnector] Successfully connected to the License Client on channel: "LicenseClient-Ismail's Notebook" at "2026-06-24T21:47:00.3941807Z"
+[Licensing::Client] Error: Code 10 while verifying Licensing Client signature (process Id: 8280, path: "C:/Program Files/Unity/Hub/Editor/2021.3.37f1/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client.exe")
+[Licensing::Module] Error: LicensingClient has failed validation; ignoring
+[Licensing::Client] Handshaking with LicensingClient:
+  Version:                 1.15.2+c95445e
+  Session Id:              79bdbdcf12114be5aa1fc641d16fa328
+  Correlation Id:          7f1e10f1a459440abd2899b20e4d7c74
+  External correlation Id: 438394547331823508
+  Machine Id:              kcmmwZqyUuAm1ZPSTrBfVxI4e3M=
+[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-Ismail's Notebook" (connect: 16.28s, validation: 1.21s, handshake: 0.91s)
+[Licensing::IpcConnector] Successfully connected to the License Notification on channel: "LicenseClient-Ismail's Notebook-notifications" at "2026-06-24T21:47:02.5074884Z"
+[Licensing::Module] Connected to LicensingClient (PId: 8280, launch time: 0.04, total connection time: 18.40s)
+Entitlement-based licensing initiated
+[Licensing::Module] Error: Access token is unavailable; failed to update
+[Licensing::Client] Error: Code 500 while processing request (status: Unable to update licenses. Errors: No ULF license found.,Token not found in cache)
+[Licensing::Client] Error: Code 500 while updating license in client (status: Unable to update licenses. Errors: No ULF license found.,Token not found in cache)
+Built from '2021.3/staging' branch; Version is '2021.3.37f1 (3b6005ad5ad6) revision 3891205'; Using compiler version '192829333'; Build Type 'Release'
+OS: 'Windows 10  (10.0.19045) 64bit Professional' Language: 'en' Physical Memory: 12212 MB
+[Licensing::Client] Successfully resolved entitlements
+[Licensing::Module] Serial number assigned to: "18968433896800-UnityPersXXXX"
+BatchMode: 1, IsHumanControllingUs: 0, StartBugReporterOnCrash: 0, Is64bit: 1, IsPro: 0
+[Package Manager] Server::Start -- Port 50285 was selected
+
+COMMAND LINE ARGUMENTS:
+C:\Program Files\Unity\Hub\Editor\2021.3.37f1\Editor\Unity.exe
+-batchmode
+-quit
+-projectPath
+C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR
+-executeMethod
+BuildScaniversePhoneVR.BuildAndroid
+-logFile
+C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR-build.log
+Successfully changed project path to: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR
+C:/Users/Ismail's Notebook/ImmersiveVREnvironment/ScaniversePhoneVR
+[UnityMemory] Configuration Parameters - Can be set up in boot.config
+    "memorysetup-bucket-allocator-granularity=16"
+    "memorysetup-bucket-allocator-bucket-count=8"
+    "memorysetup-bucket-allocator-block-size=33554432"
+    "memorysetup-bucket-allocator-block-count=8"
+    "memorysetup-main-allocator-block-size=16777216"
+    "memorysetup-thread-allocator-block-size=16777216"
+    "memorysetup-gfx-main-allocator-block-size=16777216"
+    "memorysetup-gfx-thread-allocator-block-size=16777216"
+    "memorysetup-cache-allocator-block-size=4194304"
+    "memorysetup-typetree-allocator-block-size=2097152"
+    "memorysetup-profiler-bucket-allocator-granularity=16"
+    "memorysetup-profiler-bucket-allocator-bucket-count=8"
+    "memorysetup-profiler-bucket-allocator-block-size=33554432"
+    "memorysetup-profiler-bucket-allocator-block-count=8"
+    "memorysetup-profiler-allocator-block-size=16777216"
+    "memorysetup-profiler-editor-allocator-block-size=1048576"
+    "memorysetup-temp-allocator-size-main=16777216"
+    "memorysetup-job-temp-allocator-block-size=2097152"
+    "memorysetup-job-temp-allocator-block-size-background=1048576"
+    "memorysetup-job-temp-allocator-reduction-small-platforms=262144"
+    "memorysetup-temp-allocator-size-background-worker=32768"
+    "memorysetup-temp-allocator-size-job-worker=262144"
+    "memorysetup-temp-allocator-size-preload-manager=33554432"
+    "memorysetup-temp-allocator-size-nav-mesh-worker=65536"
+    "memorysetup-temp-allocator-size-audio-worker=65536"
+    "memorysetup-temp-allocator-size-cloud-worker=32768"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gfx=262144"
+Player connection [1908] Host "[IP] 192.168.100.45 [Port] 55496 [Flags] 2 [Guid] 2483521166 [EditorId] 2483521166 [Version] 1048832 [Id] WindowsEditor(7,DESKTOP-5B3UOCV) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" joined multi-casting on [225.0.0.222:54997]...
+
+Player connection [1908] Host "[IP] 192.168.100.45 [Port] 55496 [Flags] 2 [Guid] 2483521166 [EditorId] 2483521166 [Version] 1048832 [Id] WindowsEditor(7,DESKTOP-5B3UOCV) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" joined alternative multi-casting on [225.0.0.222:34997]...
+
+[Physics::Module] Initialized MultithreadedJobDispatcher with {0} workers.
+[Package Manager] Server::EnsureServerProcessIsRunning -- Spent [10] seconds sending health check requests
+[Package Manager] Server::EnsureServerProcessIsRunning -- Spent [12] seconds sending health check requests
+[Package Manager] Server::EnsureServerProcessIsRunning -- Spent [14] seconds sending health check requests
+[Package Manager] Server::EnsureServerProcessIsRunning -- Spent [16] seconds sending health check requests
+[Package Manager] Server::EnsureServerProcessIsRunning -- Spent [18] seconds sending health check requests
+[Package Manager] Server::EnsureServerProcessIsRunning -- Spent [21] seconds sending health check requests
+Rebuilding Library because the metadata folder could not be found!
+Source asset database requested to be recreated
+[Licensing::Client] Successfully resolved entitlements
+Packages were changed.
+Update Mode: updateDependencies
+
+The following packages were added:
+  com.unity.2d.sprite@1.0.0
+  com.unity.2d.tilemap@1.0.0
+  com.unity.ads@4.4.2
+  com.unity.analytics@3.6.12
+  com.unity.collab-proxy@2.3.1
+  com.unity.ide.rider@3.0.28
+  com.unity.ide.visualstudio@2.0.22
+  com.unity.ide.vscode@1.2.5
+  com.unity.modules.ai@1.0.0
+  com.unity.modules.animation@1.0.0
+  com.unity.modules.assetbundle@1.0.0
+  com.unity.modules.cloth@1.0.0
+  com.unity.modules.director@1.0.0
+  com.unity.modules.particlesystem@1.0.0
+  com.unity.modules.physics2d@1.0.0
+  com.unity.modules.terrain@1.0.0
+  com.unity.modules.terrainphysics@1.0.0
+  com.unity.modules.tilemap@1.0.0
+  com.unity.modules.umbra@1.0.0
+  com.unity.modules.unityanalytics@1.0.0
+  com.unity.modules.unitywebrequestassetbundle@1.0.0
+  com.unity.modules.unitywebrequestaudio@1.0.0
+  com.unity.modules.unitywebrequesttexture@1.0.0
+  com.unity.modules.unitywebrequestwww@1.0.0
+  com.unity.modules.vehicles@1.0.0
+  com.unity.modules.video@1.0.0
+  com.unity.modules.wind@1.0.0
+  com.unity.purchasing@4.9.3
+  com.unity.test-framework@1.1.33
+  com.unity.textmeshpro@3.0.6
+  com.unity.timeline@1.6.5
+[Package Manager] Done resolving packages in 723.50s seconds
+[Licensing::Client] Successfully resolved entitlement details
+[Package Manager] Lock file was modified
+[Package Manager] 
+Registered 53 packages:
+  Packages from [https://packages.unity.com]:
+    com.unity.ads@4.4.2 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.ads@4.4.2)
+    com.unity.analytics@3.6.12 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.analytics@3.6.12)
+    com.unity.collab-proxy@2.3.1 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.collab-proxy@2.3.1)
+    com.unity.ide.rider@3.0.28 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.ide.rider@3.0.28)
+    com.unity.ide.visualstudio@2.0.22 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.ide.visualstudio@2.0.22)
+    com.unity.ide.vscode@1.2.5 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.ide.vscode@1.2.5)
+    com.unity.purchasing@4.9.3 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.purchasing@4.9.3)
+    com.unity.test-framework@1.1.33 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.test-framework@1.1.33)
+    com.unity.textmeshpro@3.0.6 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.textmeshpro@3.0.6)
+    com.unity.timeline@1.6.5 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.timeline@1.6.5)
+    com.unity.xr.legacyinputhelpers@2.1.10 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.xr.legacyinputhelpers@2.1.10)
+    com.unity.xr.management@4.4.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.xr.management@4.4.0)
+    com.unity.ext.nunit@1.0.6 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.ext.nunit@1.0.6)
+    com.unity.services.core@1.12.4 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.services.core@1.12.4)
+    com.unity.inputsystem@1.7.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.inputsystem@1.7.0)
+    com.unity.nuget.newtonsoft-json@3.2.1 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.nuget.newtonsoft-json@3.2.1)
+  Built-in packages:
+    com.unity.2d.sprite@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.2d.sprite@1.0.0)
+    com.unity.2d.tilemap@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.2d.tilemap@1.0.0)
+    com.unity.ugui@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.ugui@1.0.0)
+    com.unity.modules.ai@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.ai@1.0.0)
+    com.unity.modules.androidjni@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.androidjni@1.0.0)
+    com.unity.modules.animation@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.animation@1.0.0)
+    com.unity.modules.assetbundle@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.assetbundle@1.0.0)
+    com.unity.modules.audio@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.audio@1.0.0)
+    com.unity.modules.cloth@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.cloth@1.0.0)
+    com.unity.modules.director@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.director@1.0.0)
+    com.unity.modules.imageconversion@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.imageconversion@1.0.0)
+    com.unity.modules.imgui@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.imgui@1.0.0)
+    com.unity.modules.jsonserialize@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.jsonserialize@1.0.0)
+    com.unity.modules.particlesystem@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.particlesystem@1.0.0)
+    com.unity.modules.physics@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.physics@1.0.0)
+    com.unity.modules.physics2d@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.physics2d@1.0.0)
+    com.unity.modules.screencapture@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.screencapture@1.0.0)
+    com.unity.modules.terrain@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.terrain@1.0.0)
+    com.unity.modules.terrainphysics@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.terrainphysics@1.0.0)
+    com.unity.modules.tilemap@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.tilemap@1.0.0)
+    com.unity.modules.ui@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.ui@1.0.0)
+    com.unity.modules.uielements@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.uielements@1.0.0)
+    com.unity.modules.umbra@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.umbra@1.0.0)
+    com.unity.modules.unityanalytics@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.unityanalytics@1.0.0)
+    com.unity.modules.unitywebrequest@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.unitywebrequest@1.0.0)
+    com.unity.modules.unitywebrequestassetbundle@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.unitywebrequestassetbundle@1.0.0)
+    com.unity.modules.unitywebrequestaudio@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.unitywebrequestaudio@1.0.0)
+    com.unity.modules.unitywebrequesttexture@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.unitywebrequesttexture@1.0.0)
+    com.unity.modules.unitywebrequestwww@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.unitywebrequestwww@1.0.0)
+    com.unity.modules.vehicles@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.vehicles@1.0.0)
+    com.unity.modules.video@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.video@1.0.0)
+    com.unity.modules.vr@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.vr@1.0.0)
+    com.unity.modules.wind@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.wind@1.0.0)
+    com.unity.modules.xr@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.xr@1.0.0)
+    com.unity.modules.subsystems@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.subsystems@1.0.0)
+    com.unity.modules.uielementsnative@1.0.0 (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Library\PackageCache\com.unity.modules.uielementsnative@1.0.0)
+  Embedded packages:
+    com.google.xr.cardboard@file:C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Packages\com.google.xr.cardboard (location: C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Packages\com.google.xr.cardboard)
+
+[Subsystems] Looking for new subsystems at path C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Packages\com.google.xr.cardboard
+[Subsystems] Novel subsystem found at Packages/com.google.xr.cardboard/Runtime/UnitySubsystemsManifest.json
+[Subsystems] Discovering subsystems at path C:/Program Files/Unity/Hub/Editor/2021.3.37f1/Editor/Data/Resources/UnitySubsystems
+[Subsystems] Discovering subsystems at path C:/Users/Ismail's Notebook/ImmersiveVREnvironment/ScaniversePhoneVR/Assets
+[Subsystems] Discovering subsystems at path C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Packages\com.google.xr.cardboard
+[Subsystems] No descriptors matched for  examples in Packages/com.google.xr.cardboard/Runtime/UnitySubsystemsManifest.json.
+[Subsystems] 1 'inputs' descriptors matched in Packages/com.google.xr.cardboard/Runtime/UnitySubsystemsManifest.json
+[Subsystems] 1 'displays' descriptors matched in Packages/com.google.xr.cardboard/Runtime/UnitySubsystemsManifest.json
+[Subsystems] No descriptors matched for  meshings in Packages/com.google.xr.cardboard/Runtime/UnitySubsystemsManifest.json.
+Package Manager log level set to [2]
+[Package Manager] Done registering packages in 4.92s seconds
+Refreshing native plugins compatible for Editor in 0.32 ms, found 0 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Initialize engine version: 2021.3.37f1 (3b6005ad5ad6)
+[Subsystems] Discovering subsystems at path C:/Program Files/Unity/Hub/Editor/2021.3.37f1/Editor/Data/Resources/UnitySubsystems
+[Subsystems] Discovering subsystems at path C:/Users/Ismail's Notebook/ImmersiveVREnvironment/ScaniversePhoneVR/Assets
+[Subsystems] Discovering subsystems at path C:\Users\Ismail's Notebook\ImmersiveVREnvironment\ScaniversePhoneVR\Packages\com.google.xr.cardboard
+[Subsystems] No descriptors matched for  examples in Packages/com.google.xr.cardboard/Runtime/UnitySubsystemsManifest.json.
+[Subsystems] 1 'inputs' descriptors matched in Packages/com.google.xr.cardboard/Runtime/UnitySubsystemsManifest.json
+[Subsystems] 1 'displays' descriptors matched in Packages/com.google.xr.cardboard/Runtime/UnitySubsystemsManifest.json
+[Subsystems] No descriptors matched for  meshings in Packages/com.google.xr.cardboard/Runtime/UnitySubsystemsManifest.json.
+GfxDevice: creating device client; threaded=0; jobified=0
+Direct3D:
+    Version:  Direct3D 11.0 [level 10.0]
+    Renderer: NVIDIA Quadro FX 2800M (ID=0x61d)
+    Vendor:   NVIDIA
+    VRAM:     989 MB
+    Driver:   9.18.13.4174
+[Licensing::Client] Successfully resolved entitlements
+Initialize mono
+Mono path[0] = 'C:/Program Files/Unity/Hub/Editor/2021.3.37f1/Editor/Data/Managed'
+Mono path[1] = 'C:/Program Files/Unity/Hub/Editor/2021.3.37f1/Editor/Data/MonoBleedingEdge/lib/mono/unityjit-win32'
+Mono config path = 'C:/Program Files/Unity/Hub/Editor/2021.3.37f1/Editor/Data/MonoBleedingEdge/etc'
+Using monoOptions --debugger-agent=transport=dt_socket,embedding=1,server=y,suspend=n,address=127.0.0.1:56452
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+ImportWorker Server TCP listen port: 0
+AcceleratorClientConnectionCallback - disconnected - :0
+Begin MonoManager ReloadAssembly
+Registering precompiled unity dll's ...
+[Licensing::Client] Successfully resolved entitlements
+Register platform support module: C:/Program Files/Unity/Hub/Editor/2021.3.37f1/Editor/Data/PlaybackEngines/AndroidPlayer/UnityEditor.Android.Extensions.dll
+Register platform support module: C:/Program Files/Unity/Hub/Editor/2021.3.37f1/Editor/Data/PlaybackEngines/WindowsStandaloneSupport/UnityEditor.WindowsStandalone.Extensions.dll
+Registered in 22.282687 seconds.
+Native extension for WindowsStandalone target not found
+Native extension for Android target not found
+Android Extension - Scanning For ADB Devices 13619 ms
+Refreshing native plugins compatible for Editor in 0.16 ms, found 0 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Mono: successfully reloaded assembly
+- Completed reload, in 316.284 seconds
+Domain Reload Profiling:
+	ReloadAssembly (316295ms)
+		BeginReloadAssembly (201852ms)
+			ExecutionOrderSort (0ms)
+			DisableScriptedObjects (0ms)
+			BackupInstance (0ms)
+			ReleaseScriptingObjects (0ms)
+			CreateAndSetChildDomain (20ms)
+		EndReloadAssembly (75208ms)
+			LoadAssemblies (201795ms)
+			RebuildTransferFunctionScriptingTraits (3ms)
+			SetupTypeCache (51294ms)
+			ReleaseScriptCaches (0ms)
+			RebuildScriptCaches (887ms)
+			SetupLoadedEditorAssemblies (21805ms)
+				LogAssemblyErrors (0ms)
+				InitializePlatformSupportModulesInManaged (16452ms)
+				SetLoadedEditorAssemblies (6ms)
+				RefreshPlugins (2ms)
+				BeforeProcessingInitializeOnLoad (35ms)
+				ProcessInitializeOnLoadAttributes (3851ms)
+				ProcessInitializeOnLoadMethodAttributes (1455ms)
+				AfterProcessingInitializeOnLoad (0ms)
+				EditorAssembliesLoaded (3ms)
+			ExecutionOrderSort2 (0ms)
+			AwakeInstancesAfterBackupRestoration (0ms)
+Platform modules already initialized, skipping
+[Licensing::Client] Successfully resolved entitlements
+Application.AssetDatabase Initial Refresh Start
