@@ -371,7 +371,89 @@ Local Android assets are used to store the classroom environment files inside th
 
 ### 3.7.1 Registration-login-password reset-role selection
 
-<img width="879" height="1600" alt="image" src="https://github.com/user-attachments/assets/bdac2457-4a13-49b1-b1f4-cb8c316d8a1a" />
+%%{init: {
+  'theme': 'base',
+  'themeVariables': {
+    'primaryColor': '#4f46e5',
+    'primaryTextColor': '#ffffff',
+    'primaryBorderColor': '#3730a3',
+    'lineColor': '#4f46e5',
+    'edgeLabelBackground': 'transparent',
+    'labelTextColor': '#000000',
+    'background': 'transparent',
+    'mainBkg': 'transparent',
+    'clusterBkg': 'transparent',
+    'fontSize': '14px'
+  },
+  'flowchart': {
+    'curve': 'monotoneY',
+    'padding': 25
+  }
+}}%%
+
+flowchart TD
+    classDef process  fill:#4f46e5,stroke:#3730a3,color:#fff
+    classDef decision fill:#7c3aed,stroke:#5b21b6,color:#fff
+    classDef terminal fill:#1e1b4b,stroke:#4f46e5,color:#fff
+    classDef error    fill:#dc2626,stroke:#991b1b,color:#fff
+    classDef success  fill:#059669,stroke:#047857,color:#fff
+
+    START(["App Start"]):::terminal
+    HASACC{"Has Account?"}:::decision
+
+    R1["Open Registration Screen"]:::process
+    R2["Enter Name · Email · Password · Role"]:::process
+    R3{"Fields Valid?"}:::decision
+    R4["Show Validation Error"]:::error
+    R5["Create Account in Firebase Auth"]:::process
+    R6{"Account Created?"}:::decision
+    R7["Show Registration Error"]:::error
+    R8["Save User Profile in Database"]:::process
+    R9(["Account Created Successfully"]):::success
+
+    FP1["Enter Email Address"]:::process
+    FP2{"Email Valid?"}:::decision
+    FP3["Show Invalid Email Error"]:::error
+    FP4["Send Password Reset Email via Firebase"]:::process
+    FP5(["Reset Email Sent"]):::success
+
+    L1["Open Login Screen"]:::process
+    L2["Enter Email and Password"]:::process
+    L3{"Forgot Password?"}:::decision
+    L4["Tap Sign In"]:::process
+    L5{"Credentials Valid?"}:::decision
+    L6["Show Invalid Login Error"]:::error
+    L7["Read User Role from Database"]:::process
+
+    RR1{"User Role?"}:::decision
+    RR2(["Open Teacher Dashboard"]):::terminal
+    RR3(["Open Student Home Screen"]):::terminal
+
+    START --> HASACC
+    HASACC -->|No| R1
+    HASACC -->|Yes| L1
+
+    R1 --> R2 --> R3
+    R3 -->|No| R4 --> R2
+    R3 -->|Yes| R5 --> R6
+    R6 -->|No| R7 --> R2
+    R6 -->|Yes| R8 --> R9 --> L1
+
+    L1 --> L2 --> L3
+    L3 -->|No| L4 --> L5
+    L3 -->|Yes| FP1
+    L5 -->|No| L6 --> L2
+    L5 -->|Yes| L7 --> RR1
+
+    FP1 --> FP2
+    FP2 -->|No| FP3 --> FP1
+    FP2 -->|Yes| FP4 --> FP5 --> L1
+
+    RR1 -->|Teacher| RR2
+    RR1 -->|Student| RR3
+
+    linkStyle default stroke:#4f46e5,stroke-width:2.5px,fill:none
+
 
 ## 3.7 Chapter Summary
 
