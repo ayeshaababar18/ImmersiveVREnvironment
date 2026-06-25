@@ -371,6 +371,7 @@ Local Android assets are used to store the classroom environment files inside th
 
 ### 3.7.1 Registration-login-password reset-role selection
 
+```mermaid
 %%{init: {
   'theme': 'base',
   'themeVariables': {
