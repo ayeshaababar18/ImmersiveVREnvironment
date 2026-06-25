@@ -36,10 +36,10 @@ public static class CreateOptimizedGlbVrScene
         var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
         model.name = "Optimized Classroom Model";
         Undo.RegisterCreatedObjectUndo(model, "Create optimized classroom model");
-        CenterAndScale(model);
+        var modelBounds = CenterAndScale(model);
         ApplyMaterialAndStaticFlags(model, material);
 
-        CreateCameraRig();
+        CreateCameraRig(modelBounds);
         CreateLighting();
         CreateGroundPlane();
 
@@ -102,14 +102,26 @@ public static class CreateOptimizedGlbVrScene
         return material;
     }
 
-    private static void CenterAndScale(GameObject model)
+    [MenuItem("ImmersiveVR/Place VR Camera In Classroom Center")]
+    public static void PlaceCameraInClassroomCenter()
     {
-        var renderers = model.GetComponentsInChildren<Renderer>();
-        var bounds = renderers[0].bounds;
-        foreach (var renderer in renderers)
+        var model = GameObject.Find("Optimized Classroom Model");
+        var rig = GameObject.Find("VR Camera Rig");
+        if (model == null || rig == null)
         {
-            bounds.Encapsulate(renderer.bounds);
+            Debug.LogError("Optimized Classroom Model or VR Camera Rig was not found. Create the optimized scene first.");
+            return;
         }
+
+        var bounds = CalculateBounds(model);
+        PlaceRigAtClassroomCenter(rig.transform, bounds);
+        EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+        Debug.Log("VR Camera Rig moved to classroom center.");
+    }
+
+    private static Bounds CenterAndScale(GameObject model)
+    {
+        var bounds = CalculateBounds(model);
 
         model.transform.position = -bounds.center;
         model.transform.position += Vector3.up * 0.02f;
@@ -119,6 +131,20 @@ public static class CreateOptimizedGlbVrScene
         {
             model.transform.localScale = Vector3.one * (9.5f / maxSize);
         }
+
+        return CalculateBounds(model);
+    }
+
+    private static Bounds CalculateBounds(GameObject model)
+    {
+        var renderers = model.GetComponentsInChildren<Renderer>();
+        var bounds = renderers[0].bounds;
+        foreach (var renderer in renderers)
+        {
+            bounds.Encapsulate(renderer.bounds);
+        }
+
+        return bounds;
     }
 
     private static void ApplyMaterialAndStaticFlags(GameObject model, Material material)
@@ -132,10 +158,10 @@ public static class CreateOptimizedGlbVrScene
         }
     }
 
-    private static void CreateCameraRig()
+    private static void CreateCameraRig(Bounds modelBounds)
     {
         var rig = new GameObject("VR Camera Rig");
-        rig.transform.position = new Vector3(0f, 1.45f, -0.35f);
+        PlaceRigAtClassroomCenter(rig.transform, modelBounds);
 
         var cameraObject = new GameObject("Main Camera");
         cameraObject.tag = "MainCamera";
@@ -160,6 +186,13 @@ public static class CreateOptimizedGlbVrScene
         trackedPose.updateType = TrackedPoseDriver.UpdateType.UpdateAndBeforeRender;
 
         rig.AddComponent<CardboardVrRuntime>();
+    }
+
+    private static void PlaceRigAtClassroomCenter(Transform rig, Bounds modelBounds)
+    {
+        rig.position = new Vector3(modelBounds.center.x, modelBounds.min.y + 1.45f, modelBounds.center.z);
+        rig.rotation = Quaternion.identity;
+        rig.localScale = Vector3.one;
     }
 
     private static void CreateLighting()
