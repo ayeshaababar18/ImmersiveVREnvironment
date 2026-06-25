@@ -386,7 +386,6 @@ flowchart TD
     S1["Tap Create Session"]:::process
     S2["Generate Room Code"]:::process
 
-
 ## 3.7 Chapter Summary
 
 This chapter presented the design of the Immersive VR Classroom system. The system follows layered architecture to separate the user interface, controllers, business logic, data access, and external services. The data model is based on users, sessions, participants, and VR assets. Firebase Realtime Database stores the system data in a JSON-like structure.
