@@ -373,6 +373,10 @@ Local Android assets are used to store the classroom environment files inside th
 
 <img width="4503" height="8192" alt="Untitled diagram-2026-06-25-232343" src="https://github.com/user-attachments/assets/c8b683ea-ac1b-498f-8c85-07446c8cadcd" />
 
+### 3.7.2 Session Generate-Network Error-Mute All
+
+<img width="4199" height="8192" alt="Untitled diagram-2026-06-26-001757" src="https://github.com/user-attachments/assets/44010885-e1ea-44e3-8d10-0d1f6d35e8f2" />
+
 
 ## 3.7 Chapter Summary
 
