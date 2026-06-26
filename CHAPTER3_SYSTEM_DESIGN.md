@@ -377,7 +377,103 @@ Local Android assets are used to store the classroom environment files inside th
 
 <img width="4199" height="8192" alt="Untitled diagram-2026-06-26-001757" src="https://github.com/user-attachments/assets/44010885-e1ea-44e3-8d10-0d1f6d35e8f2" />
 
-### 3.7.3 Session join-
+### 3.7.3 Session join
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#4f46e5', 'primaryTextColor': '#ffffff', 'primaryBorderColor': '#3730a3', 'lineColor': '#4f46e5', 'edgeLabelBackground': '#ffffff', 'fontSize': '14px'}}}%%
+
+flowchart TD
+    classDef process   fill:#4f46e5,stroke:#3730a3,color:#fff
+    classDef decision  fill:#7c3aed,stroke:#5b21b6,color:#fff
+    classDef terminal  fill:#1e1b4b,stroke:#4f46e5,color:#fff
+    classDef error     fill:#dc2626,stroke:#991b1b,color:#fff
+    classDef success   fill:#059669,stroke:#047857,color:#fff
+    classDef sensor    fill:#0369a1,stroke:#075985,color:#fff
+    classDef reconnect fill:#b45309,stroke:#92400e,color:#fff
+
+    START(["Student Opens Join Session Screen"]):::terminal
+
+    J1["Enter Room Code"]:::process
+    J2["Trim Spaces from Code"]:::process
+    J3{"Code is 6 Digits?"}:::decision
+    J4["Show Invalid Room Code Error"]:::error
+
+    J5["Check Session in Firebase"]:::process
+    J6{"Session Exists?"}:::decision
+    J7["Show Room Not Found Error"]:::error
+
+    J8{"User Authenticated?"}:::decision
+    J9["Show Not Authenticated Error"]:::error
+
+    J10{"Session Status Active or Waiting?"}:::decision
+    J11["Show Room Expired Error"]:::error
+
+    J12{"Room Full? Participants >= Max 30"}:::dec
+    J13["Show Room Full Error"]:::error
+
+    J14["Fetch User Profile from Firebase DB"]:::process
+    J15["Resolve Display Name"]:::process
+    J16["Write Participant Data to Firebase"]:::process
+    J17{"Data Written Successfully?"}:::decision
+    J18["Show Join Failed Error"]:::error
+
+    J19["Save Room Code to SharedPreferences"]:::process
+    J20["Attach Mute State Listener on Session"]::
+    J21["UnityBridge createLaunchIntent()"]:::process
+    J22["Pack Intent Extras ROOM_CODE USER_ID USER
+    J23{"Unity App Installed?"}:::decision
+    J24["Show App Not Installed Error"]:::error
+    J25["Launch VrScaniverseActivity"]:::process
+
+    V1["Screen Setup Fullscreen Landscape 60 FPS"]:::process
+    V2["Register Android Rotation Vector Sensor"]:
+    V3["Create Camera Rig FOV 75 Stereo Both Eyes"]:::process
+    V4["Load 360 Classroom Skybox Asset"]:::proces
+    V5["Read Phone Rotation Before Every Render"]:::sensor
+    V6{"Native Sensor Available?"}:::decision
+    V7["Use Native Android Rotation Vector"]:::sensor
+    V8["Use Fallback Attitude Sensor"]:::sensor
+    V9["Apply Rotation to Camera Rig"]:::process
+    V10(["VR Classroom Rendering at 60 FPS"]):::su
+
+    RC1{"Connection Lost?"}:::decision
+    ANDROID_RC["Android ConnectionManager startMonitoring()"]:::reconnect
+    RC2["Exponential Backoff 2s to Max 30s"]:::rec
+    RC3["Retry Firebase Connection"]:::reconnect
+    RC4{"Reconnected?"}:::decision
+    UNITY_RC["Unity OnDisconnectedFromServer"]:::reconnect
+    RC5["Wait 3 Seconds"]:::reconnect
+    RC6["AttemptReconnect StartGame Same RoomCode"]:::reconnect
+    RC7{"Fusion Session Rejoined?"}:::decision
+
+    START --> J1 --> J2 --> J3
+    J3 -->|No| J4 --> J1
+    J3 -->|Yes| J5 --> J6
+    J6 -->|No| J7 --> J1
+    J6 -->|Yes| J8
+    J8 -->|No| J9 --> J1
+    J8 -->|Yes| J10
+    J10 -->|No| J11 --> J1
+    J10 -->|Yes| J12
+    J12 -->|Yes| J13 --> J1
+    J12 -->|No| J14 --> J15 --> J16 --> J17
+    J17 -->|No| J18 --> J1
+    J17 -->|Yes| J19 --> J20 --> J21 --> J22 --> J
+    J23 -->|No| J24
+    J23 -->|Yes| J25
+    J25 --> V1 --> V2 --> V3 --> V4 --> V5 --> V6
+    V6 -->|Yes| V7 --> V9
+    V6 -->|No| V8 --> V9
+    V9 --> V10
+    V10 -->|Sensor Loop| V5
+    V10 --> RC1
+    RC1 -->|No| V10
+    RC1 -->|Yes Android| ANDROID_RC --> RC2 --> RC
+    RC4 -->|Yes| J19
+    RC4 -->|No| RC2
+    RC1 -->|Yes Unity| UNITY_RC --> RC5 --> RC6 --> RC7
+    RC7 -->|Yes| V10
+    RC7 -->|No| RC5
 
 ## 3.7 Chapter Summary
 
