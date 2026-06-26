@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 
@@ -7,6 +7,7 @@ public static class BuildScaniversePhoneVR
     [MenuItem("ImmersiveVR/Build Optimized GLB Android APK")]
     public static void BuildAndroid()
     {
+        UnityVrProjectSetup.Apply();
         CreateOptimizedGlbVrScene.CreateScene();
 
         EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
@@ -16,13 +17,20 @@ public static class BuildScaniversePhoneVR
         PlayerSettings.bundleVersion = "1.0";
         PlayerSettings.Android.bundleVersionCode = 1;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
-        PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
-        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.Mono2x);
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7;
+        PlayerSettings.Android.useCustomKeystore = true;
+        PlayerSettings.Android.keystoreName = Path.GetFullPath("ProjectDebug.keystore");
+        PlayerSettings.Android.keystorePass = "android";
+        PlayerSettings.Android.keyaliasName = "androiddebugkey";
+        PlayerSettings.Android.keyaliasPass = "android";
+        PlayerSettings.Android.useAPKExpansionFiles = false;
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.allowedAutorotateToPortrait = false;
         PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
         PlayerSettings.allowedAutorotateToLandscapeLeft = true;
         PlayerSettings.allowedAutorotateToLandscapeRight = true;
+        EditorUserBuildSettings.buildAppBundle = false;
 
         Directory.CreateDirectory("Builds");
         var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
