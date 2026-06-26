@@ -389,62 +389,53 @@ flowchart TD
     classDef error     fill:#dc2626,stroke:#991b1b,color:#fff
     classDef success   fill:#059669,stroke:#047857,color:#fff
     classDef sensor    fill:#0369a1,stroke:#075985,color:#fff
-    classDef reconnect fill:#b45309,stroke:#92400e,color:#fff
+    classDef reconnect fill:#b45309,stroke:#92400e
 
-    START(["Student Opens Join Session Screen"]):::terminal
-
-    J1["Enter Room Code"]:::process
-    J2["Trim Spaces from Code"]:::process
-    J3{"Code is 6 Digits?"}:::decision
-    J4["Show Invalid Room Code Error"]:::error
-
-    J5["Check Session in Firebase"]:::process
-    J6{"Session Exists?"}:::decision
-    J7["Show Room Not Found Error"]:::error
-
-    J8{"User Authenticated?"}:::decision
-    J9["Show Not Authenticated Error"]:::error
-
-    J10{"Session Status Active or Waiting?"}:::decision
-    J11["Show Room Expired Error"]:::error
-
-    J12{"Room Full? Participants >= Max 30"}:::dec
-    J13["Show Room Full Error"]:::error
-
-    J14["Fetch User Profile from Firebase DB"]:::process
-    J15["Resolve Display Name"]:::process
-    J16["Write Participant Data to Firebase"]:::process
-    J17{"Data Written Successfully?"}:::decision
-    J18["Show Join Failed Error"]:::error
-
-    J19["Save Room Code to SharedPreferences"]:::process
-    J20["Attach Mute State Listener on Session"]::
-    J21["UnityBridge createLaunchIntent()"]:::process
+    START(["Student Opens Join Session Screen"])
+    J1["Enter Room Code"]
+    J2["Trim Spaces from Code"]
+    J3{"Code is 6 Digits?"}
+    J4["Show Invalid Room Code Error"]
+    J5["Check Session in Firebase"]
+    J6{"Session Exists?"}
+    J7["Show Room Not Found Error"]
+    J8{"User Authenticated?"}
+    J9["Show Not Authenticated Error"]
+    J10{"Session Status Active or Waiting?"}
+    J11["Show Room Expired Error"]
+    J12{"Room Full? Participants >= Max 30"}
+    J13["Show Room Full Error"]
+    J14["Fetch User Profile from Firebase DB"]
+    J15["Resolve Display Name"]
+    J16["Write Participant Data to Firebase"]
+    J17{"Data Written Successfully?"}
+    J18["Show Join Failed Error"]
+    J19["Save Room Code to SharedPreferences"]
+    J20["Attach Mute State Listener on Session"]
+    J21["UnityBridge createLaunchIntent"]
     J22["Pack Intent Extras ROOM_CODE USER_ID USER
-    J23{"Unity App Installed?"}:::decision
-    J24["Show App Not Installed Error"]:::error
-    J25["Launch VrScaniverseActivity"]:::process
-
-    V1["Screen Setup Fullscreen Landscape 60 FPS"]:::process
-    V2["Register Android Rotation Vector Sensor"]:
-    V3["Create Camera Rig FOV 75 Stereo Both Eyes"]:::process
-    V4["Load 360 Classroom Skybox Asset"]:::proces
-    V5["Read Phone Rotation Before Every Render"]:::sensor
-    V6{"Native Sensor Available?"}:::decision
-    V7["Use Native Android Rotation Vector"]:::sensor
-    V8["Use Fallback Attitude Sensor"]:::sensor
-    V9["Apply Rotation to Camera Rig"]:::process
-    V10(["VR Classroom Rendering at 60 FPS"]):::su
-
-    RC1{"Connection Lost?"}:::decision
-    ANDROID_RC["Android ConnectionManager startMonitoring()"]:::reconnect
-    RC2["Exponential Backoff 2s to Max 30s"]:::rec
-    RC3["Retry Firebase Connection"]:::reconnect
-    RC4{"Reconnected?"}:::decision
-    UNITY_RC["Unity OnDisconnectedFromServer"]:::reconnect
-    RC5["Wait 3 Seconds"]:::reconnect
-    RC6["AttemptReconnect StartGame Same RoomCode"]:::reconnect
-    RC7{"Fusion Session Rejoined?"}:::decision
+    J23{"Unity App Installed?"}
+    J24["Show App Not Installed Error"]
+    J25["Launch VrScaniverseActivity"]
+    V1["Screen Setup Fullscreen Landscape 60 FPS"]
+    V2["Register Android Rotation Vector Sensor"]
+    V3["Create Camera Rig FOV 75 Stereo Both Eyes"
+    V4["Load 360 Classroom Skybox Asset"]
+    V5["Read Phone Rotation Before Every Render"]
+    V6{"Native Sensor Available?"}
+    V7["Use Native Android Rotation Vector"]
+    V8["Use Fallback Attitude Sensor"]
+    V9["Apply Rotation to Camera Rig"]
+    V10(["VR Classroom Rendering at 60 FPS"])
+    RC1{"Connection Lost?"}
+    ANDROID_RC["Android ConnectionManager startMonitoring"]
+    RC2["Exponential Backoff 2s to Max 30s"]
+    RC3["Retry Firebase Connection"]
+    RC4{"Reconnected?"}
+    UNITY_RC["Unity OnDisconnectedFromServer"]
+    RC5["Wait 3 Seconds"]
+    RC6["AttemptReconnect StartGame Same RoomCode"]
+    RC7{"Fusion Session Rejoined?"}
 
     START --> J1 --> J2 --> J3
     J3 -->|No| J4 --> J1
@@ -475,7 +466,16 @@ flowchart TD
     RC7 -->|Yes| V10
     RC7 -->|No| RC5
 
-## 3.7 Chapter Summary
+    class START,J25,V10 terminal
+    class J1,J2,J5,J14,J15,J16,J19,J20,J21,J22 pro
+    class J3,J6,J8,J10,J12,J17,J23,V6,RC1,RC4,RC7 decision
+    class J4,J7,J9,J11,J13,J18,J24 error
+    class V1,V3,V4,V9 process
+    class V2,V5,V7,V8 sensor
+    class ANDROID_RC,RC2,RC3,UNITY_RC,RC5,RC6 reconnect
+```
+
+## 3.8 Chapter Summary
 
 This chapter presented the design of the Immersive VR Classroom system. The system follows layered architecture to separate the user interface, controllers, business logic, data access, and external services. The data model is based on users, sessions, participants, and VR assets. Firebase Realtime Database stores the system data in a JSON-like structure.
 
