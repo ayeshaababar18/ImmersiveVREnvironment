@@ -31,7 +31,7 @@ public class UnityBridge {
                                             String connectedTeacher, int avatarId) {
         Intent launchIntent = ctx.getPackageManager().getLaunchIntentForPackage(UNITY_PACKAGE);
         if (launchIntent == null) {
-            launchIntent = new Intent(ctx, VrScaniverseActivity.class);
+            return null;
         }
 
         launchIntent.putExtra(EXTRA_ROOM_CODE, roomCode);

@@ -17,8 +17,8 @@ public static class BuildScaniversePhoneVR
         PlayerSettings.bundleVersion = "1.0";
         PlayerSettings.Android.bundleVersionCode = 1;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
-        PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.Mono2x);
-        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7;
+        PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.useCustomKeystore = true;
         PlayerSettings.Android.keystoreName = Path.GetFullPath("ProjectDebug.keystore");
         PlayerSettings.Android.keystorePass = "android";

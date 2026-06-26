@@ -169,6 +169,19 @@
                     android:textSize="14sp"
                     android:visibility="gone" />
 
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnToggleMic"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="10dp"
+                    android:enabled="false"
+                    android:text="@string/btn_mute_my_mic"
+                    android:textAllCaps="false"
+                    android:textSize="15sp"
+                    android:visibility="gone"
+                    app:cornerRadius="16dp" />
+
                 <TextView
                     android:id="@+id/tvStudentSessionDetails"
                     android:layout_width="match_parent"
@@ -177,6 +190,25 @@
                     android:text="@string/label_active_session_details"
                     android:textColor="@color/text_hint"
                     android:textSize="14sp"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/tvStudentParticipantsLabel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="@string/active_participants_title"
+                    android:textColor="@color/primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/llStudentParticipants"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:orientation="vertical"
                     android:visibility="gone" />
 
                 <com.google.android.material.button.MaterialButton

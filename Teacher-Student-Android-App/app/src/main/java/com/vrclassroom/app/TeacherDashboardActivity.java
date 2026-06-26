@@ -18,7 +18,6 @@ package com.vrclassroom.app;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -53,8 +52,7 @@ public class TeacherDashboardActivity extends AppCompatActivity {
     private DatabaseReference mDatabase;
     private String currentRoomCode = null;
 
-    private TextView tvWelcome, tvRoomCode, tvTeacherAvatar, tvTeacherSessionDetails;
-    private ImageView ivTeacherAvatar;
+    private TextView tvWelcome, tvRoomCode, tvTeacherSessionDetails;
     private MaterialButton btnGenerateCode, btnLaunchVr, btnEndSession, btnLogout, btnShareCode, btnViewHistory, btnEditProfile;
     private android.widget.ImageButton btnRefreshParticipants;
     private SwitchMaterial switchMuteAll;
@@ -79,9 +77,7 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         // Bind UI elements
         tvWelcome = findViewById(R.id.tvWelcome);
         tvRoomCode = findViewById(R.id.tvRoomCode);
-        tvTeacherAvatar = findViewById(R.id.tvTeacherAvatar);
         tvTeacherSessionDetails = findViewById(R.id.tvTeacherSessionDetails);
-        ivTeacherAvatar = findViewById(R.id.ivTeacherAvatar);
         btnGenerateCode = findViewById(R.id.btnGenerateCode);
         btnLaunchVr = findViewById(R.id.btnLaunchVr);
         btnEndSession = findViewById(R.id.btnEndSession);
@@ -111,7 +107,6 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         FirebaseUser currentUser = mAuth.getCurrentUser();
         if (currentUser != null) {
             tvWelcome.setText(getString(R.string.welcome_teacher) + "\n" + currentUser.getEmail());
-            loadTeacherProfile(currentUser.getUid());
         }
 
         // GENERATE CODE: Create a new session
@@ -251,6 +246,9 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                     Map<String, Object> updates = new HashMap<>();
                     for (com.google.firebase.database.DataSnapshot child : snapshot.getChildren()) {
                         updates.put(child.getKey() + "/isMuted", isMuted);
+                        updates.put(child.getKey() + "/mutedByTeacher", isMuted);
+                        updates.put(child.getKey() + "/muteNoticeAt", System.currentTimeMillis());
+                        updates.put(child.getKey() + "/muteNotice", isMuted ? "muted" : "unmuted");
                     }
                     if (!updates.isEmpty()) {
                         mDatabase.child("sessions").child(currentRoomCode).child("participants").updateChildren(updates);
@@ -446,8 +444,14 @@ public class TeacherDashboardActivity extends AppCompatActivity {
 
     private void setParticipantMuted(String participantId, boolean muted) {
         if (currentRoomCode == null || participantId == null) return;
-        mDatabase.child("sessions").child(currentRoomCode).child("participants").child(participantId).child("isMuted")
-                .setValue(muted)
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("isMuted", muted);
+        updates.put("mutedByTeacher", muted);
+        updates.put("studentMuted", false);
+        updates.put("muteNotice", muted ? "muted" : "unmuted");
+        updates.put("muteNoticeAt", System.currentTimeMillis());
+        mDatabase.child("sessions").child(currentRoomCode).child("participants").child(participantId)
+                .updateChildren(updates)
                 .addOnSuccessListener(unused -> Toast.makeText(this, R.string.participant_mute_updated, Toast.LENGTH_SHORT).show())
                 .addOnFailureListener(e -> Toast.makeText(this, R.string.mute_status_failed, Toast.LENGTH_SHORT).show());
     }
@@ -482,32 +486,6 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                     @Override
                     public void onCancelled(@NonNull com.google.firebase.database.DatabaseError error) {}
                 });
-    }
-
-    private void loadTeacherProfile(String uid) {
-        mDatabase.child("users").child(uid).addListenerForSingleValueEvent(new com.google.firebase.database.ValueEventListener() {
-            @Override
-            public void onDataChange(@NonNull com.google.firebase.database.DataSnapshot snapshot) {
-                String avatarId = snapshot.child("avatarId").getValue(String.class);
-                if (android.text.TextUtils.isEmpty(avatarId)) {
-                    avatarId = "No avatar selected";
-                }
-                tvTeacherAvatar.setText(getString(R.string.label_selected_avatar) + ": " + avatarId);
-                ivTeacherAvatar.setImageResource(getAvatarIcon(avatarId));
-            }
-
-            @Override
-            public void onCancelled(@NonNull com.google.firebase.database.DatabaseError error) {
-            }
-        });
-    }
-
-    private int getAvatarIcon(String avatarId) {
-        if ("Avatar Alpha".equals(avatarId)) return android.R.drawable.ic_menu_myplaces;
-        if ("Avatar Beta".equals(avatarId)) return android.R.drawable.ic_menu_compass;
-        if ("Avatar Gamma".equals(avatarId)) return android.R.drawable.ic_menu_gallery;
-        if ("Avatar Delta".equals(avatarId)) return android.R.drawable.ic_menu_manage;
-        return android.R.drawable.sym_def_app_icon;
     }
 
     // =========================================================================

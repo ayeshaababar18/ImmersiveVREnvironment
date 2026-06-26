@@ -41,6 +41,7 @@ public class ProfileEditActivity extends AppCompatActivity {
 
     private Chip chipEmail;
     private Chip chipRole;
+    private View cardAvatarPlaceholder;
     private ImageView ivProfileAvatarPlaceholder;
     private TextView tvProfileUid;
     private TextInputLayout tilFullName;
@@ -53,6 +54,7 @@ public class ProfileEditActivity extends AppCompatActivity {
     private AutoCompleteTextView actAvatar;
     private MaterialButton btnSaveProfile;
     private ProgressBar progressBar;
+    private boolean isTeacherProfile = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -78,6 +80,7 @@ public class ProfileEditActivity extends AppCompatActivity {
     private void initViews() {
         chipEmail = findViewById(R.id.chipEmail);
         chipRole = findViewById(R.id.chipRole);
+        cardAvatarPlaceholder = findViewById(R.id.cardAvatarPlaceholder);
         ivProfileAvatarPlaceholder = findViewById(R.id.ivProfileAvatarPlaceholder);
         tvProfileUid = findViewById(R.id.tvProfileUid);
         tilFullName = findViewById(R.id.tilFullName);
@@ -128,6 +131,7 @@ public class ProfileEditActivity extends AppCompatActivity {
 
                         String email = snapshot.child("email").getValue(String.class);
                         String role = snapshot.child("role").getValue(String.class);
+                        isTeacherProfile = "teacher".equalsIgnoreCase(role);
                         String fullName = snapshot.child("fullName").getValue(String.class);
                         String registrationId = snapshot.child("universityId").getValue(String.class);
                         String department = snapshot.child("department").getValue(String.class);
@@ -140,12 +144,15 @@ public class ProfileEditActivity extends AppCompatActivity {
 
                         chipEmail.setText(email != null ? email : "Email");
                         chipRole.setText(role != null ? role.toUpperCase() : "ACCOUNT ROLE");
+                        applyRoleUi();
                         tvProfileUid.setText(currentUid);
                         etFullName.setText(fullName != null ? fullName : "");
                         etRegistrationId.setText(registrationId != null ? registrationId : "");
                         actDepartment.setText(!TextUtils.isEmpty(department) ? department : DEFAULT_DEPARTMENT, false);
-                        actAvatar.setText(!TextUtils.isEmpty(avatarId) ? avatarId : DEFAULT_AVATAR, false);
-                        updateAvatarPreview(!TextUtils.isEmpty(avatarId) ? avatarId : DEFAULT_AVATAR);
+                        if (!isTeacherProfile) {
+                            actAvatar.setText(!TextUtils.isEmpty(avatarId) ? avatarId : DEFAULT_AVATAR, false);
+                            updateAvatarPreview(!TextUtils.isEmpty(avatarId) ? avatarId : DEFAULT_AVATAR);
+                        }
                     }
 
                     @Override
@@ -204,7 +211,7 @@ public class ProfileEditActivity extends AppCompatActivity {
             return;
         }
 
-        if (TextUtils.isEmpty(avatarId) || DEFAULT_AVATAR.equals(avatarId)) {
+        if (!isTeacherProfile && (TextUtils.isEmpty(avatarId) || DEFAULT_AVATAR.equals(avatarId))) {
             tilAvatar.setError(getString(R.string.error_empty_avatar));
             actAvatar.requestFocus();
             return;
@@ -223,7 +230,9 @@ public class ProfileEditActivity extends AppCompatActivity {
         updates.put("displayName", fullName);
         updates.put("universityId", registrationId);
         updates.put("department", department);
-        updates.put("avatarId", avatarId);
+        if (!isTeacherProfile) {
+            updates.put("avatarId", avatarId);
+        }
 
         UserProfileChangeRequest profileUpdates = new UserProfileChangeRequest.Builder()
                 .setDisplayName(fullName)
@@ -255,6 +264,16 @@ public class ProfileEditActivity extends AppCompatActivity {
         etRegistrationId.setEnabled(!isLoading);
         actDepartment.setEnabled(!isLoading);
         actAvatar.setEnabled(!isLoading);
+    }
+
+    private void applyRoleUi() {
+        int teacherAvatarVisibility = isTeacherProfile ? View.GONE : View.VISIBLE;
+        if (cardAvatarPlaceholder != null) {
+            cardAvatarPlaceholder.setVisibility(teacherAvatarVisibility);
+        }
+        if (tilAvatar != null) {
+            tilAvatar.setVisibility(teacherAvatarVisibility);
+        }
     }
 
     private String sanitizeDisplayName(String value) {

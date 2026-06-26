@@ -136,6 +136,14 @@
     <string name="session_restored">Previous active session restored</string>
     <string name="session_status_muted">Teacher has muted students</string>
     <string name="session_status_unmuted">Students can speak</string>
+    <string name="student_mic_muted">Your microphone is muted</string>
+    <string name="student_mic_unmuted">Your microphone is unmuted</string>
+    <string name="student_mic_locked">Teacher has muted all students. You cannot unmute yet.</string>
+    <string name="student_muted_by_teacher">Teacher muted your microphone</string>
+    <string name="student_unmuted_by_teacher">Teacher allowed your microphone</string>
+    <string name="btn_mute_my_mic">Mute My Mic</string>
+    <string name="btn_unmute_my_mic">Unmute My Mic</string>
+    <string name="active_participants_title">Active Participants</string>
     <string name="session_status_closed">Teacher ended the session</string>
     <string name="btn_leave_class">Leave Class</string>
     <string name="leave_class_confirm_title">Leave class?</string>

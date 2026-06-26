@@ -15,7 +15,7 @@
         android:required="true" />
 
     <queries>
-        <package android:name="com.vrclassroom.app" />
+        <package android:name="com.vrclassroom.unity3d" />
     </queries>
 
     <application

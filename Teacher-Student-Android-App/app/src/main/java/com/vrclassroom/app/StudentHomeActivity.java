@@ -6,6 +6,7 @@ import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -43,12 +44,15 @@ public class StudentHomeActivity extends AppCompatActivity {
     private TextView tvMuteStatus;
     private TextView tvStudentAvatar;
     private TextView tvStudentSessionDetails;
+    private TextView tvStudentParticipantsLabel;
+    private LinearLayout llStudentParticipants;
     private ImageView ivHero;
     private TextInputLayout tilRoomCode;
     private TextInputEditText etRoomCode;
     private MaterialButton btnVerifyCode;
     private MaterialButton btnEnterVrClassroom;
     private MaterialButton btnLeaveClass;
+    private MaterialButton btnToggleMic;
     private MaterialButton btnEditProfile;
     private MaterialButton btnRaiseHand;
     private MaterialButton btnLogout;
@@ -57,8 +61,11 @@ public class StudentHomeActivity extends AppCompatActivity {
     private String currentRoomCode;
     private String currentTeacherName;
     private boolean isHandRaised;
+    private boolean isStudentMuted = false;
+    private boolean isTeacherMuteAll = false;
     private boolean hasJoinedSession = false;  // Track if student has been added as participant
     private Boolean lastDisplayedMuteState = null;
+    private Long lastMuteNoticeAt = null;
     private String lastSessionStatus = null;
     private DatabaseReference currentSessionRef;
     private ValueEventListener sessionListener;
@@ -84,12 +91,15 @@ public class StudentHomeActivity extends AppCompatActivity {
         tvMuteStatus = findViewById(R.id.tvMuteStatus);
         tvStudentAvatar = findViewById(R.id.tvStudentAvatar);
         tvStudentSessionDetails = findViewById(R.id.tvStudentSessionDetails);
+        tvStudentParticipantsLabel = findViewById(R.id.tvStudentParticipantsLabel);
+        llStudentParticipants = findViewById(R.id.llStudentParticipants);
         ivHero = findViewById(R.id.ivHero);
         tilRoomCode = findViewById(R.id.tilRoomCode);
         etRoomCode = findViewById(R.id.etRoomCode);
         btnVerifyCode = findViewById(R.id.btnVerifyCode);
         btnEnterVrClassroom = findViewById(R.id.btnEnterVrClassroom);
         btnLeaveClass = findViewById(R.id.btnLeaveClass);
+        btnToggleMic = findViewById(R.id.btnToggleMic);
         btnEditProfile = findViewById(R.id.btnEditProfile);
         btnRaiseHand = findViewById(R.id.btnRaiseHand);
         btnLogout = findViewById(R.id.btnTopLogout);
@@ -102,6 +112,10 @@ public class StudentHomeActivity extends AppCompatActivity {
         tvConnectedTeacher.setVisibility(View.GONE);
         tvMuteStatus.setVisibility(View.GONE);
         tvStudentSessionDetails.setVisibility(View.GONE);
+        tvStudentParticipantsLabel.setVisibility(View.GONE);
+        llStudentParticipants.setVisibility(View.GONE);
+        btnToggleMic.setVisibility(View.GONE);
+        btnToggleMic.setEnabled(false);
         btnLeaveClass.setVisibility(View.GONE);
     }
 
@@ -109,6 +123,7 @@ public class StudentHomeActivity extends AppCompatActivity {
         btnVerifyCode.setOnClickListener(v -> verifyRoomCode());
         btnEnterVrClassroom.setOnClickListener(v -> enterVrClassroom());
         btnLeaveClass.setOnClickListener(v -> confirmLeaveCurrentRoom());
+        btnToggleMic.setOnClickListener(v -> toggleStudentMic());
         btnRaiseHand.setOnClickListener(v -> toggleRaiseHand());
         btnEditProfile.setOnClickListener(v -> startActivity(new Intent(StudentHomeActivity.this, ProfileEditActivity.class)));
         btnLogout.setOnClickListener(v -> {
@@ -281,6 +296,8 @@ public class StudentHomeActivity extends AppCompatActivity {
                 participantData.put("displayName", name);
                 participantData.put("avatarId", userSnapshot.child("avatarId").getValue(String.class));
                 participantData.put("isMuted", false);
+                participantData.put("studentMuted", false);
+                participantData.put("mutedByTeacher", false);
                 participantData.put("raisedHand", false);
                 participantData.put("lastSeenAt", System.currentTimeMillis());
                 participantData.put("joinedAt", System.currentTimeMillis());
@@ -339,6 +356,8 @@ public class StudentHomeActivity extends AppCompatActivity {
                     participantData.put("displayName", name);
                     participantData.put("avatarId", userSnapshot.child("avatarId").getValue(String.class));
                     participantData.put("isMuted", false);
+                    participantData.put("studentMuted", false);
+                    participantData.put("mutedByTeacher", false);
                     participantData.put("raisedHand", isHandRaised);
                     participantData.put("lastSeenAt", System.currentTimeMillis());
                     participantData.put("joinedAt", System.currentTimeMillis());
@@ -404,6 +423,41 @@ public class StudentHomeActivity extends AppCompatActivity {
                 });
     }
 
+    private void toggleStudentMic() {
+        FirebaseUser currentUser = mAuth.getCurrentUser();
+        if (currentUser == null || TextUtils.isEmpty(currentRoomCode) || !hasJoinedSession) {
+            Toast.makeText(this, R.string.error_not_authenticated, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (isTeacherMuteAll) {
+            Toast.makeText(this, R.string.student_mic_locked, Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        boolean nextMuted = !isStudentMuted;
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("isMuted", nextMuted);
+        updates.put("studentMuted", nextMuted);
+        updates.put("mutedByTeacher", false);
+        updates.put("lastSeenAt", System.currentTimeMillis());
+
+        btnToggleMic.setEnabled(false);
+        mDatabase.child("sessions").child(currentRoomCode).child("participants")
+                .child(currentUser.getUid())
+                .updateChildren(updates)
+                .addOnCompleteListener(task -> {
+                    btnToggleMic.setEnabled(true);
+                    if (task.isSuccessful()) {
+                        Toast.makeText(this,
+                                nextMuted ? R.string.student_mic_muted : R.string.student_mic_unmuted,
+                                Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(this, R.string.mute_status_failed, Toast.LENGTH_SHORT).show();
+                    }
+                });
+    }
+
     // =========================================================================
     // Session Listener (mute status, session closed, etc.)
     // =========================================================================
@@ -425,18 +479,46 @@ public class StudentHomeActivity extends AppCompatActivity {
                 }
                 FirebaseUser currentUser = mAuth.getCurrentUser();
                 Boolean globalMuted = snapshot.child("isMuted").getValue(Boolean.class);
-                Boolean individualMuted = currentUser != null
-                        ? snapshot.child("participants").child(currentUser.getUid()).child("isMuted").getValue(Boolean.class)
+                DataSnapshot participantSnapshot = currentUser != null
+                        ? snapshot.child("participants").child(currentUser.getUid())
                         : null;
-                Boolean muted = individualMuted != null ? individualMuted : globalMuted;
-                tvMuteStatus.setText(Boolean.TRUE.equals(muted)
-                        ? R.string.session_status_muted
+                Boolean individualMuted = participantSnapshot != null
+                        ? participantSnapshot.child("isMuted").getValue(Boolean.class)
+                        : null;
+                Boolean mutedByTeacher = participantSnapshot != null
+                        ? participantSnapshot.child("mutedByTeacher").getValue(Boolean.class)
+                        : null;
+                Long noticeAt = participantSnapshot != null
+                        ? participantSnapshot.child("muteNoticeAt").getValue(Long.class)
+                        : null;
+
+                isTeacherMuteAll = Boolean.TRUE.equals(globalMuted);
+                isStudentMuted = Boolean.TRUE.equals(individualMuted);
+                boolean effectiveMuted = isTeacherMuteAll || isStudentMuted;
+
+                tvMuteStatus.setText(effectiveMuted
+                        ? (isTeacherMuteAll ? R.string.session_status_muted : R.string.student_mic_muted)
                         : R.string.session_status_unmuted);
-                if (lastDisplayedMuteState != null && !lastDisplayedMuteState.equals(Boolean.TRUE.equals(muted))) {
-                    Toast.makeText(StudentHomeActivity.this, R.string.mute_status_updated, Toast.LENGTH_SHORT).show();
+                btnToggleMic.setVisibility(View.VISIBLE);
+                btnToggleMic.setEnabled(hasJoinedSession && !isTeacherMuteAll);
+                btnToggleMic.setText(isStudentMuted ? R.string.btn_unmute_my_mic : R.string.btn_mute_my_mic);
+
+                if (noticeAt != null && (lastMuteNoticeAt == null || noticeAt > lastMuteNoticeAt)) {
+                    Toast.makeText(
+                            StudentHomeActivity.this,
+                            Boolean.TRUE.equals(mutedByTeacher)
+                                    ? R.string.student_muted_by_teacher
+                                    : R.string.student_unmuted_by_teacher,
+                            Toast.LENGTH_LONG).show();
+                    lastMuteNoticeAt = noticeAt;
+                } else if (lastDisplayedMuteState != null && !lastDisplayedMuteState.equals(effectiveMuted)) {
+                    Toast.makeText(StudentHomeActivity.this,
+                            effectiveMuted ? R.string.student_mic_muted : R.string.student_mic_unmuted,
+                            Toast.LENGTH_SHORT).show();
                 }
-                lastDisplayedMuteState = Boolean.TRUE.equals(muted);
+                lastDisplayedMuteState = effectiveMuted;
                 updateStudentSessionDetails(snapshot);
+                updateStudentParticipants(snapshot);
             }
 
             @Override
@@ -522,11 +604,17 @@ public class StudentHomeActivity extends AppCompatActivity {
         tvConnectedTeacher.setVisibility(View.GONE);
         tvMuteStatus.setVisibility(View.GONE);
         tvStudentSessionDetails.setVisibility(View.GONE);
+        tvStudentParticipantsLabel.setVisibility(View.GONE);
+        llStudentParticipants.setVisibility(View.GONE);
+        llStudentParticipants.removeAllViews();
         btnEnterVrClassroom.setEnabled(false);
         btnLeaveClass.setVisibility(View.GONE);
+        btnToggleMic.setVisibility(View.GONE);
+        btnToggleMic.setEnabled(false);
         btnRaiseHand.setEnabled(false);
         btnRaiseHand.setText(R.string.btn_raise_hand);
         lastDisplayedMuteState = null;
+        lastMuteNoticeAt = null;
         lastSessionStatus = null;
         clearStoredSession();
         detachSessionListener();
@@ -544,6 +632,40 @@ public class StudentHomeActivity extends AppCompatActivity {
                 TextUtils.isEmpty(currentTeacherName) ? "-" : currentTeacherName,
                 participantCount,
                 max));
+    }
+
+    private void updateStudentParticipants(DataSnapshot sessionSnapshot) {
+        if (llStudentParticipants == null || tvStudentParticipantsLabel == null) return;
+        llStudentParticipants.removeAllViews();
+        DataSnapshot participants = sessionSnapshot.child("participants");
+        tvStudentParticipantsLabel.setVisibility(View.VISIBLE);
+        llStudentParticipants.setVisibility(View.VISIBLE);
+        if (!participants.hasChildren()) {
+            TextView empty = new TextView(this);
+            empty.setText(R.string.participant_roster_empty);
+            empty.setTextColor(getResources().getColor(R.color.text_hint));
+            empty.setPadding(0, 8, 0, 8);
+            llStudentParticipants.addView(empty);
+            return;
+        }
+
+        for (DataSnapshot participant : participants.getChildren()) {
+            String name = participant.child("displayName").getValue(String.class);
+            Boolean muted = participant.child("isMuted").getValue(Boolean.class);
+            Boolean raised = participant.child("raisedHand").getValue(Boolean.class);
+            TextView row = new TextView(this);
+            String status = Boolean.TRUE.equals(muted)
+                    ? getString(R.string.participant_muted)
+                    : getString(R.string.participant_unmuted);
+            if (Boolean.TRUE.equals(raised)) {
+                status += " - " + getString(R.string.btn_raise_hand);
+            }
+            row.setText((TextUtils.isEmpty(name) ? "Student" : name) + "  -  " + status);
+            row.setTextColor(getResources().getColor(R.color.on_background));
+            row.setTextSize(14f);
+            row.setPadding(0, 6, 0, 6);
+            llStudentParticipants.addView(row);
+        }
     }
 
     private void loadStudentProfile(String uid) {
@@ -580,5 +702,14 @@ public class StudentHomeActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         detachSessionListener();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        FirebaseUser currentUser = mAuth.getCurrentUser();
+        if (currentUser != null) {
+            loadStudentProfile(currentUser.getUid());
+        }
     }
 }

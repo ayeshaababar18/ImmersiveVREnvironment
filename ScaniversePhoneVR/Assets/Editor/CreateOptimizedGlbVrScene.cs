@@ -4,7 +4,6 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
-using UnityEngine.SpatialTracking;
 
 public static class CreateOptimizedGlbVrScene
 {
@@ -173,17 +172,12 @@ public static class CreateOptimizedGlbVrScene
         camera.clearFlags = CameraClearFlags.Skybox;
         camera.nearClipPlane = 0.03f;
         camera.farClipPlane = 60f;
-        camera.fieldOfView = 70f;
+        camera.fieldOfView = 78f;
         camera.allowHDR = false;
         camera.allowMSAA = false;
 
         var audioListener = cameraObject.AddComponent<AudioListener>();
         audioListener.enabled = true;
-
-        var trackedPose = cameraObject.AddComponent<TrackedPoseDriver>();
-        trackedPose.SetPoseSource(TrackedPoseDriver.DeviceType.GenericXRDevice, TrackedPoseDriver.TrackedPose.Center);
-        trackedPose.trackingType = TrackedPoseDriver.TrackingType.RotationAndPosition;
-        trackedPose.updateType = TrackedPoseDriver.UpdateType.UpdateAndBeforeRender;
 
         rig.AddComponent<CardboardVrRuntime>();
     }

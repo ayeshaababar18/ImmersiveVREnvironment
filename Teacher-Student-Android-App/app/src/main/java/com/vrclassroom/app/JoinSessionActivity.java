@@ -110,7 +110,10 @@ public class JoinSessionActivity extends AppCompatActivity {
 
                         Map<String, Object> participantData = new HashMap<>();
                         participantData.put("displayName", name);
+                        participantData.put("avatarId", userSnapshot.child("avatarId").getValue(String.class));
                         participantData.put("isMuted", sessionMuted != null && sessionMuted);
+                        participantData.put("studentMuted", false);
+                        participantData.put("mutedByTeacher", sessionMuted != null && sessionMuted);
                         participantData.put("raisedHand", false);
                         participantData.put("lastSeenAt", System.currentTimeMillis());
                         participantData.put("joinedAt", System.currentTimeMillis());

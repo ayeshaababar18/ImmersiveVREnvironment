@@ -58,36 +58,6 @@
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toBottomOf="@id/tvWelcome" />
 
-        <LinearLayout
-            android:id="@+id/layoutTeacherAvatar"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            app:layout_constraintTop_toBottomOf="@id/btnEditProfile"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent">
-
-            <ImageView
-                android:id="@+id/ivTeacherAvatar"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:contentDescription="@string/label_selected_avatar"
-                android:src="@android:drawable/sym_def_app_icon" />
-
-            <TextView
-                android:id="@+id/tvTeacherAvatar"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:text="@string/label_selected_avatar"
-                android:textColor="@color/on_background"
-                android:textSize="15sp"
-                android:textStyle="bold"
-                android:layout_weight="1" />
-        </LinearLayout>
-
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardSessionCode"
             android:layout_width="0dp"
@@ -96,7 +66,7 @@
             app:cardCornerRadius="28dp"
             app:cardElevation="10dp"
             app:cardUseCompatPadding="true"
-            app:layout_constraintTop_toBottomOf="@id/layoutTeacherAvatar"
+            app:layout_constraintTop_toBottomOf="@id/btnEditProfile"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent">
 
