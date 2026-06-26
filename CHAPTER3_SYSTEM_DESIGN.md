@@ -371,20 +371,8 @@ Local Android assets are used to store the classroom environment files inside th
 
 ### 3.7.1 Registration-login-password reset-role selection
 
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#4f46e5', 'primaryTextColor': '#ffffff', 'primaryBorderColor': '#3730a3', 'lineColor': '#4f46e5', 'edgeLabelBackground': '#ffffff', 'fontSize': '14px'}}}%%
+<img width="4503" height="8192" alt="Untitled diagram-2026-06-25-232343" src="https://github.com/user-attachments/assets/c8b683ea-ac1b-498f-8c85-07446c8cadcd" />
 
-flowchart TD
-    classDef process  fill:#4f46e5,stroke:#3730a3,color:#fff
-    classDef decision fill:#7c3aed,stroke:#5b21b6,color:#fff
-    classDef terminal fill:#1e1b4b,stroke:#4f46e5,color:#fff
-    classDef error    fill:#dc2626,stroke:#991b1b,color:#fff
-    classDef success  fill:#059669,stroke:#047857,color:#fff
-
-    START(["Teacher Opens Dashboard"]):::terminal
-
-    S1["Tap Create Session"]:::process
-    S2["Generate Room Code"]:::process
 
 ## 3.7 Chapter Summary
 
