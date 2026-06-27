@@ -84,6 +84,55 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent" />
 
+        <!-- ============== My Classes Section ============== -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardMyClasses"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="4dp"
+            app:cardUseCompatPadding="true"
+            app:layout_constraintTop_toBottomOf="@id/tvStudentAvatar"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/title_my_classes"
+                    android:textColor="@color/primary"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:id="@+id/llMyClasses"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical"
+                    android:animateLayoutChanges="true" />
+
+                <TextView
+                    android:id="@+id/tvNoEnrolledClasses"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center"
+                    android:textColor="@color/text_hint"
+                    android:textSize="14sp"
+                    android:text="You are not enrolled in any classes yet"
+                    android:visibility="visible" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- ============== Manual Join Session Section ============== -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardJoinSession"
             android:layout_width="0dp"
@@ -92,7 +141,7 @@
             app:cardCornerRadius="28dp"
             app:cardElevation="12dp"
             app:cardUseCompatPadding="true"
-            app:layout_constraintTop_toBottomOf="@id/tvStudentAvatar"
+            app:layout_constraintTop_toBottomOf="@id/cardMyClasses"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent">
 

@@ -1,0 +1,26 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth.uid === $uid"
+      }
+    },
+    "sessions": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "classes": {
+      "$classId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('teacherId').val() === auth.uid)"
+      }
+    },
+    "enrollments": {
+      "$studentUid": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    }
+  }
+}

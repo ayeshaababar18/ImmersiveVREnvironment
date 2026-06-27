@@ -26,7 +26,9 @@ import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class StudentHomeActivity extends AppCompatActivity {
@@ -63,12 +65,20 @@ public class StudentHomeActivity extends AppCompatActivity {
     private boolean isHandRaised;
     private boolean isStudentMuted = false;
     private boolean isTeacherMuteAll = false;
-    private boolean hasJoinedSession = false;  // Track if student has been added as participant
+    private boolean hasJoinedSession = false;
     private Boolean lastDisplayedMuteState = null;
     private Long lastMuteNoticeAt = null;
     private String lastSessionStatus = null;
     private DatabaseReference currentSessionRef;
     private ValueEventListener sessionListener;
+
+    // Class enrollment fields
+    private LinearLayout llMyClasses;
+    private TextView tvNoEnrolledClasses;
+    private final List<DatabaseReference> classRefs = new ArrayList<>();
+    private final List<ValueEventListener> classListeners = new ArrayList<>();
+    private ValueEventListener enrollmentListener;
+    private DatabaseReference enrollmentRef;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -81,6 +91,7 @@ public class StudentHomeActivity extends AppCompatActivity {
         initViews();
         setupClickListeners();
         loadWelcomeMessage();
+        loadEnrolledClasses();
         restorePreviousSessionIfActive();
     }
 
@@ -104,6 +115,8 @@ public class StudentHomeActivity extends AppCompatActivity {
         btnRaiseHand = findViewById(R.id.btnRaiseHand);
         btnLogout = findViewById(R.id.btnTopLogout);
         progressBar = findViewById(R.id.progressBar);
+        llMyClasses = findViewById(R.id.llMyClasses);
+        tvNoEnrolledClasses = findViewById(R.id.tvNoEnrolledClasses);
 
         btnEnterVrClassroom.setEnabled(false);
         btnRaiseHand.setEnabled(false);
@@ -702,6 +715,118 @@ public class StudentHomeActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         detachSessionListener();
+        detachEnrollmentListeners();
+    }
+
+    // =========================================================================
+    // Enrolled Classes & Real-time Listeners
+    // =========================================================================
+
+    private void loadEnrolledClasses() {
+        FirebaseUser user = mAuth.getCurrentUser();
+        if (user == null) return;
+        enrollmentRef = mDatabase.child("enrollments").child(user.getUid());
+        enrollmentListener = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snapshot) {
+                detachClassListeners();
+                llMyClasses.removeAllViews();
+                if (!snapshot.exists() || !snapshot.hasChildren()) {
+                    tvNoEnrolledClasses.setVisibility(View.VISIBLE);
+                    return;
+                }
+                tvNoEnrolledClasses.setVisibility(View.GONE);
+                for (DataSnapshot entry : snapshot.getChildren()) {
+                    String classId = entry.getKey();
+                    attachClassListener(classId);
+                }
+            }
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {}
+        };
+        enrollmentRef.addValueEventListener(enrollmentListener);
+    }
+
+    private void attachClassListener(String classId) {
+        DatabaseReference ref = mDatabase.child("classes").child(classId);
+        ValueEventListener listener = new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot snap) {
+                if (!snap.exists()) return;
+                // Remove old card for this class if exists
+                View old = llMyClasses.findViewWithTag(classId);
+                if (old != null) llMyClasses.removeView(old);
+
+                String name = snap.child("name").getValue(String.class);
+                String status = snap.child("status").getValue(String.class);
+                String teacherId = snap.child("teacherId").getValue(String.class);
+                String sessionCode = snap.child("activeSessionCode").getValue(String.class);
+                boolean isLive = "in_session".equals(status);
+
+                View card = getLayoutInflater().inflate(R.layout.item_enrolled_class, llMyClasses, false);
+                card.setTag(classId);
+                TextView tvName = card.findViewById(R.id.tvClassName);
+                TextView tvBadge = card.findViewById(R.id.tvClassStatusBadge);
+                TextView tvTeacher = card.findViewById(R.id.tvTeacherName);
+                MaterialButton btnJoin = card.findViewById(R.id.btnJoinClass);
+
+                tvName.setText(name != null ? name : classId);
+                tvBadge.setText(isLive ? R.string.status_in_session : R.string.status_idle);
+                tvBadge.setTextColor(getResources().getColor(isLive ? R.color.color_live : R.color.color_idle));
+
+                // Load teacher name
+                if (!TextUtils.isEmpty(teacherId)) {
+                    mDatabase.child("users").child(teacherId).child("fullName")
+                            .addListenerForSingleValueEvent(new ValueEventListener() {
+                                @Override
+                                public void onDataChange(@NonNull DataSnapshot s) {
+                                    String tName = s.getValue(String.class);
+                                    tvTeacher.setText(getString(R.string.label_teacher_name, tName != null ? tName : "Unknown"));
+                                }
+                                @Override
+                                public void onCancelled(@NonNull DatabaseError e) {}
+                            });
+                }
+
+                if (isLive && !TextUtils.isEmpty(sessionCode)) {
+                    btnJoin.setVisibility(View.VISIBLE);
+                    btnJoin.setOnClickListener(v -> joinFromClass(sessionCode));
+                    // Show notification toast
+                    Toast.makeText(StudentHomeActivity.this,
+                            getString(R.string.notification_class_started_message, name != null ? name : "Class"),
+                            Toast.LENGTH_LONG).show();
+                } else {
+                    btnJoin.setVisibility(View.GONE);
+                }
+
+                llMyClasses.addView(card);
+            }
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {}
+        };
+        ref.addValueEventListener(listener);
+        classRefs.add(ref);
+        classListeners.add(listener);
+    }
+
+    private void joinFromClass(String sessionCode) {
+        etRoomCode.setText(sessionCode);
+        verifyRoomCode();
+    }
+
+    private void detachClassListeners() {
+        for (int i = 0; i < classRefs.size(); i++) {
+            classRefs.get(i).removeEventListener(classListeners.get(i));
+        }
+        classRefs.clear();
+        classListeners.clear();
+    }
+
+    private void detachEnrollmentListeners() {
+        detachClassListeners();
+        if (enrollmentRef != null && enrollmentListener != null) {
+            enrollmentRef.removeEventListener(enrollmentListener);
+        }
     }
 
     @Override

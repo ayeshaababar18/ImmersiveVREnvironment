@@ -175,4 +175,27 @@
     <string name="label_participants_count">%1$d Participants</string>
     <string name="no_previous_meetings">No previous meetings found.</string>
 
+    <!-- ============== Class Enrollment & Dashboard Additions ============== -->
+    <string name="title_my_classes">My Classes</string>
+    <string name="btn_create_class">Create Class</string>
+    <string name="btn_enroll_student">Enroll Student</string>
+    <string name="btn_start_class_session">Start Session</string>
+    <string name="dialog_create_class_title">Create New Class</string>
+    <string name="dialog_create_class_hint">Class Name (e.g. Physics 101)</string>
+    <string name="dialog_enroll_student_title">Enroll Student</string>
+    <string name="dialog_enroll_student_hint">Student Email Address</string>
+    <string name="error_empty_class_name">Please enter a class name</string>
+    <string name="error_empty_student_email">Please enter the student\'s email</string>
+    <string name="error_student_not_found">No student found with this email</string>
+    <string name="error_already_enrolled">Student is already enrolled in this class</string>
+    <string name="class_created_success">Class created successfully</string>
+    <string name="student_enrolled_success">Student enrolled successfully</string>
+    <string name="notification_class_started_title">Class Started!</string>
+    <string name="notification_class_started_message">%1$s is now in session. Tap to join.</string>
+    <string name="btn_join_class_now">Join Now</string>
+    <string name="status_in_session">Live</string>
+    <string name="status_idle">Idle</string>
+    <string name="label_students_enrolled">%1$d Enrolled</string>
+    <string name="label_teacher_name">Teacher: %1$s</string>
+    <string name="no_classes_found">No classes found</string>
 </resources>
