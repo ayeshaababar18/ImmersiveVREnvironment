@@ -21,12 +21,10 @@
 
         <TextView
             android:id="@+id/tvDashboardTitle"
+            style="@style/NeonTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:text="@string/teacher_dashboard_title"
-            android:textColor="@color/primary"
-            android:textSize="30sp"
-            android:textStyle="bold"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintEnd_toStartOf="@id/btnLogout" />
@@ -45,12 +43,11 @@
 
         <TextView
             android:id="@+id/tvWelcome"
+            style="@style/NeonSubtitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:text="@string/teacher_dashboard_welcome"
-            android:textColor="@color/on_background"
-            android:textSize="17sp"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/tvDashboardTitle"
             app:layout_constraintEnd_toEndOf="parent" />
@@ -69,12 +66,10 @@
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardClasses"
+            style="@style/NeonCard"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="4dp"
-            app:cardUseCompatPadding="true"
             app:layout_constraintTop_toBottomOf="@id/btnEditProfile"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent">
@@ -90,18 +85,16 @@
                     android:layout_height="wrap_content">
 
                     <TextView
+                        style="@style/NeonSectionHeader"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_alignParentStart="true"
                         android:layout_centerVertical="true"
-                        android:text="@string/title_my_classes"
-                        android:textColor="@color/primary"
-                        android:textSize="20sp"
-                        android:textStyle="bold" />
+                        android:text="@string/title_my_classes" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnCreateClass"
-                        style="@style/Widget.Material3.Button.TextButton"
+                        style="@style/NeonButton.Text"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_alignParentEnd="true"
@@ -133,12 +126,10 @@
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardSessionCode"
+            style="@style/NeonCard.Glow"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            app:cardCornerRadius="28dp"
-            app:cardElevation="10dp"
-            app:cardUseCompatPadding="true"
             app:layout_constraintTop_toBottomOf="@id/cardClasses"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent">
@@ -175,20 +166,20 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnGenerateCode"
+            style="@style/NeonButton.Primary"
             android:layout_width="0dp"
             android:layout_height="56dp"
             android:layout_marginTop="24dp"
             android:text="@string/btn_generate_code"
             android:textAllCaps="false"
             android:textSize="16sp"
-            app:cornerRadius="16dp"
             app:layout_constraintTop_toBottomOf="@id/cardSessionCode"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnShareCode"
-            style="@style/Widget.Material3.Button.OutlinedButton"
+            style="@style/NeonButton.Outlined"
             android:layout_width="0dp"
             android:layout_height="56dp"
             android:layout_marginTop="12dp"
@@ -196,7 +187,6 @@
             android:textAllCaps="false"
             android:textSize="16sp"
             android:visibility="gone"
-            app:cornerRadius="16dp"
             app:layout_constraintTop_toBottomOf="@id/btnGenerateCode"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent" />
@@ -229,6 +219,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnLaunchVr"
+            style="@style/NeonButton.Primary"
             android:layout_width="0dp"
             android:layout_height="56dp"
             android:layout_marginTop="16dp"
@@ -236,14 +227,13 @@
             android:textAllCaps="false"
             android:textSize="16sp"
             android:visibility="gone"
-            app:cornerRadius="16dp"
             app:layout_constraintTop_toBottomOf="@id/tvTeacherSessionDetails"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnEndSession"
-            style="@style/Widget.Material3.Button.OutlinedButton"
+            style="@style/NeonButton.Outlined"
             android:layout_width="0dp"
             android:layout_height="56dp"
             android:layout_marginTop="12dp"
@@ -251,20 +241,17 @@
             android:textAllCaps="false"
             android:textSize="16sp"
             android:visibility="gone"
-            app:cornerRadius="16dp"
             app:layout_constraintTop_toBottomOf="@id/btnLaunchVr"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent" />
 
         <TextView
             android:id="@+id/tvParticipantsLabel"
+            style="@style/NeonSectionHeader"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
             android:text="Participants"
-            android:textColor="@color/primary"
-            android:textSize="16sp"
-            android:textStyle="bold"
             android:visibility="gone"
             app:layout_constraintTop_toBottomOf="@id/btnEndSession"
             app:layout_constraintStart_toStartOf="parent" />
@@ -294,26 +281,23 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnViewHistory"
-            style="@style/Widget.Material3.Button.TextButton"
+            style="@style/NeonButton.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="32dp"
             android:text="@string/btn_view_history"
             android:textAllCaps="false"
-            android:textColor="@color/link_text"
             app:layout_constraintTop_toBottomOf="@id/llParticipants"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent" />
 
         <TextView
             android:id="@+id/tvPreviousMeetingsTitle"
+            style="@style/NeonSectionHeader"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:text="@string/title_previous_meetings"
-            android:textColor="@color/primary"
-            android:textSize="16sp"
-            android:textStyle="bold"
             android:visibility="gone"
             app:layout_constraintTop_toBottomOf="@id/btnViewHistory"
             app:layout_constraintStart_toStartOf="parent" />
