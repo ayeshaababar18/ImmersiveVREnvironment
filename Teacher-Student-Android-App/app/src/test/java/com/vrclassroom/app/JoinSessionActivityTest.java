@@ -340,7 +340,7 @@ public class JoinSessionActivityTest {
         assertNotNull("Edit profile button should exist",
                 studentHomeActivity.findViewById(R.id.btnEditProfile));
         assertNotNull("Logout button should exist",
-                studentHomeActivity.findViewById(R.id.btnLogout));
+                studentHomeActivity.findViewById(R.id.btnTopLogout));
     }
 
     @Test

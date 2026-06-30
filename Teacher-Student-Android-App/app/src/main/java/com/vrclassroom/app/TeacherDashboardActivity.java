@@ -163,6 +163,24 @@ public class TeacherDashboardActivity extends AppCompatActivity {
 
         // LOGOUT: Sign out and return to the login screen
         btnLogout.setOnClickListener(v -> confirmLogout());
+
+        // Navigation Bar wiring
+        View navHome = findViewById(R.id.navHome);
+        View navProfile = findViewById(R.id.navProfile);
+        View navLogout = findViewById(R.id.navLogout);
+        
+        if (navHome != null) {
+            navHome.setOnClickListener(v -> {
+                // Already on home/dashboard
+                Toast.makeText(this, "Home", Toast.LENGTH_SHORT).show();
+            });
+        }
+        if (navProfile != null) {
+            navProfile.setOnClickListener(v -> startActivity(new Intent(TeacherDashboardActivity.this, ProfileEditActivity.class)));
+        }
+        if (navLogout != null) {
+            navLogout.setOnClickListener(v -> confirmLogout());
+        }
     }
 
     // =========================================================================

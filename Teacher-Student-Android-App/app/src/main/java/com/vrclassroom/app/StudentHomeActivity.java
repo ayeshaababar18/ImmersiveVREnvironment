@@ -60,6 +60,10 @@ public class StudentHomeActivity extends AppCompatActivity {
     private MaterialButton btnLogout;
     private ProgressBar progressBar;
 
+    private LinearLayout navHome;
+    private LinearLayout navProfile;
+    private LinearLayout navLogout;
+
     private String currentRoomCode;
     private String currentTeacherName;
     private boolean isHandRaised;
@@ -115,6 +119,10 @@ public class StudentHomeActivity extends AppCompatActivity {
         btnRaiseHand = findViewById(R.id.btnRaiseHand);
         btnLogout = findViewById(R.id.btnTopLogout);
         progressBar = findViewById(R.id.progressBar);
+        
+        navHome = findViewById(R.id.navHome);
+        navProfile = findViewById(R.id.navProfile);
+        navLogout = findViewById(R.id.navLogout);
         llMyClasses = findViewById(R.id.llMyClasses);
         tvNoEnrolledClasses = findViewById(R.id.tvNoEnrolledClasses);
 
@@ -147,6 +155,25 @@ public class StudentHomeActivity extends AppCompatActivity {
             startActivity(intent);
             finish();
         });
+
+        if (navHome != null) {
+            navHome.setOnClickListener(v -> {
+                // Already on home, do nothing or scroll to top
+            });
+        }
+        if (navProfile != null) {
+            navProfile.setOnClickListener(v -> startActivity(new Intent(StudentHomeActivity.this, ProfileEditActivity.class)));
+        }
+        if (navLogout != null) {
+            navLogout.setOnClickListener(v -> {
+                leaveCurrentRoom();
+                mAuth.signOut();
+                Intent intent = new Intent(StudentHomeActivity.this, LoginActivity.class);
+                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                startActivity(intent);
+                finish();
+            });
+        }
     }
 
     private void loadWelcomeMessage() {

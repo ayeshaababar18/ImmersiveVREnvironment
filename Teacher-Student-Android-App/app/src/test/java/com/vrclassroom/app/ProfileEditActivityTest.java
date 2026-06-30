@@ -44,6 +44,23 @@ public class ProfileEditActivityTest {
     public void setUp() {
         MockitoAnnotations.openMocks(this);
 
+        // Setup shadow connectivity to simulate being online in Robolectric tests
+        android.net.ConnectivityManager connectivityManager = (android.net.ConnectivityManager)
+                androidx.test.core.app.ApplicationProvider.getApplicationContext()
+                        .getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+        org.robolectric.shadows.ShadowConnectivityManager shadowConnectivityManager =
+                org.robolectric.Shadows.shadowOf(connectivityManager);
+        shadowConnectivityManager.setDefaultNetworkActive(true);
+        shadowConnectivityManager.setActiveNetworkInfo(
+                org.robolectric.shadows.ShadowNetworkInfo.newInstance(
+                        android.net.NetworkInfo.DetailedState.CONNECTED,
+                        android.net.ConnectivityManager.TYPE_WIFI,
+                        0,
+                        true,
+                        true
+                )
+        );
+
         // Note: ProfileEditActivity requires a logged-in Firebase user.
         // When no user is logged in, it calls finish() immediately.
         // We test the Activity's validation logic regardless.
@@ -123,8 +140,12 @@ public class ProfileEditActivityTest {
 
         etFullName.setText(""); // Clear the name
 
+        System.out.println("DEBUG: isOnline check = " + NetworkUtils.isOnline(activity));
         // Act: Tap save
         btnSaveProfile.performClick();
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+
+        System.out.println("DEBUG: Latest toast = " + ShadowToast.getTextOfLatestToast());
 
         // Assert: Error should be shown on the full name field
         assertNotNull("Full name error should be set for empty input",
