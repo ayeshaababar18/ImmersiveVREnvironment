@@ -89,6 +89,10 @@
             android:screenOrientation="landscape"
             android:theme="@style/Theme.VRClassroom.Immersive" />
 
+        <activity
+            android:name=".TeacherSessionActivity"
+            android:exported="false" />
+
     </application>
 
 </manifest>
