@@ -81,6 +81,7 @@ public class StudentHomeActivity extends AppCompatActivity {
     private TextView tvNoEnrolledClasses;
     private final List<DatabaseReference> classRefs = new ArrayList<>();
     private final List<ValueEventListener> classListeners = new ArrayList<>();
+    private final Map<String, String> lastClassStatuses = new HashMap<>();
     private ValueEventListener enrollmentListener;
     private DatabaseReference enrollmentRef;
 
@@ -779,7 +780,12 @@ public class StudentHomeActivity extends AppCompatActivity {
         ValueEventListener listener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snap) {
-                if (!snap.exists()) return;
+                if (!snap.exists()) {
+                    View old = llMyClasses.findViewWithTag(classId);
+                    if (old != null) llMyClasses.removeView(old);
+                    lastClassStatuses.remove(classId);
+                    return;
+                }
                 // Remove old card for this class if exists
                 View old = llMyClasses.findViewWithTag(classId);
                 if (old != null) llMyClasses.removeView(old);
@@ -818,14 +824,19 @@ public class StudentHomeActivity extends AppCompatActivity {
                 if (isLive && !TextUtils.isEmpty(sessionCode)) {
                     btnJoin.setVisibility(View.VISIBLE);
                     btnJoin.setOnClickListener(v -> joinFromClass(sessionCode));
-                    // Show notification toast
-                    Toast.makeText(StudentHomeActivity.this,
-                            getString(R.string.notification_class_started_message, name != null ? name : "Class"),
-                            Toast.LENGTH_LONG).show();
+                    
+                    // Show notification toast ONLY when transitioning to live status
+                    String lastStatus = lastClassStatuses.get(classId);
+                    if (lastStatus != null && !"in_session".equals(lastStatus)) {
+                        Toast.makeText(StudentHomeActivity.this,
+                                getString(R.string.notification_class_started_message, name != null ? name : "Class"),
+                                Toast.LENGTH_LONG).show();
+                    }
                 } else {
                     btnJoin.setVisibility(View.GONE);
                 }
 
+                lastClassStatuses.put(classId, status != null ? status : "");
                 llMyClasses.addView(card);
             }
             @Override
