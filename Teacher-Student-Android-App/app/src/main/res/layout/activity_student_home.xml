@@ -90,7 +90,7 @@
             <!-- ============== My Classes Section ============== -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardMyClasses"
-                style="@style/NeonCard"
+                style="@style/Widget.VRClassroom.NeonCard"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
@@ -135,7 +135,7 @@
             <!-- ============== Manual Join Session Section ============== -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardJoinSession"
-                style="@style/NeonCard.Glow"
+                style="@style/Widget.VRClassroom.NeonCard"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
@@ -158,7 +158,7 @@
 
                     <com.google.android.material.textfield.TextInputLayout
                         android:id="@+id/tilRoomCode"
-                        style="@style/NeonTextInputLayout"
+                        style="@style/Widget.VRClassroom.NeonInput"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="20dp"
@@ -175,7 +175,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnVerifyCode"
-                        style="@style/NeonButton.Primary"
+                        style="@style/Widget.VRClassroom.NeonButton"
                         android:layout_width="match_parent"
                         android:layout_height="56dp"
                         android:layout_marginTop="16dp"
@@ -216,7 +216,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnToggleMic"
-                        style="@style/NeonButton.Outlined"
+                        style="@style/Widget.VRClassroom.NeonOutlineButton"
                         android:layout_width="match_parent"
                         android:layout_height="52dp"
                         android:layout_marginTop="10dp"
@@ -257,7 +257,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnEnterVrClassroom"
-                        style="@style/NeonButton.Primary"
+                        style="@style/Widget.VRClassroom.NeonButton"
                         android:layout_width="match_parent"
                         android:layout_height="56dp"
                         android:layout_marginTop="18dp"
@@ -268,7 +268,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnLeaveClass"
-                        style="@style/NeonButton.Outlined"
+                        style="@style/Widget.VRClassroom.NeonOutlineButton"
                         android:layout_width="match_parent"
                         android:layout_height="56dp"
                         android:layout_marginTop="12dp"
@@ -289,7 +289,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnEditProfile"
-                style="@style/NeonButton.Outlined"
+                style="@style/Widget.VRClassroom.NeonOutlineButton"
                 android:layout_width="0dp"
                 android:layout_height="56dp"
                 android:layout_marginTop="20dp"
@@ -310,7 +310,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnRaiseHand"
-                style="@style/NeonButton.Outlined"
+                style="@style/Widget.VRClassroom.NeonOutlineButton"
                 android:layout_width="match_parent"
                 android:layout_height="56dp"
                 android:layout_marginTop="20dp"

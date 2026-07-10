@@ -7,6 +7,9 @@
 
     <!-- Base application theme using Material3 Dark mode -->
     <style name="Theme.VRClassroom" parent="Theme.Material3.Dark.NoActionBar">
+        <!-- Window background -->
+        <item name="android:windowBackground">@color/background</item>
+
         <!-- Primary brand color -->
         <item name="colorPrimary">@color/primary</item>
         <item name="colorPrimaryVariant">@color/primary_variant</item>
@@ -35,6 +38,11 @@
         <!-- Status bar and Navigation bar color -->
         <item name="android:statusBarColor">@color/background</item>
         <item name="android:navigationBarColor">@color/background</item>
+
+        <!-- Text colors -->
+        <item name="android:textColorPrimary">@color/on_background</item>
+        <item name="android:textColorSecondary">@color/on_surface</item>
+        <item name="android:textColorHint">@color/text_hint</item>
     </style>
 
     <style name="Theme.VRClassroom.Immersive" parent="Theme.Material3.Dark.NoActionBar">

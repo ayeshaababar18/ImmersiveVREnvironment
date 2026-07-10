@@ -198,4 +198,11 @@
     <string name="label_students_enrolled">%1$d Enrolled</string>
     <string name="label_teacher_name">Teacher: %1$s</string>
     <string name="no_classes_found">No classes found</string>
+
+    <!-- ============== Neon UI Additions ============== -->
+    <string name="title_join_session">Join a Session</string>
+    <string name="title_active_session">Active Session</string>
+    <string name="btn_leave_session">Leave Session</string>
+    <string name="btn_enroll">Enroll</string>
+    <string name="btn_start_session">Start Session</string>
 </resources>

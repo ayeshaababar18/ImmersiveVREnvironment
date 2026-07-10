@@ -14,18 +14,29 @@
         android:text="@string/join_session_title"
         android:textSize="22sp"
         android:textStyle="bold"
-        android:textColor="@color/on_surface"
+        android:textColor="@color/on_background"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
 
+    <!-- Glow Divider -->
+    <View
+        android:id="@+id/dividerTop"
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:layout_marginTop="16dp"
+        android:background="@drawable/bg_glow_divider"
+        app:layout_constraintTop_toBottomOf="@id/tvJoinTitle"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/tilRoomCode"
-        style="@style/NeonTextInputLayout"
+        style="@style/Widget.VRClassroom.NeonInput"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"
         android:hint="@string/hint_room_code"
-        app:layout_constraintTop_toBottomOf="@id/tvJoinTitle"
+        app:layout_constraintTop_toBottomOf="@id/dividerTop"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
@@ -40,7 +51,7 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnJoin"
-        style="@style/NeonButton.Primary"
+        style="@style/Widget.VRClassroom.NeonButton"
         android:layout_width="0dp"
         android:layout_height="56dp"
         android:text="@string/btn_join"
