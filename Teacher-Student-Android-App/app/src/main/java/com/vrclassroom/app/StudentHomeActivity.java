@@ -48,6 +48,7 @@ public class StudentHomeActivity extends AppCompatActivity {
     private TextView tvStudentSessionDetails;
     private TextView tvStudentParticipantsLabel;
     private LinearLayout llStudentParticipants;
+    private View llParticipantsContainer;
     private ImageView ivHero;
     private TextInputLayout tilRoomCode;
     private TextInputEditText etRoomCode;
@@ -57,6 +58,7 @@ public class StudentHomeActivity extends AppCompatActivity {
     private MaterialButton btnToggleMic;
     private MaterialButton btnEditProfile;
     private MaterialButton btnRaiseHand;
+    private View raiseHandContainer;
     private MaterialButton btnLogout;
     private ProgressBar progressBar;
 
@@ -82,6 +84,7 @@ public class StudentHomeActivity extends AppCompatActivity {
     private final List<DatabaseReference> classRefs = new ArrayList<>();
     private final List<ValueEventListener> classListeners = new ArrayList<>();
     private final Map<String, String> lastClassStatuses = new HashMap<>();
+    private final Map<String, Boolean> classExpanded = new HashMap<>();
     private ValueEventListener enrollmentListener;
     private DatabaseReference enrollmentRef;
 
@@ -109,15 +112,17 @@ public class StudentHomeActivity extends AppCompatActivity {
         tvStudentSessionDetails = findViewById(R.id.tvStudentSessionDetails);
         tvStudentParticipantsLabel = findViewById(R.id.tvStudentParticipantsLabel);
         llStudentParticipants = findViewById(R.id.llStudentParticipants);
+        llParticipantsContainer = findViewById(R.id.llParticipantsContainer);
         ivHero = findViewById(R.id.ivHero);
         tilRoomCode = findViewById(R.id.tilRoomCode);
         etRoomCode = findViewById(R.id.etRoomCode);
         btnVerifyCode = findViewById(R.id.btnVerifyCode);
         btnEnterVrClassroom = findViewById(R.id.btnEnterVrClassroom);
-        btnLeaveClass = findViewById(R.id.btnLeaveClass);
         btnToggleMic = findViewById(R.id.btnToggleMic);
         btnEditProfile = findViewById(R.id.btnEditProfile);
         btnRaiseHand = findViewById(R.id.btnRaiseHand);
+        raiseHandContainer = findViewById(R.id.raiseHandContainer);
+        btnLeaveClass = findViewById(R.id.btnLeaveClass);
         btnLogout = findViewById(R.id.btnTopLogout);
         progressBar = findViewById(R.id.progressBar);
         
@@ -134,11 +139,11 @@ public class StudentHomeActivity extends AppCompatActivity {
         tvConnectedTeacher.setVisibility(View.GONE);
         tvMuteStatus.setVisibility(View.GONE);
         tvStudentSessionDetails.setVisibility(View.GONE);
-        tvStudentParticipantsLabel.setVisibility(View.GONE);
-        llStudentParticipants.setVisibility(View.GONE);
+        if (llParticipantsContainer != null) llParticipantsContainer.setVisibility(View.GONE);
         btnToggleMic.setVisibility(View.GONE);
         btnToggleMic.setEnabled(false);
         btnLeaveClass.setVisibility(View.GONE);
+        raiseHandContainer.setVisibility(View.GONE);
     }
 
     private void setupClickListeners() {
@@ -351,6 +356,11 @@ public class StudentHomeActivity extends AppCompatActivity {
                                 btnRaiseHand.setEnabled(true);
                             }
                         });
+
+                // Also write to permanent history node (never deleted on leave)
+                Map<String, Object> historyData = new HashMap<>(participantData);
+                mDatabase.child("sessions").child(roomCode).child("participantHistory").child(currentUser.getUid())
+                        .updateChildren(historyData);
             }
 
             @Override
@@ -601,7 +611,11 @@ public class StudentHomeActivity extends AppCompatActivity {
     private void leaveCurrentRoom() {
         FirebaseUser currentUser = mAuth.getCurrentUser();
         if (currentUser != null && !TextUtils.isEmpty(currentRoomCode)) {
-            mDatabase.child("sessions").child(currentRoomCode).child("participants").child(currentUser.getUid()).removeValue();
+            // Mark as left instead of removing, so history is preserved
+            Map<String, Object> leaveUpdate = new HashMap<>();
+            leaveUpdate.put("leftAt", System.currentTimeMillis());
+            mDatabase.child("sessions").child(currentRoomCode).child("participants")
+                    .child(currentUser.getUid()).updateChildren(leaveUpdate);
         }
         hasJoinedSession = false;
         clearStoredSession();
@@ -644,16 +658,18 @@ public class StudentHomeActivity extends AppCompatActivity {
         tvConnectedLabel.setVisibility(View.GONE);
         tvConnectedTeacher.setVisibility(View.GONE);
         tvMuteStatus.setVisibility(View.GONE);
+        tvMuteStatus.setText(R.string.session_status_unmuted);
+        btnToggleMic.setVisibility(View.GONE);
+        btnToggleMic.setEnabled(false);
+        btnToggleMic.setText(R.string.btn_mute_my_mic);
         tvStudentSessionDetails.setVisibility(View.GONE);
-        tvStudentParticipantsLabel.setVisibility(View.GONE);
-        llStudentParticipants.setVisibility(View.GONE);
+        if (llParticipantsContainer != null) llParticipantsContainer.setVisibility(View.GONE);
         llStudentParticipants.removeAllViews();
         btnEnterVrClassroom.setEnabled(false);
         btnLeaveClass.setVisibility(View.GONE);
-        btnToggleMic.setVisibility(View.GONE);
-        btnToggleMic.setEnabled(false);
         btnRaiseHand.setEnabled(false);
         btnRaiseHand.setText(R.string.btn_raise_hand);
+        raiseHandContainer.setVisibility(View.GONE);
         lastDisplayedMuteState = null;
         lastMuteNoticeAt = null;
         lastSessionStatus = null;
@@ -679,8 +695,7 @@ public class StudentHomeActivity extends AppCompatActivity {
         if (llStudentParticipants == null || tvStudentParticipantsLabel == null) return;
         llStudentParticipants.removeAllViews();
         DataSnapshot participants = sessionSnapshot.child("participants");
-        tvStudentParticipantsLabel.setVisibility(View.VISIBLE);
-        llStudentParticipants.setVisibility(View.VISIBLE);
+        if (llParticipantsContainer != null) llParticipantsContainer.setVisibility(View.VISIBLE);
         if (!participants.hasChildren()) {
             TextView empty = new TextView(this);
             empty.setText(R.string.participant_roster_empty);
@@ -691,6 +706,10 @@ public class StudentHomeActivity extends AppCompatActivity {
         }
 
         for (DataSnapshot participant : participants.getChildren()) {
+            // Skip participants who have left
+            Long leftAt = participant.child("leftAt").getValue(Long.class);
+            if (leftAt != null) continue;
+
             String name = participant.child("displayName").getValue(String.class);
             Boolean muted = participant.child("isMuted").getValue(Boolean.class);
             Boolean raised = participant.child("raisedHand").getValue(Boolean.class);
@@ -786,7 +805,7 @@ public class StudentHomeActivity extends AppCompatActivity {
                     lastClassStatuses.remove(classId);
                     return;
                 }
-                // Remove old card for this class if exists
+                // Remove old card for this class if exists to prevent duplicates
                 View old = llMyClasses.findViewWithTag(classId);
                 if (old != null) llMyClasses.removeView(old);
 
@@ -802,6 +821,31 @@ public class StudentHomeActivity extends AppCompatActivity {
                 TextView tvBadge = card.findViewById(R.id.tvClassStatusBadge);
                 TextView tvTeacher = card.findViewById(R.id.tvTeacherName);
                 MaterialButton btnJoin = card.findViewById(R.id.btnJoinClass);
+                
+                // New UI elements
+                View llClassDetails = card.findViewById(R.id.llClassDetails);
+                androidx.recyclerview.widget.RecyclerView rvStudentList = card.findViewById(R.id.rvStudentList);
+                MaterialButton btnDeleteClass = card.findViewById(R.id.btnDeleteClass);
+                MaterialButton btnEnrollStudent = card.findViewById(R.id.btnEnrollStudent);
+                
+                // Set initial expanded state
+                boolean expanded = classExpanded.getOrDefault(classId, false);
+                llClassDetails.setVisibility(expanded ? View.VISIBLE : View.GONE);
+                
+                // Setup student list adapter
+                StudentListAdapter adapter = new StudentListAdapter();
+                rvStudentList.setLayoutManager(new androidx.recyclerview.widget.LinearLayoutManager(StudentHomeActivity.this));
+                rvStudentList.setAdapter(adapter);
+                rvStudentList.setVisibility(View.VISIBLE);
+                
+                // Toggle expansion
+                View.OnClickListener toggleListener = v -> {
+                    boolean currentlyExpanded = classExpanded.getOrDefault(classId, false);
+                    classExpanded.put(classId, !currentlyExpanded);
+                    llClassDetails.setVisibility(!currentlyExpanded ? View.VISIBLE : View.GONE);
+                };
+                tvName.setOnClickListener(toggleListener);
+                card.setOnClickListener(toggleListener);
 
                 tvName.setText(name != null ? name : classId);
                 tvBadge.setText(isLive ? R.string.status_in_session : R.string.status_idle);
@@ -820,6 +864,54 @@ public class StudentHomeActivity extends AppCompatActivity {
                                 public void onCancelled(@NonNull DatabaseError e) {}
                             });
                 }
+                
+                // Load enrolled students list with proper path and name resolution
+                TextView tvNoStudents = card.findViewById(R.id.tvNoStudents);
+                mDatabase.child("classes").child(classId).child("enrolledStudents")
+                        .addListenerForSingleValueEvent(new ValueEventListener() {
+                            @Override
+                            public void onDataChange(@NonNull DataSnapshot dataSnapshot) {
+                                if (!dataSnapshot.hasChildren()) {
+                                    if (tvNoStudents != null) tvNoStudents.setVisibility(View.VISIBLE);
+                                    rvStudentList.setVisibility(View.GONE);
+                                    return;
+                                }
+                                
+                                if (tvNoStudents != null) tvNoStudents.setVisibility(View.GONE);
+                                rvStudentList.setVisibility(View.VISIBLE);
+                                
+                                List<String> names = new ArrayList<>();
+                                long totalStudents = dataSnapshot.getChildrenCount();
+                                
+                                for (DataSnapshot studentSnap : dataSnapshot.getChildren()) {
+                                    String studentUid = studentSnap.getKey();
+                                    if (studentUid != null) {
+                                        // Resolve UID to full name
+                                        mDatabase.child("users").child(studentUid).child("fullName")
+                                                .addListenerForSingleValueEvent(new ValueEventListener() {
+                                                    @Override
+                                                    public void onDataChange(@NonNull DataSnapshot nameSnap) {
+                                                        String fullName = nameSnap.getValue(String.class);
+                                                        names.add(fullName != null ? fullName : "Student");
+                                                        // Update adapter once all names are loaded
+                                                        if (names.size() == totalStudents) {
+                                                            adapter.setStudents(names);
+                                                        }
+                                                    }
+                                                    @Override
+                                                    public void onCancelled(@NonNull DatabaseError e) {}
+                                                });
+                                    }
+                                }
+                            }
+                            @Override
+                            public void onCancelled(@NonNull DatabaseError databaseError) {}
+                        });
+                        
+                btnDeleteClass.setOnClickListener(v -> unenrollFromClass(classId));
+                // In student view, "Enroll" could mean manual code enroll again, but they're already in this class.
+                // We'll hide it for students if they're already enrolled.
+                btnEnrollStudent.setVisibility(View.GONE);
 
                 if (isLive && !TextUtils.isEmpty(sessionCode)) {
                     btnJoin.setVisibility(View.VISIBLE);
@@ -848,8 +940,28 @@ public class StudentHomeActivity extends AppCompatActivity {
     }
 
     private void joinFromClass(String sessionCode) {
-        etRoomCode.setText(sessionCode);
-        verifyRoomCode();
+        if (!TextUtils.isEmpty(sessionCode)) {
+            etRoomCode.setText(sessionCode);
+            verifyRoomCode();
+        }
+    }
+
+    private void unenrollFromClass(String classId) {
+        FirebaseUser currentUser = mAuth.getCurrentUser();
+        if (currentUser == null) return;
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Unenroll from Class")
+            .setMessage("Are you sure you want to unenroll from this class?")
+            .setPositiveButton("Unenroll", (dialog, which) -> {
+                mDatabase.child("enrollments").child(currentUser.getUid()).child(classId).removeValue()
+                    .addOnSuccessListener(aVoid -> {
+                        Toast.makeText(this, "Unenrolled successfully", Toast.LENGTH_SHORT).show();
+                        // Also remove student from class roster
+                        mDatabase.child("classes").child(classId).child("students").child(currentUser.getUid()).removeValue();
+                    });
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
     }
 
     private void detachClassListeners() {
@@ -864,6 +976,47 @@ public class StudentHomeActivity extends AppCompatActivity {
         detachClassListeners();
         if (enrollmentRef != null && enrollmentListener != null) {
             enrollmentRef.removeEventListener(enrollmentListener);
+        }
+    }
+
+    private static class StudentListAdapter extends androidx.recyclerview.widget.RecyclerView.Adapter<StudentListAdapter.ViewHolder> {
+        private final List<String> studentNames = new ArrayList<>();
+
+        public void setStudents(List<String> names) {
+            studentNames.clear();
+            studentNames.addAll(names);
+            notifyDataSetChanged();
+        }
+
+        @NonNull
+        @Override
+        public ViewHolder onCreateViewHolder(@NonNull android.view.ViewGroup parent, int viewType) {
+            TextView tv = new TextView(parent.getContext());
+            tv.setLayoutParams(new android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+            tv.setPadding(0, 8, 0, 8);
+            tv.setTextColor(parent.getContext().getResources().getColor(R.color.on_surface));
+            tv.setTextSize(14f);
+            return new ViewHolder(tv);
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
+            holder.tvName.setText("• " + studentNames.get(position));
+        }
+
+        @Override
+        public int getItemCount() {
+            return studentNames.size();
+        }
+
+        static class ViewHolder extends androidx.recyclerview.widget.RecyclerView.ViewHolder {
+            TextView tvName;
+            ViewHolder(View itemView) {
+                super(itemView);
+                tvName = (TextView) itemView;
+            }
         }
     }
 

@@ -55,4 +55,8 @@
     <color name="neon_primary">#7B61FF</color>
     <color name="neon_secondary">#00F5FF</color>
     <color name="neon_pink">#FF2D78</color>
+    
+    <!-- Action Colors -->
+    <color name="red_action">#FF3B30</color>
+    <color name="green_action">#34C759</color>
 </resources>

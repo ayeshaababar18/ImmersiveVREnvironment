@@ -100,6 +100,9 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         tvNavHistory = findViewById(R.id.tvNavHistory);
 
         // Click listeners
+        android.widget.ImageButton btnBackActiveSession = findViewById(R.id.btnBackActiveSession);
+        if (btnBackActiveSession != null) btnBackActiveSession.setOnClickListener(v -> finish());
+        
         navHome.setOnClickListener(v -> selectTab(true));
         navHistory.setOnClickListener(v -> selectTab(false));
         navProfile.setOnClickListener(v -> startActivity(new Intent(TeacherDashboardActivity.this, ProfileEditActivity.class)));
@@ -539,11 +542,11 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                                     tvDate.setText(sdf.format(new java.util.Date(createdAt)));
                                 }
 
-                                long count = sessionSnapshot.child("participants").getChildrenCount();
+                                long count = sessionSnapshot.child("participantHistory").getChildrenCount();
                                 tvCount.setText(getString(R.string.label_participants_count, count));
 
                                 StringBuilder pNames = new StringBuilder();
-                                for (DataSnapshot pSnap : sessionSnapshot.child("participants").getChildren()) {
+                                for (DataSnapshot pSnap : sessionSnapshot.child("participantHistory").getChildren()) {
                                     String pName = pSnap.child("displayName").getValue(String.class);
                                     if (pName != null) {
                                         if (pNames.length() > 0) pNames.append(", ");

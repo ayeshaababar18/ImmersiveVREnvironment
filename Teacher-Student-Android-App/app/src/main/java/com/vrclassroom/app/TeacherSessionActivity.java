@@ -82,6 +82,9 @@ public class TeacherSessionActivity extends AppCompatActivity {
         tvRoomCode.setText(roomCode);
 
         // Listeners
+        android.widget.ImageButton btnBackSession = findViewById(R.id.btnBackSession);
+        if (btnBackSession != null) btnBackSession.setOnClickListener(v -> finish());
+        
         btnShareCode.setOnClickListener(v -> shareRoomCode());
         btnEndSession.setOnClickListener(v -> confirmEndCurrentSession());
         btnLaunchVr.setOnClickListener(v -> launchUnityApp());
@@ -166,8 +169,13 @@ public class TeacherSessionActivity extends AppCompatActivity {
                     return;
                 }
 
-                long count = snapshot.getChildrenCount();
+                long count = 0;
                 for (DataSnapshot child : snapshot.getChildren()) {
+                    // Skip participants who have left
+                    Long leftAt = child.child("leftAt").getValue(Long.class);
+                    if (leftAt != null) continue;
+                    
+                    count++;
                     String name = child.child("displayName").getValue(String.class);
                     Boolean isMuted = child.child("isMuted").getValue(Boolean.class);
                     Boolean raised = child.child("raisedHand").getValue(Boolean.class);

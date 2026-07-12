@@ -236,24 +236,39 @@
                         android:textSize="14sp"
                         android:visibility="gone" />
 
-                    <TextView
-                        android:id="@+id/tvStudentParticipantsLabel"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
-                        android:text="@string/active_participants_title"
-                        android:textColor="@color/primary"
-                        android:textSize="15sp"
-                        android:textStyle="bold"
-                        android:visibility="gone" />
-
+                    <!-- Participants depth container -->
                     <LinearLayout
-                        android:id="@+id/llStudentParticipants"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
                         android:orientation="vertical"
-                        android:visibility="gone" />
+                        android:background="@drawable/bg_depth_inset"
+                        android:padding="12dp"
+                        android:layout_marginTop="14dp"
+                        android:visibility="gone"
+                        android:id="@+id/llParticipantsContainer">
+
+                        <TextView
+                            android:id="@+id/tvStudentParticipantsLabel"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/active_participants_title"
+                            android:textColor="@color/primary"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:background="@drawable/bg_glow_divider"
+                            android:layout_marginTop="6dp"
+                            android:layout_marginBottom="6dp" />
+
+                        <LinearLayout
+                            android:id="@+id/llStudentParticipants"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical" />
+                    </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnEnterVrClassroom"
@@ -308,19 +323,26 @@
                 android:orientation="vertical"
                 app:layout_constraintGuide_percent="0.52" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnRaiseHand"
-                style="@style/Widget.VRClassroom.NeonOutlineButton"
+            <LinearLayout
+                android:id="@+id/raiseHandContainer"
                 android:layout_width="match_parent"
-                android:layout_height="56dp"
+                android:layout_height="wrap_content"
+                android:visibility="gone"
                 android:layout_marginTop="20dp"
-                android:enabled="false"
-                android:text="@string/btn_raise_hand"
-                android:textAllCaps="false"
-                android:textSize="15sp"
                 app:layout_constraintTop_toBottomOf="@id/cardJoinSession"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toEndOf="parent" />
+                app:layout_constraintEnd_toEndOf="parent">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnRaiseHand"
+                    style="@style/Widget.VRClassroom.NeonOutlineButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:enabled="false"
+                    android:text="@string/btn_raise_hand"
+                    android:textAllCaps="false"
+                    android:textSize="15sp" />
+            </LinearLayout>
 
         </androidx.constraintlayout.widget.ConstraintLayout>
     </androidx.core.widget.NestedScrollView>

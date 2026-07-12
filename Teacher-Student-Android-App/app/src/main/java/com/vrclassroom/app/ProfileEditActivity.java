@@ -78,6 +78,10 @@ public class ProfileEditActivity extends AppCompatActivity {
     }
 
     private void initViews() {
+        android.widget.ImageButton btnBackProfileEdit = findViewById(R.id.btnBackProfileEdit);
+        if (btnBackProfileEdit != null) {
+            btnBackProfileEdit.setOnClickListener(v -> finish());
+        }
         chipEmail = findViewById(R.id.chipEmail);
         chipRole = findViewById(R.id.chipRole);
         cardAvatarPlaceholder = findViewById(R.id.cardAvatarPlaceholder);
