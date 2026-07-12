@@ -227,6 +227,7 @@ public class TeacherSessionActivity extends AppCompatActivity {
                 .addOnSuccessListener(snapshot -> {
                     Map<String, Object> updates = new HashMap<>();
                     for (DataSnapshot child : snapshot.getChildren()) {
+                        if (child.child("leftAt").exists()) continue;
                         updates.put(child.getKey() + "/isMuted", isMuted);
                         updates.put(child.getKey() + "/mutedByTeacher", isMuted);
                         updates.put(child.getKey() + "/muteNoticeAt", System.currentTimeMillis());

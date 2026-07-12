@@ -211,6 +211,11 @@ public class StudentHomeActivity extends AppCompatActivity {
             return;
         }
 
+        // Edge case: If already in a room and joining a different one, leave the current one first
+        if (currentRoomCode != null && !currentRoomCode.equals(roomCode)) {
+            leaveCurrentRoom();
+        }
+
         showLoading(true);
 
         mDatabase.child("sessions").child(roomCode)
