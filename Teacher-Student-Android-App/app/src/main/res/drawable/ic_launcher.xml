@@ -1,0 +1,139 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="512dp"
+    android:height="512dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+
+    <!-- Background Card Frame / Glow effect -->
+    <path
+        android:pathData="M 64,32 L 448,32 C 465.7,32 480,46.3 480,64 L 480,448 C 480,465.7 465.7,480 448,480 L 64,480 C 46.3,480 32,465.7 32,448 L 32,64 C 32,46.3 46.3,32 64,32 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="256"
+                android:startY="32"
+                android:endX="256"
+                android:endY="480"
+                android:type="linear">
+                <item android:offset="0" android:color="#1A152E" />
+                <item android:offset="0.5" android:color="#0A0A0F" />
+                <item android:offset="1.0" android:color="#0D1826" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Outer Neon Border Glow -->
+    <path
+        android:strokeWidth="6"
+        android:pathData="M 64,32 L 448,32 C 465.7,32 480,46.3 480,64 L 480,448 C 480,465.7 465.7,480 448,480 L 64,480 C 46.3,480 32,465.7 32,448 L 32,64 C 32,46.3 46.3,32 64,32 Z">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="32"
+                android:startY="32"
+                android:endX="480"
+                android:endY="480"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#7B61FF" />
+                <item android:offset="0.5" android:color="#FF2D78" />
+                <item android:offset="1.0" android:color="#00F5FF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Glowing Background Rays -->
+    <path
+        android:pathData="M 256,120 L 256,60 M 256,392 L 256,452 M 120,256 L 60,256 M 392,256 L 452,256 M 160,160 L 118,118 M 352,352 L 394,394 M 160,352 L 118,394 M 352,160 L 394,118"
+        android:strokeWidth="4"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="120"
+                android:startY="120"
+                android:endX="392"
+                android:endY="392"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#337B61FF" />
+                <item android:offset="1.0" android:color="#3300F5FF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Stylized Classroom Graduation Cap sitting on VR Headset -->
+    <path
+        android:pathData="M 256,100 L 350,140 L 256,180 L 162,140 Z"
+        android:fillColor="#7B61FF"
+        android:strokeColor="#00F5FF"
+        android:strokeWidth="3"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M 200,163 L 200,200 C 200,215 256,225 256,225 C 256,225 312,215 312,200 L 312,163"
+        android:fillColor="#5A3FD4"
+        android:strokeColor="#7B61FF"
+        android:strokeWidth="3" />
+    <!-- Tassel -->
+    <path
+        android:pathData="M 312,156 L 350,190 L 350,230"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF2D78"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+
+    <!-- VR Headset Body -->
+    <path
+        android:pathData="M 128,240 C 128,220 144,204 164,204 L 348,204 C 368,204 384,220 384,240 L 384,320 C 384,340 368,356 348,356 L 310,356 C 296,356 284,344 284,330 C 284,320 272,312 256,312 C 240,312 228,320 228,330 C 228,344 216,356 202,356 L 164,356 C 144,356 128,340 128,320 Z"
+        android:fillColor="#12121A"
+        android:strokeColor="#7B61FF"
+        android:strokeWidth="6"
+        android:strokeLineJoin="round" />
+
+    <!-- VR Front Visor Plate (Glowing neon cyan screen) -->
+    <path
+        android:pathData="M 152,230 C 152,220 160,212 170,212 L 342,212 C 352,212 360,220 360,230 L 360,290 C 360,300 352,308 342,308 L 290,308 C 280,308 270,300 270,290 C 270,285 264,280 256,280 C 248,280 242,285 242,290 C 242,300 232,308 222,308 L 170,308 C 160,308 152,300 152,290 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="152"
+                android:startY="260"
+                android:endX="360"
+                android:endY="260"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#00F5FF" />
+                <item android:offset="0.5" android:color="#8000F5FF" />
+                <item android:offset="1.0" android:color="#FF2D78" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Neon Circuit Accents on Visor -->
+    <path
+        android:pathData="M 172,250 L 210,250 M 340,250 L 302,250 M 180,270 L 200,270 M 332,270 L 312,270"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round" />
+
+    <!-- VR Head Strap (Left/Right wings) -->
+    <path
+        android:pathData="M 128,280 L 100,280 C 94,280 88,274 88,268 L 88,260"
+        android:fillColor="#00000000"
+        android:strokeColor="#7B61FF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M 384,280 L 412,280 C 418,280 424,274 424,268 L 424,260"
+        android:fillColor="#00000000"
+        android:strokeColor="#7B61FF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round" />
+
+    <!-- Glowing immersive class dot elements -->
+    <path
+        android:pathData="M 256,390 m -8,0 a 8,8 0 1,0 16,0 a 8,8 0 1,0 -16,0"
+        android:fillColor="#00F5FF" />
+    <path
+        android:pathData="M 210,390 m -5,0 a 5,5 0 1,0 10,0 a 5,5 0 1,0 -10,0"
+        android:fillColor="#7B61FF" />
+    <path
+        android:pathData="M 302,390 m -5,0 a 5,5 0 1,0 10,0 a 5,5 0 1,0 -10,0"
+        android:fillColor="#FF2D78" />
+
+</vector>
