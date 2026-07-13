@@ -15,6 +15,8 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.switchmaterial.SwitchMaterial;
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.DataSnapshot;
@@ -24,8 +26,12 @@ import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.ValueEventListener;
 
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 public class TeacherDashboardActivity extends AppCompatActivity {
 
@@ -57,6 +63,8 @@ public class TeacherDashboardActivity extends AppCompatActivity {
     private TextView tvNoClasses;
     private ValueEventListener classesListener;
     private DatabaseReference classesRef;
+    private int classLoadGeneration = 0;
+    private final Set<String> renderedClassIds = new HashSet<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -120,7 +128,6 @@ public class TeacherDashboardActivity extends AppCompatActivity {
             tvWelcome.setText(getString(R.string.welcome_teacher) + "\n" + currentUser.getEmail());
         }
 
-        loadTeacherClasses();
         restoreActiveSession();
     }
 
@@ -315,10 +322,18 @@ public class TeacherDashboardActivity extends AppCompatActivity {
     private void loadTeacherClasses() {
         FirebaseUser user = mAuth.getCurrentUser();
         if (user == null) return;
+
+        // This method can be called after enrollment/deletion. Keep exactly one
+        // live listener so old callbacks cannot append a second copy of a card.
+        if (classesRef != null && classesListener != null) {
+            classesRef.removeEventListener(classesListener);
+        }
         classesRef = mDatabase.child("users").child(user.getUid()).child("classes");
         classesListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
+                int generation = ++classLoadGeneration;
+                renderedClassIds.clear();
                 llClassesList.removeAllViews();
                 if (!snapshot.exists() || !snapshot.hasChildren()) {
                     tvNoClasses.setVisibility(View.VISIBLE);
@@ -327,7 +342,9 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                 tvNoClasses.setVisibility(View.GONE);
                 for (DataSnapshot entry : snapshot.getChildren()) {
                     String classId = entry.getKey();
-                    loadClassCard(classId);
+                    if (!TextUtils.isEmpty(classId)) {
+                        loadClassCard(classId, generation);
+                    }
                 }
             }
             @Override
@@ -336,12 +353,15 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         classesRef.addValueEventListener(classesListener);
     }
 
-    private void loadClassCard(String classId) {
+    private void loadClassCard(String classId, int generation) {
         mDatabase.child("classes").child(classId)
                 .addListenerForSingleValueEvent(new ValueEventListener() {
                     @Override
                     public void onDataChange(@NonNull DataSnapshot snap) {
-                        if (!snap.exists()) return;
+                        if (!snap.exists() || generation != classLoadGeneration
+                                || !renderedClassIds.add(classId)) {
+                            return;
+                        }
                         String name = snap.child("name").getValue(String.class);
                         String status = snap.child("status").getValue(String.class);
                         long enrolled = snap.child("enrolledStudents").getChildrenCount();
@@ -353,6 +373,9 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                         MaterialButton btnEnroll = card.findViewById(R.id.btnEnrollStudent);
                         MaterialButton btnStart = card.findViewById(R.id.btnStartSession);
                         MaterialButton btnDelete = card.findViewById(R.id.btnDeleteClass);
+                        View rosterToggle = card.findViewById(R.id.llStudentRosterToggle);
+                        LinearLayout rosterList = card.findViewById(R.id.llStudentRosterList);
+                        android.widget.ImageView expandArrow = card.findViewById(R.id.ivExpandArrow);
 
                         tvName.setText(name != null ? name : classId);
                         tvCount.setText(getString(R.string.label_students_enrolled, (int) enrolled));
@@ -363,6 +386,14 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                         btnStart.setText(isLive ? "End Session" : getString(R.string.btn_start_class_session));
 
                         btnEnroll.setOnClickListener(v -> showEnrollStudentDialog(classId));
+                        rosterToggle.setOnClickListener(v -> {
+                            boolean expanding = rosterList.getVisibility() != View.VISIBLE;
+                            rosterList.setVisibility(expanding ? View.VISIBLE : View.GONE);
+                            expandArrow.setRotation(expanding ? 180f : 0f);
+                            if (expanding) {
+                                loadEnrolledStudentRoster(snap.child("enrolledStudents"), rosterList);
+                            }
+                        });
                         btnStart.setOnClickListener(v -> {
                             if (isLive) {
                                 // If class is live, click button will let them go straight to that session activity
@@ -385,6 +416,72 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                     @Override
                     public void onCancelled(@NonNull DatabaseError error) {}
                 });
+    }
+
+    private void loadEnrolledStudentRoster(DataSnapshot enrolledSnapshot, LinearLayout rosterList) {
+        rosterList.removeAllViews();
+        if (!enrolledSnapshot.hasChildren()) {
+            addRosterMessage(rosterList, "No students enrolled yet");
+            return;
+        }
+
+        addRosterMessage(rosterList, "Loading enrolled students...");
+
+        List<String> studentIds = new ArrayList<>();
+        List<Task<DataSnapshot>> studentTasks = new ArrayList<>();
+        for (DataSnapshot enrolledStudent : enrolledSnapshot.getChildren()) {
+            String studentId = enrolledStudent.getKey();
+            if (!TextUtils.isEmpty(studentId) && !studentIds.contains(studentId)) {
+                studentIds.add(studentId);
+                studentTasks.add(mDatabase.child("users").child(studentId).get());
+            }
+        }
+
+        if (studentTasks.isEmpty()) {
+            rosterList.removeAllViews();
+            addRosterMessage(rosterList, "No students enrolled yet");
+            return;
+        }
+
+        Tasks.whenAllComplete(studentTasks).addOnCompleteListener(unused -> {
+            rosterList.removeAllViews();
+            for (int i = 0; i < studentTasks.size(); i++) {
+                Task<DataSnapshot> task = studentTasks.get(i);
+                String studentLabel = studentIds.get(i);
+                if (task.isSuccessful() && task.getResult() != null) {
+                    DataSnapshot student = task.getResult();
+                    String fullName = student.child("fullName").getValue(String.class);
+                    String displayName = student.child("displayName").getValue(String.class);
+                    String email = student.child("email").getValue(String.class);
+                    if (!TextUtils.isEmpty(fullName)) {
+                        studentLabel = fullName;
+                    } else if (!TextUtils.isEmpty(displayName)) {
+                        studentLabel = displayName;
+                    } else if (!TextUtils.isEmpty(email)) {
+                        studentLabel = email;
+                    }
+                }
+                addRosterStudent(rosterList, studentLabel);
+            }
+        });
+    }
+
+    private void addRosterMessage(LinearLayout rosterList, String message) {
+        TextView text = new TextView(this);
+        text.setText(message);
+        text.setTextSize(13f);
+        text.setTextColor(getResources().getColor(R.color.text_hint));
+        text.setPadding(8, 10, 8, 10);
+        rosterList.addView(text);
+    }
+
+    private void addRosterStudent(LinearLayout rosterList, String studentLabel) {
+        TextView text = new TextView(this);
+        text.setText("\u2022 " + studentLabel);
+        text.setTextSize(14f);
+        text.setTextColor(getResources().getColor(R.color.on_background));
+        text.setPadding(8, 10, 8, 10);
+        rosterList.addView(text);
     }
 
     private void confirmDeleteClass(String classId, String className) {
@@ -542,11 +639,18 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                                     tvDate.setText(sdf.format(new java.util.Date(createdAt)));
                                 }
 
-                                long count = sessionSnapshot.child("participantHistory").getChildrenCount();
+                                DataSnapshot historySnapshot = sessionSnapshot.child("participantHistory");
+                                if (!historySnapshot.hasChildren()) {
+                                    // Compatibility for sessions created before participantHistory
+                                    // was introduced. Left participants remain in this snapshot.
+                                    historySnapshot = sessionSnapshot.child("participants");
+                                }
+
+                                long count = historySnapshot.getChildrenCount();
                                 tvCount.setText(getString(R.string.label_participants_count, count));
 
                                 StringBuilder pNames = new StringBuilder();
-                                for (DataSnapshot pSnap : sessionSnapshot.child("participantHistory").getChildren()) {
+                                for (DataSnapshot pSnap : historySnapshot.getChildren()) {
                                     String pName = pSnap.child("displayName").getValue(String.class);
                                     if (pName != null) {
                                         if (pNames.length() > 0) pNames.append(", ");
@@ -590,6 +694,8 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                     @Override
                     public void onCancelled(@NonNull DatabaseError error) {}
                 });
+        // Refresh class status/counts when returning from a session while the
+        // method itself guarantees that only one Firebase listener stays live.
         loadTeacherClasses();
     }
 

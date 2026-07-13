@@ -353,19 +353,20 @@ public class StudentHomeActivity extends AppCompatActivity {
                 participantData.put("lastSeenAt", System.currentTimeMillis());
                 participantData.put("joinedAt", System.currentTimeMillis());
 
-                mDatabase.child("sessions").child(roomCode).child("participants").child(currentUser.getUid())
-                        .updateChildren(participantData)
+                // Record the active participant and permanent attendance in one
+                // atomic write. Leaving only changes the active participant node.
+                Map<String, Object> attendanceUpdates = new HashMap<>();
+                attendanceUpdates.put("sessions/" + roomCode + "/participants/" + currentUser.getUid(), participantData);
+                attendanceUpdates.put("sessions/" + roomCode + "/participantHistory/" + currentUser.getUid(),
+                        new HashMap<>(participantData));
+
+                mDatabase.updateChildren(attendanceUpdates)
                         .addOnCompleteListener(task -> {
                             if (task.isSuccessful()) {
                                 hasJoinedSession = true;
                                 btnRaiseHand.setEnabled(true);
                             }
                         });
-
-                // Also write to permanent history node (never deleted on leave)
-                Map<String, Object> historyData = new HashMap<>(participantData);
-                mDatabase.child("sessions").child(roomCode).child("participantHistory").child(currentUser.getUid())
-                        .updateChildren(historyData);
             }
 
             @Override
@@ -418,12 +419,22 @@ public class StudentHomeActivity extends AppCompatActivity {
                     participantData.put("lastSeenAt", System.currentTimeMillis());
                     participantData.put("joinedAt", System.currentTimeMillis());
 
-                    mDatabase.child("sessions").child(currentRoomCode).child("participants").child(currentUser.getUid())
-                            .updateChildren(participantData)
+                    Map<String, Object> attendanceUpdates = new HashMap<>();
+                    attendanceUpdates.put("sessions/" + currentRoomCode + "/participants/" + currentUser.getUid(),
+                            participantData);
+                    attendanceUpdates.put("sessions/" + currentRoomCode + "/participantHistory/" + currentUser.getUid(),
+                            new HashMap<>(participantData));
+
+                    mDatabase.updateChildren(attendanceUpdates)
                             .addOnCompleteListener(task -> {
-                                hasJoinedSession = true;
-                                btnRaiseHand.setEnabled(true);
-                                launchUnity(currentUser);
+                                if (task.isSuccessful()) {
+                                    hasJoinedSession = true;
+                                    btnRaiseHand.setEnabled(true);
+                                    launchUnity(currentUser);
+                                } else {
+                                    Toast.makeText(StudentHomeActivity.this,
+                                            R.string.error_join_failed, Toast.LENGTH_SHORT).show();
+                                }
                             });
                 }
 

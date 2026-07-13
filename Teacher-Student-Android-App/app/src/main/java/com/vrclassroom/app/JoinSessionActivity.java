@@ -118,8 +118,15 @@ public class JoinSessionActivity extends AppCompatActivity {
                         participantData.put("lastSeenAt", System.currentTimeMillis());
                         participantData.put("joinedAt", System.currentTimeMillis());
 
-                        mDatabase.child("sessions").child(code).child("participants").child(uid)
-                                .updateChildren(participantData)
+                        // Keep permanent attendance even when the active participant
+                        // later leaves. Both records must succeed or fail together.
+                        Map<String, Object> attendanceUpdates = new HashMap<>();
+                        attendanceUpdates.put("sessions/" + code + "/participants/" + uid,
+                                participantData);
+                        attendanceUpdates.put("sessions/" + code + "/participantHistory/" + uid,
+                                new HashMap<>(participantData));
+
+                        mDatabase.updateChildren(attendanceUpdates)
                                 .addOnCompleteListener(task -> {
                                     if (task.isSuccessful()) {
                                         getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
