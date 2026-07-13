@@ -365,6 +365,7 @@ public class StudentHomeActivity extends AppCompatActivity {
                             if (task.isSuccessful()) {
                                 hasJoinedSession = true;
                                 btnRaiseHand.setEnabled(true);
+                                raiseHandContainer.setVisibility(View.VISIBLE);
                             }
                         });
             }
