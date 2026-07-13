@@ -183,7 +183,7 @@
                 android:layout_marginTop="28dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                app:layout_constraintTop_toBottomOf="@id/btnEndSession"
+                app:layout_constraintTop_toBottomOf="@id/containerBtnEndSession"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintEnd_toEndOf="parent">
 
