@@ -39,7 +39,6 @@ public class TeacherSessionActivity extends AppCompatActivity {
     private TextView tvTeacherSessionDetails;
     private MaterialButton btnShareCode;
     private SwitchMaterial switchMuteAll;
-    private MaterialButton btnLaunchVr;
     private MaterialButton btnEndSession;
     private TextView tvParticipantsLabel;
     private android.widget.ImageButton btnRefreshParticipants;
@@ -73,7 +72,6 @@ public class TeacherSessionActivity extends AppCompatActivity {
         tvTeacherSessionDetails = findViewById(R.id.tvTeacherSessionDetails);
         btnShareCode = findViewById(R.id.btnShareCode);
         switchMuteAll = findViewById(R.id.switchMuteAll);
-        btnLaunchVr = findViewById(R.id.btnLaunchVr);
         btnEndSession = findViewById(R.id.btnEndSession);
         tvParticipantsLabel = findViewById(R.id.tvParticipantsLabel);
         btnRefreshParticipants = findViewById(R.id.btnRefreshParticipants);
@@ -87,7 +85,6 @@ public class TeacherSessionActivity extends AppCompatActivity {
         
         btnShareCode.setOnClickListener(v -> shareRoomCode());
         btnEndSession.setOnClickListener(v -> confirmEndCurrentSession());
-        btnLaunchVr.setOnClickListener(v -> launchUnityApp());
         btnRefreshParticipants.setOnClickListener(v -> {
             Toast.makeText(this, "Refreshing participants...", Toast.LENGTH_SHORT).show();
             attachParticipantsListener();

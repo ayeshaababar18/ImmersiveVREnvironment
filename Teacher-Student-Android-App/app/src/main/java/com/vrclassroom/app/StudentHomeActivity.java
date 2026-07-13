@@ -277,23 +277,10 @@ public class StudentHomeActivity extends AppCompatActivity {
 
                                         currentTeacherName = teacherName;
 
-                                        // Show verified room UI
-                                        tvConnectedLabel.setVisibility(View.VISIBLE);
-                                        tvConnectedTeacher.setVisibility(View.VISIBLE);
-                                        tvMuteStatus.setVisibility(View.VISIBLE);
-                                        tvConnectedTeacher.setText(teacherName);
-                                        btnEnterVrClassroom.setEnabled(true);
-                                        btnLeaveClass.setVisibility(View.VISIBLE);
-                                        // Don't enable raise hand until student actually joins
-                                        btnRaiseHand.setEnabled(false);
                                         rememberSession(roomCode);
-                                        attachSessionListener(roomCode);
-                                        updateStudentSessionDetails(snapshot);
 
                                         // Automatically join the student as a participant
                                         autoJoinAsParticipant(roomCode);
-
-                                        Toast.makeText(StudentHomeActivity.this, "Room code verified", Toast.LENGTH_SHORT).show();
                                     }
 
                                     @Override
@@ -362,10 +349,15 @@ public class StudentHomeActivity extends AppCompatActivity {
 
                 mDatabase.updateChildren(attendanceUpdates)
                         .addOnCompleteListener(task -> {
+                            showLoading(false);
                             if (task.isSuccessful()) {
                                 hasJoinedSession = true;
-                                btnRaiseHand.setEnabled(true);
-                                raiseHandContainer.setVisibility(View.VISIBLE);
+                                Intent intent = new Intent(StudentHomeActivity.this, StudentSessionActivity.class);
+                                intent.putExtra("roomCode", roomCode);
+                                intent.putExtra("teacherName", currentTeacherName);
+                                startActivity(intent);
+                            } else {
+                                Toast.makeText(StudentHomeActivity.this, R.string.error_join_failed, Toast.LENGTH_SHORT).show();
                             }
                         });
             }
@@ -1043,6 +1035,14 @@ public class StudentHomeActivity extends AppCompatActivity {
         FirebaseUser currentUser = mAuth.getCurrentUser();
         if (currentUser != null) {
             loadStudentProfile(currentUser.getUid());
+        }
+        String savedRoomCode = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(PREF_ROOM_CODE, "");
+        if (TextUtils.isEmpty(savedRoomCode)) {
+            currentRoomCode = null;
+            hasJoinedSession = false;
+            if (etRoomCode != null) {
+                etRoomCode.setText("");
+            }
         }
     }
 }

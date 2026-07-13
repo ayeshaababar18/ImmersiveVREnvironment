@@ -173,15 +173,23 @@
                             android:maxLines="1" />
                     </com.google.android.material.textfield.TextInputLayout>
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnVerifyCode"
-                        style="@style/Widget.VRClassroom.NeonButton"
+                    <FrameLayout
+                        android:id="@+id/containerBtnVerifyCode"
                         android:layout_width="match_parent"
-                        android:layout_height="56dp"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
-                        android:text="@string/btn_verify_code"
-                        android:textAllCaps="false"
-                        android:textSize="16sp" />
+                        android:background="@drawable/bg_button_container"
+                        android:padding="5dp">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnVerifyCode"
+                            style="@style/Widget.VRClassroom.NeonButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="50dp"
+                            android:text="@string/btn_verify_code"
+                            android:textAllCaps="false"
+                            android:textSize="15sp" />
+                    </FrameLayout>
 
                     <TextView
                         android:id="@+id/tvConnectedLabel"
