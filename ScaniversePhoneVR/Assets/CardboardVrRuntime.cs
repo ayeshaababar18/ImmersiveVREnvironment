@@ -16,7 +16,7 @@ public sealed class CardboardVrRuntime : MonoBehaviour
 
         Input.gyro.enabled = SystemInfo.supportsGyroscope;
         SetupStereoCameras();
-        Recenter();
+        RecenterView();
     }
 
     private void Update()
@@ -28,7 +28,7 @@ public sealed class CardboardVrRuntime : MonoBehaviour
 
         if (Input.touchCount >= 2)
         {
-            Recenter();
+            RecenterView();
         }
     }
 
@@ -62,7 +62,7 @@ public sealed class CardboardVrRuntime : MonoBehaviour
         rightCamera.depth = leftCamera.depth;
     }
 
-    private void Recenter()
+    public void RecenterView()
     {
         if (!SystemInfo.supportsGyroscope)
         {

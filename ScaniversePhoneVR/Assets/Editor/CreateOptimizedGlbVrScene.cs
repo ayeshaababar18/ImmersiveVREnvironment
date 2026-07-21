@@ -180,6 +180,7 @@ public static class CreateOptimizedGlbVrScene
         audioListener.enabled = true;
 
         rig.AddComponent<CardboardVrRuntime>();
+        rig.AddComponent<ClassroomControls>();
     }
 
     private static void PlaceRigAtClassroomCenter(Transform rig, Bounds modelBounds)

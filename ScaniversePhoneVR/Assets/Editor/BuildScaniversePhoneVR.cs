@@ -14,8 +14,8 @@ public static class BuildScaniversePhoneVR
 
         PlayerSettings.productName = "VR Classroom 3D";
         PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.vrclassroom.unity3d");
-        PlayerSettings.bundleVersion = "1.0";
-        PlayerSettings.Android.bundleVersionCode = 1;
+        PlayerSettings.bundleVersion = "1.1";
+        PlayerSettings.Android.bundleVersionCode = 2;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
         PlayerSettings.SetScriptingBackend(BuildTargetGroup.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
