@@ -17,6 +17,24 @@ public class UnityMainThreadDispatcher : MonoBehaviour
 		return _instance;
 	}
 
+	/// <summary>
+	/// Static convenience overload — enqueues an action from any thread.
+	/// Auto-creates the dispatcher if it doesn't already exist in the scene.
+	/// </summary>
+	public static void Enqueue(System.Action action)
+	{
+		Instance().Enqueue_Internal(action);
+	}
+
+	public void Enqueue_Internal(System.Action action)
+	{
+		lock (_executionQueue) { _executionQueue.Enqueue(action); }
+	}
+
+	/// <summary>
+	/// Instance enqueue — kept for backward compatibility.
+	/// New callers should prefer the static UnityMainThreadDispatcher.Enqueue(action).
+	/// </summary>
 	public void Enqueue(System.Action action)
 	{
 		lock (_executionQueue) { _executionQueue.Enqueue(action); }
@@ -29,4 +47,4 @@ public class UnityMainThreadDispatcher : MonoBehaviour
 			while (_executionQueue.Count > 0) _executionQueue.Dequeue().Invoke();
 		}
 	}
-}
+}

@@ -76,8 +76,14 @@ namespace ImmersiveVREnvironment.Classroom
         private void ApplyMuteState()
         {
             var shouldMute = !AndroidIntentReceiver.SharedIsTeacher && (_globalMuted || _participantMuted);
-            AudioManager.SetLocalMicrophoneMuted(shouldMute);
-            Debug.Log($"[AudioMuteSync] Microphone muted: {shouldMute}");
+
+            // Route the mute signal to the Agora voice engine.
+            // AgoraVoiceManager.SetMuted() calls RtcEngine.MuteLocalAudioStream(bool)
+            // which stops/resumes microphone publishing in the Agora channel.
+            AgoraVoiceManager.Instance?.SetMuted(shouldMute);
+
+            Debug.Log($"[AudioMuteSync] Microphone muted: {shouldMute} " +
+                      $"(globalMuted={_globalMuted}, participantMuted={_participantMuted}, isTeacher={AndroidIntentReceiver.SharedIsTeacher})");
         }
     }
 }

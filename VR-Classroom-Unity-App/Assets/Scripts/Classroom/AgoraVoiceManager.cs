@@ -1,0 +1,280 @@
+// =============================================================================
+// AgoraVoiceManager.cs — Live Voice Audio via Agora RTC Engine
+// =============================================================================
+// Singleton MonoBehaviour that manages the Agora voice channel lifecycle.
+//
+// Responsibilities:
+//   • Initialize Agora RtcEngine with our App ID + education audio profile
+//   • Join the voice channel identified by the Firebase room code
+//   • Expose SetMuted(bool) for FirebaseAudioMuteSync to call
+//   • Log remote user join/leave events for debugging
+//   • Gracefully leave and destroy the engine on app exit
+//
+// Dependencies (must be imported via Unity Asset Store or .unitypackage):
+//   • Agora Voice SDK for Unity v4.x
+//     Download: https://github.com/AgoraIO/agora-unity-rtc-sdk/releases
+//     Import:   Assets → Import Package → Custom Package → agora_unity_rtc_sdk.unitypackage
+//
+// Usage in Scene:
+//   1. Create an empty GameObject named "AgoraVoiceManager"
+//   2. Attach this script to it
+//   3. It will auto-initialise when the scene loads
+//
+// Channel naming convention:
+//   The Agora channel name = Firebase room code (e.g. "483920").
+//   This ensures everyone in the same Firebase session is in the same
+//   Agora audio channel without extra coordination.
+// =============================================================================
+
+using System;
+using Agora.Rtc;
+using ImmersiveVREnvironment.Config;
+using UnityEngine;
+
+namespace ImmersiveVREnvironment.Classroom
+{
+    public class AgoraVoiceManager : MonoBehaviour
+    {
+        // ─── Singleton ──────────────────────────────────────────────────────
+        public static AgoraVoiceManager Instance { get; private set; }
+
+        // ─── Private State ──────────────────────────────────────────────────
+        private IRtcEngine _rtcEngine;
+        private bool _isInChannel;
+        private bool _isMuted;
+        private string _currentChannelName;
+
+        // ─── Lifecycle ───────────────────────────────────────────────────────
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
+        }
+
+        private void Start()
+        {
+            // Read the room code that was passed from the Android app via Intent
+            AndroidIntentReceiver.ReadIntent();
+            string roomCode = AndroidIntentReceiver.SharedRoomCode;
+
+            if (string.IsNullOrEmpty(roomCode))
+            {
+                Debug.LogWarning("[Agora] No room code found — voice channel will not be joined.");
+                return;
+            }
+
+            if (string.IsNullOrEmpty(AgoraConfig.AppId) || AgoraConfig.AppId == "YOUR_AGORA_APP_ID")
+            {
+                Debug.LogError("[Agora] App ID is not set! Open AgoraConfig.cs and paste your App ID from console.agora.io.");
+                return;
+            }
+
+            InitializeAgora();
+            JoinVoiceChannel(roomCode);
+        }
+
+        private void OnDestroy()
+        {
+            LeaveAndDestroy();
+        }
+
+        private void OnApplicationQuit()
+        {
+            LeaveAndDestroy();
+        }
+
+        // ─── Agora Initialisation ────────────────────────────────────────────
+
+        private void InitializeAgora()
+        {
+            // Create the RtcEngine instance with our App ID
+            _rtcEngine = Agora.Rtc.RtcEngine.CreateAgoraRtcEngine();
+
+            var context = new RtcEngineContext
+            {
+                appId = AgoraConfig.AppId,
+                // AUDIO_SCENARIO_EDUCATION: echo cancellation + noise suppression
+                // tuned for one-to-many voice in classroom settings
+                audioScenario = AUDIO_SCENARIO_TYPE.AUDIO_SCENARIO_EDUCATION,
+                channelProfile = CHANNEL_PROFILE_TYPE.CHANNEL_PROFILE_LIVE_BROADCASTING,
+            };
+
+            var result = _rtcEngine.Initialize(context);
+            if (result != 0)
+            {
+                Debug.LogError($"[Agora] RtcEngine.Initialize failed with code: {result}");
+                return;
+            }
+
+            // Enable audio only (this is a Voice-only integration)
+            _rtcEngine.EnableAudio();
+
+            // Register event handler for join/leave/error callbacks
+            _rtcEngine.InitEventHandler(new AgoraEventHandler(this));
+
+            Debug.Log("[Agora] RtcEngine initialized successfully.");
+        }
+
+        // ─── Channel Join / Leave ────────────────────────────────────────────
+
+        private void JoinVoiceChannel(string channelName)
+        {
+            if (_rtcEngine == null)
+            {
+                Debug.LogError("[Agora] Cannot join channel — RtcEngine is null.");
+                return;
+            }
+
+            _currentChannelName = channelName;
+            bool isTeacher = AndroidIntentReceiver.SharedIsTeacher;
+
+            // Configure channel media options:
+            //   Teacher   → BROADCASTER: publishes microphone, receives all
+            //   Student   → AUDIENCE:    publishes microphone, receives all
+            // Both roles publish their mic (students can speak when unmuted).
+            var options = new ChannelMediaOptions();
+            options.publishMicrophoneTrack.SetValue(true);   // publish mic by default
+            options.autoSubscribeAudio.SetValue(true);        // receive all voices
+            options.clientRoleType.SetValue(
+                isTeacher
+                    ? CLIENT_ROLE_TYPE.CLIENT_ROLE_BROADCASTER
+                    : CLIENT_ROLE_TYPE.CLIENT_ROLE_BROADCASTER // students also broadcast (teacher can mute)
+            );
+            options.channelProfile.SetValue(CHANNEL_PROFILE_TYPE.CHANNEL_PROFILE_LIVE_BROADCASTING);
+
+            // uid = 0 lets Agora auto-assign a unique ID
+            int joinResult = _rtcEngine.JoinChannel(AgoraConfig.Token, channelName, 0, options);
+
+            if (joinResult != 0)
+            {
+                Debug.LogError($"[Agora] JoinChannel failed with code: {joinResult}");
+            }
+            else
+            {
+                Debug.Log($"[Agora] Joining channel: '{channelName}' as {(isTeacher ? "Teacher/Host" : "Student")}");
+            }
+        }
+
+        private void LeaveAndDestroy()
+        {
+            if (_rtcEngine == null) return;
+
+            if (_isInChannel)
+            {
+                _rtcEngine.LeaveChannel();
+                _isInChannel = false;
+                Debug.Log("[Agora] Left voice channel.");
+            }
+
+            _rtcEngine.Dispose();
+            _rtcEngine = null;
+            Debug.Log("[Agora] RtcEngine destroyed.");
+        }
+
+        // ─── Public API ───────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Mutes or unmutes the local microphone in the Agora channel.
+        /// Called by FirebaseAudioMuteSync when Firebase flags change.
+        /// </summary>
+        public void SetMuted(bool muted)
+        {
+            if (_rtcEngine == null || !_isInChannel)
+            {
+                // Cache mute state — apply when we join later
+                _isMuted = muted;
+                return;
+            }
+
+            _isMuted = muted;
+            _rtcEngine.MuteLocalAudioStream(muted);
+            Debug.Log($"[Agora] Local microphone {(muted ? "MUTED" : "UNMUTED")} via Firebase signal.");
+        }
+
+        /// <summary>
+        /// Returns whether the local mic is currently muted.
+        /// </summary>
+        public bool IsMuted => _isMuted;
+
+        // ─── Called by AgoraEventHandler ─────────────────────────────────────
+
+        internal void OnJoinChannelSuccess(string channel, uint uid)
+        {
+            _isInChannel = true;
+            Debug.Log($"[Agora] ✅ Successfully joined channel '{channel}' with UID {uid}");
+
+            // Apply any pending mute state that was set before we joined
+            if (_isMuted)
+            {
+                _rtcEngine.MuteLocalAudioStream(true);
+            }
+        }
+
+        internal void OnLeaveChannel()
+        {
+            _isInChannel = false;
+            Debug.Log("[Agora] Left channel.");
+        }
+
+        internal void OnError(int error, string msg)
+        {
+            Debug.LogError($"[Agora] Error {error}: {msg}");
+        }
+
+        internal void OnRemoteUserJoined(uint uid)
+        {
+            Debug.Log($"[Agora] Remote user joined: UID={uid}");
+        }
+
+        internal void OnRemoteUserLeft(uint uid, USER_OFFLINE_REASON_TYPE reason)
+        {
+            Debug.Log($"[Agora] Remote user left: UID={uid}, Reason={reason}");
+        }
+
+        // ─── Event Handler Inner Class ────────────────────────────────────────
+
+        private class AgoraEventHandler : IRtcEngineEventHandler
+        {
+            private readonly AgoraVoiceManager _manager;
+
+            public AgoraEventHandler(AgoraVoiceManager manager)
+            {
+                _manager = manager;
+            }
+
+            public override void OnJoinChannelSuccess(RtcConnection connection, int elapsed)
+            {
+                // Marshal back to main thread (Unity API calls must be on main thread)
+                UnityMainThreadDispatcher.Enqueue(() =>
+                    _manager.OnJoinChannelSuccess(connection.channelId, connection.localUid));
+            }
+
+            public override void OnLeaveChannel(RtcConnection connection, RtcStats stats)
+            {
+                UnityMainThreadDispatcher.Enqueue(() => _manager.OnLeaveChannel());
+            }
+
+            public override void OnError(int error, string msg)
+            {
+                UnityMainThreadDispatcher.Enqueue(() => _manager.OnError(error, msg));
+            }
+
+            public override void OnUserJoined(RtcConnection connection, uint remoteUid, int elapsed)
+            {
+                UnityMainThreadDispatcher.Enqueue(() => _manager.OnRemoteUserJoined(remoteUid));
+            }
+
+            public override void OnUserOffline(RtcConnection connection, uint remoteUid, USER_OFFLINE_REASON_TYPE reason)
+            {
+                UnityMainThreadDispatcher.Enqueue(() => _manager.OnRemoteUserLeft(remoteUid, reason));
+            }
+        }
+    }
+}
