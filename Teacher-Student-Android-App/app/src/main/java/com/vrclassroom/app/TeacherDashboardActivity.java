@@ -372,7 +372,9 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                         TextView tvBadge = card.findViewById(R.id.tvClassStatusBadge);
                         MaterialButton btnEnroll = card.findViewById(R.id.btnEnrollStudent);
                         MaterialButton btnStart = card.findViewById(R.id.btnStartSession);
+                        MaterialButton btnEnd = card.findViewById(R.id.btnEndClassSession);
                         MaterialButton btnDelete = card.findViewById(R.id.btnDeleteClass);
+                        android.widget.ImageButton btnEdit = card.findViewById(R.id.btnEditClass);
                         View rosterToggle = card.findViewById(R.id.llStudentRosterToggle);
                         LinearLayout rosterList = card.findViewById(R.id.llStudentRosterList);
                         android.widget.ImageView expandArrow = card.findViewById(R.id.ivExpandArrow);
@@ -383,7 +385,49 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                         boolean isLive = "in_session".equals(status);
                         tvBadge.setText(isLive ? R.string.status_in_session : R.string.status_idle);
                         tvBadge.setTextColor(getResources().getColor(isLive ? R.color.color_live : R.color.color_idle));
-                        btnStart.setText(isLive ? "End Session" : getString(R.string.btn_start_class_session));
+
+                        // Show/hide Start vs End buttons based on live status
+                        if (isLive) {
+                            btnStart.setVisibility(View.VISIBLE);
+                            btnStart.setText(getString(R.string.btn_join_class_now));
+                            btnEnd.setVisibility(View.VISIBLE);
+                        } else {
+                            btnStart.setVisibility(View.VISIBLE);
+                            btnStart.setText(getString(R.string.btn_start_class_session));
+                            btnEnd.setVisibility(View.GONE);
+                        }
+
+                        // Start / Join session — fetch fresh session code at click-time
+                        btnStart.setOnClickListener(v -> {
+                            if (isLive) {
+                                // Fetch the latest activeSessionCode directly from DB (avoids stale snapshot)
+                                mDatabase.child("classes").child(classId).child("activeSessionCode")
+                                        .get()
+                                        .addOnSuccessListener(codeSnap -> {
+                                            String sessionCode = codeSnap.getValue(String.class);
+                                            if (sessionCode != null) {
+                                                Intent intent = new Intent(TeacherDashboardActivity.this, TeacherSessionActivity.class);
+                                                intent.putExtra("roomCode", sessionCode);
+                                                intent.putExtra("classId", classId);
+                                                startActivity(intent);
+                                            } else {
+                                                Toast.makeText(TeacherDashboardActivity.this,
+                                                        "Session code not found. Please refresh.", Toast.LENGTH_SHORT).show();
+                                            }
+                                        })
+                                        .addOnFailureListener(e ->
+                                                Toast.makeText(TeacherDashboardActivity.this,
+                                                        "Failed to open session: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+                            } else {
+                                startClassSession(classId);
+                            }
+                        });
+
+                        // End session — closes it in Firebase and returns to dashboard
+                        btnEnd.setOnClickListener(v -> confirmEndClassSession(classId));
+
+                        // Edit class name
+                        btnEdit.setOnClickListener(v -> showEditClassDialog(classId, name));
 
                         btnEnroll.setOnClickListener(v -> showEnrollStudentDialog(classId));
                         rosterToggle.setOnClickListener(v -> {
@@ -394,20 +438,6 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                                 loadEnrolledStudentRoster(snap.child("enrolledStudents"), rosterList);
                             }
                         });
-                        btnStart.setOnClickListener(v -> {
-                            if (isLive) {
-                                // If class is live, click button will let them go straight to that session activity
-                                String sessionCode = snap.child("activeSessionCode").getValue(String.class);
-                                if (sessionCode != null) {
-                                    Intent intent = new Intent(TeacherDashboardActivity.this, TeacherSessionActivity.class);
-                                    intent.putExtra("roomCode", sessionCode);
-                                    intent.putExtra("classId", classId);
-                                    startActivity(intent);
-                                }
-                            } else {
-                                startClassSession(classId);
-                            }
-                        });
 
                         btnDelete.setOnClickListener(v -> confirmDeleteClass(classId, name != null ? name : classId));
 
@@ -416,6 +446,80 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                     @Override
                     public void onCancelled(@NonNull DatabaseError error) {}
                 });
+    }
+
+    private void confirmEndClassSession(String classId) {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.end_session_confirm_title)
+                .setMessage(R.string.end_session_confirm_message)
+                .setPositiveButton(R.string.btn_confirm, (dialog, which) -> endClassSessionFromDashboard(classId))
+                .setNegativeButton(R.string.btn_cancel, null)
+                .show();
+    }
+
+    private void endClassSessionFromDashboard(String classId) {
+        // Fetch the active session code first, then close the session
+        mDatabase.child("classes").child(classId).child("activeSessionCode")
+                .get()
+                .addOnSuccessListener(snap -> {
+                    String sessionCode = snap.getValue(String.class);
+                    Map<String, Object> updates = new HashMap<>();
+                    updates.put("classes/" + classId + "/activeSessionCode", null);
+                    updates.put("classes/" + classId + "/status", "idle");
+                    if (sessionCode != null) {
+                        updates.put("sessions/" + sessionCode + "/status", "closed");
+                        updates.put("sessions/" + sessionCode + "/closedAt", System.currentTimeMillis());
+                        updates.put("sessions/" + sessionCode + "/updatedAt", System.currentTimeMillis());
+                    }
+                    // Clear saved prefs if this is the session we were tracking
+                    String savedCode = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(PREF_ROOM_CODE, "");
+                    if (sessionCode != null && sessionCode.equals(savedCode)) {
+                        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                                .remove(PREF_ROOM_CODE)
+                                .remove("last_class_id")
+                                .apply();
+                    }
+                    mDatabase.updateChildren(updates)
+                            .addOnSuccessListener(unused -> {
+                                Toast.makeText(this, R.string.session_ended, Toast.LENGTH_SHORT).show();
+                                loadTeacherClasses(); // Refresh cards to reflect idle status
+                            })
+                            .addOnFailureListener(e ->
+                                    Toast.makeText(this, "Failed to end session: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+                })
+                .addOnFailureListener(e ->
+                        Toast.makeText(this, "Failed to end session: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+    }
+
+    private void showEditClassDialog(String classId, String currentName) {
+        android.widget.EditText input = new android.widget.EditText(this);
+        input.setHint(getString(R.string.dialog_edit_class_hint));
+        input.setText(currentName != null ? currentName : "");
+        input.setSelection(input.getText().length()); // place cursor at end
+        input.setPadding(48, 32, 48, 16);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.dialog_edit_class_title)
+                .setView(input)
+                .setPositiveButton(R.string.btn_save_profile, (dialog, which) -> {
+                    String newName = input.getText().toString().trim();
+                    if (android.text.TextUtils.isEmpty(newName)) {
+                        Toast.makeText(this, R.string.error_empty_class_name, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    updateClassName(classId, newName);
+                })
+                .setNegativeButton(R.string.btn_cancel, null)
+                .show();
+    }
+
+    private void updateClassName(String classId, String newName) {
+        mDatabase.child("classes").child(classId).child("name").setValue(newName)
+                .addOnSuccessListener(unused -> {
+                    Toast.makeText(this, R.string.class_updated_success, Toast.LENGTH_SHORT).show();
+                    loadTeacherClasses(); // Refresh to show updated name
+                })
+                .addOnFailureListener(e ->
+                        Toast.makeText(this, "Failed to update class: " + e.getMessage(), Toast.LENGTH_SHORT).show());
     }
 
     private void loadEnrolledStudentRoster(DataSnapshot enrolledSnapshot, LinearLayout rosterList) {

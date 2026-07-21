@@ -194,11 +194,14 @@ public class LoginActivity extends AppCompatActivity {
                         routeUserByRole(user.getUid());
                     }
                 } else {
-                    // Sign-in failed — show the Firebase error message
+                    // Sign-in failed — show inline error under password field + Toast
                     showLoading(false);
                     String errorMsg = task.getException() != null
                             ? task.getException().getMessage()
                             : "Unknown error";
+                    // Inline error under password field (matches email field error styling)
+                    tilPassword.setError(getString(R.string.error_login_failed_password));
+                    etPassword.requestFocus();
                     Toast.makeText(this,
                             getString(R.string.login_failed, errorMsg),
                             Toast.LENGTH_LONG).show();

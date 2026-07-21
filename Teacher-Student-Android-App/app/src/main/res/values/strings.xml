@@ -205,4 +205,14 @@
     <string name="btn_leave_session">Leave Session</string>
     <string name="btn_enroll">Enroll</string>
     <string name="btn_start_session">Start Session</string>
+
+    <!-- ============== Edit Class ============== -->
+    <string name="dialog_edit_class_title">Edit Class</string>
+    <string name="dialog_edit_class_hint">Class Name (e.g. Physics 101)</string>
+    <string name="class_updated_success">Class updated successfully</string>
+    <string name="btn_edit_class">Edit</string>
+
+    <!-- ============== Inline Password Errors (Login / Register) ============== -->
+    <string name="error_login_failed_password">Incorrect email or password. Please try again.</string>
+    <string name="error_register_failed_password">Could not create account. Please check your password and try again.</string>
 </resources>

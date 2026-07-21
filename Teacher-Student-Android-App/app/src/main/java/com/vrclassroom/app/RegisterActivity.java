@@ -129,9 +129,9 @@ public class RegisterActivity extends AppCompatActivity {
     // =========================================================================
 
     /**
-    * Validates all input fields (full name, email, password, confirm password, role),
+     * Validates all input fields (full name, email, password, confirm password, role),
      * then creates a new user via Firebase Auth. On success, writes the
-    * user's profile (full name + email + role) to the Realtime Database.
+     * user's profile (full name + email + role) to the Realtime Database.
      */
     private void attemptRegistration() {
         if (!NetworkUtils.isOnline(this)) {
@@ -147,9 +147,9 @@ public class RegisterActivity extends AppCompatActivity {
 
         // Read input values
         String fullName         = etFullName.getText().toString().trim();
-        String email           = etEmail.getText().toString().trim();
-        String password        = etPassword.getText().toString().trim();
-        String confirmPassword = etConfirmPassword.getText().toString().trim();
+        String email            = etEmail.getText().toString().trim();
+        String password         = etPassword.getText().toString().trim();
+        String confirmPassword  = etConfirmPassword.getText().toString().trim();
 
         // ---- INPUT VALIDATION ----
 
@@ -245,11 +245,19 @@ public class RegisterActivity extends AppCompatActivity {
                             .addOnCompleteListener(profileTask -> saveUserToDatabase(user.getUid(), fullName, email, role));
                     }
                 } else {
-                    // Registration failed — show the Firebase error message
+                    // Registration failed — show inline field error + Toast
                     showLoading(false);
                     String errorMsg = task.getException() != null
                             ? task.getException().getMessage()
                             : "Unknown error";
+                    // Show inline error on the relevant field (mirrors email/password validation styling)
+                    if (errorMsg != null && errorMsg.toLowerCase().contains("email")) {
+                        tilEmail.setError(errorMsg);
+                        etEmail.requestFocus();
+                    } else {
+                        tilPassword.setError(getString(R.string.error_register_failed_password));
+                        etPassword.requestFocus();
+                    }
                     Toast.makeText(this,
                             getString(R.string.register_failed, errorMsg),
                             Toast.LENGTH_LONG).show();
@@ -267,14 +275,14 @@ public class RegisterActivity extends AppCompatActivity {
      * Database structure created:
      *   users/
      *     {uid}/
-    *       fullName: "Jane Doe"
-    *       email: "user@example.com"
+     *       fullName: "Jane Doe"
+     *       email: "user@example.com"
      *       role:  "teacher" | "student"
      *
-     * @param uid   The Firebase UID assigned to the new user
+     * @param uid      The Firebase UID assigned to the new user
      * @param fullName The user's full name
-     * @param email The user's email address
-     * @param role  The selected role ("teacher" or "student")
+     * @param email    The user's email address
+     * @param role     The selected role ("teacher" or "student")
      */
     private void saveUserToDatabase(String uid, String fullName, String email, String role) {
         // Build the user profile as a Map (lightweight, no model class needed)
