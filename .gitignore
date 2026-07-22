@@ -2,6 +2,20 @@
 #  Unity .gitignore #
 # =============== #
 
+# Agora SDK — skip iOS/macOS native binaries (Android-only project)
+VR-Classroom-Unity-App/Assets/Agora-RTC-Plugin/Agora-Unity-RTC-SDK/Plugins/iOS/
+VR-Classroom-Unity-App/Assets/Agora-RTC-Plugin/Agora-Unity-RTC-SDK/Plugins/macOS/
+
+# Downloaded SDK zip & Unity import logs
+AgoraSDK.zip
+AgoraSDK/
+VR-Classroom-Unity-App/import*.log
+VR-Classroom-Unity-App/setup_scene.log
+project_status_report.md
+
+# Leftover .disabled meta orphan files
+*.disabled.meta
+
 # Unity generated folders
 [Ll]ibrary/
 [Tt]emp/

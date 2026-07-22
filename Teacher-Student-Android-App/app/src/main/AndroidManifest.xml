@@ -97,6 +97,10 @@
             android:name=".StudentSessionActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".AttendanceReportActivity"
+            android:exported="false" />
+
     </application>
 
 </manifest>

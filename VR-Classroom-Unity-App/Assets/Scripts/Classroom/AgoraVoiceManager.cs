@@ -252,28 +252,28 @@ namespace ImmersiveVREnvironment.Classroom
             public override void OnJoinChannelSuccess(RtcConnection connection, int elapsed)
             {
                 // Marshal back to main thread (Unity API calls must be on main thread)
-                UnityMainThreadDispatcher.Enqueue(() =>
+                UnityMainThreadDispatcher.Instance().Enqueue(() =>
                     _manager.OnJoinChannelSuccess(connection.channelId, connection.localUid));
             }
 
             public override void OnLeaveChannel(RtcConnection connection, RtcStats stats)
             {
-                UnityMainThreadDispatcher.Enqueue(() => _manager.OnLeaveChannel());
+                UnityMainThreadDispatcher.Instance().Enqueue(() => _manager.OnLeaveChannel());
             }
 
             public override void OnError(int error, string msg)
             {
-                UnityMainThreadDispatcher.Enqueue(() => _manager.OnError(error, msg));
+                UnityMainThreadDispatcher.Instance().Enqueue(() => _manager.OnError(error, msg));
             }
 
             public override void OnUserJoined(RtcConnection connection, uint remoteUid, int elapsed)
             {
-                UnityMainThreadDispatcher.Enqueue(() => _manager.OnRemoteUserJoined(remoteUid));
+                UnityMainThreadDispatcher.Instance().Enqueue(() => _manager.OnRemoteUserJoined(remoteUid));
             }
 
             public override void OnUserOffline(RtcConnection connection, uint remoteUid, USER_OFFLINE_REASON_TYPE reason)
             {
-                UnityMainThreadDispatcher.Enqueue(() => _manager.OnRemoteUserLeft(remoteUid, reason));
+                UnityMainThreadDispatcher.Instance().Enqueue(() => _manager.OnRemoteUserLeft(remoteUid, reason));
             }
         }
     }

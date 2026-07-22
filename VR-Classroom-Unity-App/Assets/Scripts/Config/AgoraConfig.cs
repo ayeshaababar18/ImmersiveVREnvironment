@@ -17,7 +17,7 @@ namespace ImmersiveVREnvironment.Config
     public static class AgoraConfig
     {
         // ─── Replace this with your real Agora App ID from console.agora.io ───
-        public const string AppId = "YOUR_AGORA_APP_ID";
+        public const string AppId = "e7f456dfef764cab9c2af9e918adb6fe";
 
         // Token: leave empty string for no-token (App-ID-only) mode
         public const string Token = "";

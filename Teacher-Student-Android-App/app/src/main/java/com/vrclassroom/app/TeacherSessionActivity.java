@@ -5,6 +5,9 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
@@ -40,6 +43,7 @@ public class TeacherSessionActivity extends AppCompatActivity {
     private MaterialButton btnShareCode;
     private SwitchMaterial switchMuteAll;
     private MaterialButton btnEndSession;
+    private MaterialButton btnViewAttendance;
     private TextView tvParticipantsLabel;
     private android.widget.ImageButton btnRefreshParticipants;
     private android.widget.LinearLayout llParticipants;
@@ -73,6 +77,7 @@ public class TeacherSessionActivity extends AppCompatActivity {
         btnShareCode = findViewById(R.id.btnShareCode);
         switchMuteAll = findViewById(R.id.switchMuteAll);
         btnEndSession = findViewById(R.id.btnEndSession);
+        btnViewAttendance = findViewById(R.id.btnViewAttendance);
         tvParticipantsLabel = findViewById(R.id.tvParticipantsLabel);
         btnRefreshParticipants = findViewById(R.id.btnRefreshParticipants);
         llParticipants = findViewById(R.id.llParticipants);
@@ -85,6 +90,7 @@ public class TeacherSessionActivity extends AppCompatActivity {
         
         btnShareCode.setOnClickListener(v -> shareRoomCode());
         btnEndSession.setOnClickListener(v -> confirmEndCurrentSession());
+        btnViewAttendance.setOnClickListener(v -> openAttendanceReport());
         btnRefreshParticipants.setOnClickListener(v -> {
             Toast.makeText(this, "Refreshing participants...", Toast.LENGTH_SHORT).show();
             attachParticipantsListener();
@@ -250,6 +256,14 @@ public class TeacherSessionActivity extends AppCompatActivity {
                 .updateChildren(updates)
                 .addOnSuccessListener(unused -> Toast.makeText(this, R.string.participant_mute_updated, Toast.LENGTH_SHORT).show())
                 .addOnFailureListener(e -> Toast.makeText(this, R.string.mute_status_failed, Toast.LENGTH_SHORT).show());
+    }
+
+    private void openAttendanceReport() {
+        String today = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(new Date());
+        Intent intent = new Intent(this, AttendanceReportActivity.class);
+        intent.putExtra("roomCode", roomCode);
+        intent.putExtra("sessionDate", today);
+        startActivity(intent);
     }
 
     private void shareRoomCode() {
