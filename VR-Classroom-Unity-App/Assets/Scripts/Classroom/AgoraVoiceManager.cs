@@ -100,9 +100,9 @@ namespace ImmersiveVREnvironment.Classroom
             var context = new RtcEngineContext
             {
                 appId = AgoraConfig.AppId,
-                // AUDIO_SCENARIO_EDUCATION: echo cancellation + noise suppression
-                // tuned for one-to-many voice in classroom settings
-                audioScenario = AUDIO_SCENARIO_TYPE.AUDIO_SCENARIO_EDUCATION,
+                // AUDIO_SCENARIO_GAME_STREAMING: best for real-time voice in shared spaces.
+                // Provides echo cancellation + noise suppression (replaces deprecated EDUCATION enum).
+                audioScenario = AUDIO_SCENARIO_TYPE.AUDIO_SCENARIO_GAME_STREAMING,
                 channelProfile = CHANNEL_PROFILE_TYPE.CHANNEL_PROFILE_LIVE_BROADCASTING,
             };
 

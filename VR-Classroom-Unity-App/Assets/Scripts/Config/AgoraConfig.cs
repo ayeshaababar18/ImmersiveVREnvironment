@@ -22,9 +22,8 @@ namespace ImmersiveVREnvironment.Config
         // Token: leave empty string for no-token (App-ID-only) mode
         public const string Token = "";
 
-        // Audio scenario: AUDIO_SCENARIO_EDUCATION = 4
-        // Provides echo cancellation, noise suppression, and voice boost
-        // optimised for classroom / e-learning use cases.
-        public const int AudioScenario = 4; // AUDIO_SCENARIO_EDUCATION
+        // Audio scenario: AUDIO_SCENARIO_GAME_STREAMING = 3
+        // Provides echo cancellation and noise suppression for real-time voice.
+        public const int AudioScenario = 3; // AUDIO_SCENARIO_GAME_STREAMING
     }
 }
