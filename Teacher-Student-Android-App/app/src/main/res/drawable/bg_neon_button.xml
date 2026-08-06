@@ -1,12 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Subtle same-hue violet gradient for primary buttons (softened) -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <corners android:radius="50dp" />
-    <gradient
-        android:angle="135"
-        android:startColor="#6B54E0"
-        android:centerColor="#7B61FF"
-        android:endColor="#8A72FF"
-        android:type="linear" />
+    <corners android:radius="8dp" />
+    <solid android:color="@color/primary" />
 </shape>

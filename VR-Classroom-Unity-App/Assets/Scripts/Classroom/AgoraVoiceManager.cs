@@ -27,7 +27,9 @@
 // =============================================================================
 
 using System;
+using System.Collections.Generic;
 using Agora.Rtc;
+using Firebase.Database;
 using ImmersiveVREnvironment.Config;
 using UnityEngine;
 
@@ -38,11 +40,18 @@ namespace ImmersiveVREnvironment.Classroom
         // ─── Singleton ──────────────────────────────────────────────────────
         public static AgoraVoiceManager Instance { get; private set; }
 
+        // ─── Public Events (subscribe to detect active speakers) ─────────────
+        /// <summary>Fired on main thread. uid = Agora UID, isSpeaking = true/false.</summary>
+        public static event Action<uint, bool> OnActiveSpeakerChanged;
+
         // ─── Private State ──────────────────────────────────────────────────
         private IRtcEngine _rtcEngine;
         private bool _isInChannel;
         private bool _isMuted;
         private string _currentChannelName;
+        private uint _localAgoraUid;
+        // Maps Agora UID → Firebase UID (populated when remote users join)
+        private readonly Dictionary<uint, string> _agoraToFirebaseUid = new Dictionary<uint, string>();
 
         // ─── Lifecycle ───────────────────────────────────────────────────────
 
@@ -115,6 +124,10 @@ namespace ImmersiveVREnvironment.Classroom
 
             // Enable audio only (this is a Voice-only integration)
             _rtcEngine.EnableAudio();
+
+            // Enable volume indication: report every 200ms, smooth over 3 samples
+            // This powers the Speaker Identification feature (E4-US5)
+            _rtcEngine.EnableAudioVolumeIndication(200, 3, true);
 
             // Register event handler for join/leave/error callbacks
             _rtcEngine.InitEventHandler(new AgoraEventHandler(this));
@@ -208,12 +221,33 @@ namespace ImmersiveVREnvironment.Classroom
         internal void OnJoinChannelSuccess(string channel, uint uid)
         {
             _isInChannel = true;
-            Debug.Log($"[Agora] ✅ Successfully joined channel '{channel}' with UID {uid}");
+            _localAgoraUid = uid;
+            Debug.Log($"[Agora] ✅ Joined channel '{channel}' as UID {uid}");
 
             // Apply any pending mute state that was set before we joined
             if (_isMuted)
-            {
                 _rtcEngine.MuteLocalAudioStream(true);
+
+            // Write our Agora UID to Firebase so SpeakerIndicator can map UID → Firebase UID
+            string firebaseUid = AndroidIntentReceiver.SharedUserId;
+            if (!string.IsNullOrEmpty(_currentChannelName) && !string.IsNullOrEmpty(firebaseUid))
+            {
+                FirebaseDatabase.DefaultInstance
+                    .GetReference("sessions")
+                    .Child(_currentChannelName)
+                    .Child("participants")
+                    .Child(firebaseUid)
+                    .Child("agoraUid")
+                    .SetValueAsync((long)uid);
+            }
+        }
+
+        internal void OnActiveSpeaker(uint[] speakingUids, float[] volumes)
+        {
+            // Fire event for each speaker status change
+            foreach (uint uid in speakingUids)
+            {
+                OnActiveSpeakerChanged?.Invoke(uid, true);
             }
         }
 
@@ -274,6 +308,29 @@ namespace ImmersiveVREnvironment.Classroom
             public override void OnUserOffline(RtcConnection connection, uint remoteUid, USER_OFFLINE_REASON_TYPE reason)
             {
                 UnityMainThreadDispatcher.Instance().Enqueue(() => _manager.OnRemoteUserLeft(remoteUid, reason));
+            }
+
+            public override void OnAudioVolumeIndication(RtcConnection connection,
+                AudioVolumeInfo[] speakers, uint speakerNumber, int totalVolume)
+            {
+                if (speakers == null || speakerNumber == 0) return;
+
+                // Collect UIDs that are currently speaking (volume > threshold)
+                const int SpeakingThreshold = 30;
+                var activeUids = new List<uint>();
+                foreach (var speaker in speakers)
+                {
+                    if (speaker.volume > SpeakingThreshold && speaker.uid != 0)
+                        activeUids.Add(speaker.uid);
+                }
+
+                // Fire on main thread
+                var snapshot = activeUids.ToArray();
+                UnityMainThreadDispatcher.Instance().Enqueue(() =>
+                {
+                    foreach (uint uid in snapshot)
+                        OnActiveSpeakerChanged?.Invoke(uid, true);
+                });
             }
         }
     }

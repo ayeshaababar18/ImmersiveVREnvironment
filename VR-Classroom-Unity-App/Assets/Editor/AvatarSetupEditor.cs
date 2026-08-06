@@ -28,7 +28,7 @@ namespace ImmersiveVREnvironment.Avatar.Editor
 
             // 2. Setup Manager
             AvatarSelectionManager manager = wardrobeRoot.AddComponent<AvatarSelectionManager>();
-            manager.previewTransform = previewAnchor.transform;
+            manager.spawnTransform = previewAnchor.transform;
             
             // Generate Placeholder Prefabs
             GameObject placeholder1 = CreateColoredCapsule("Avatar_Red", Color.red);

@@ -101,6 +101,11 @@
             android:name=".AttendanceReportActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".MobileWhiteboardActivity"
+            android:exported="false"
+            android:theme="@style/Theme.VRClassroom" />
+
     </application>
 
 </manifest>

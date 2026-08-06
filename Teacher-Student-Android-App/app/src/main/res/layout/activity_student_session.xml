@@ -1,273 +1,252 @@
-<?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+﻿<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/background">
 
+    <!-- Top Header Bar -->
+    <LinearLayout
+        android:id="@+id/topBar"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:background="@color/surface"
+        android:elevation="4dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <ImageButton
+            android:id="@+id/btnBackSession"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Back"
+            android:scaleX="-1"
+            android:src="@drawable/ic_logout"
+            android:visibility="gone"
+            app:tint="@color/on_surface" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Live Class"
+                android:textColor="@color/on_surface"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvRoomCode"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Code: ----"
+                android:textColor="@color/primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnLeaveClass"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Leave"
+            android:textColor="@color/error"
+            app:rippleColor="#40EF4444" />
+    </LinearLayout>
+
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:fillViewport="true">
+        android:layout_height="0dp"
+        android:fillViewport="true"
+        app:layout_constraintBottom_toTopOf="@id/bottomBar"
+        app:layout_constraintTop_toBottomOf="@id/topBar">
 
-        <androidx.constraintlayout.widget.ConstraintLayout
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingStart="24dp"
-            android:paddingEnd="24dp"
-            android:paddingTop="24dp"
-            android:paddingBottom="48dp">
+            android:orientation="vertical"
+            android:paddingBottom="24dp">
 
-            <!-- Back navigation button -->
-            <ImageButton
-                android:id="@+id/btnBackSession"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:src="@drawable/ic_logout"
-                android:scaleX="-1"
-                android:background="@android:color/transparent"
-                app:tint="@color/on_background"
-                android:contentDescription="Back"
-                app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintStart_toStartOf="parent" />
+            <!-- Presentation Stage (Dark Area) -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="250dp"
+                android:background="#111827">
 
-            <!-- Title & Subtitle -->
-            <TextView
-                android:id="@+id/tvSessionTitle"
-                style="@style/NeonTitle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:text="Classroom Session"
-                android:layout_marginStart="8dp"
-                app:layout_constraintStart_toEndOf="@id/btnBackSession"
-                app:layout_constraintTop_toTopOf="@id/btnBackSession"
-                app:layout_constraintBottom_toBottomOf="@id/btnBackSession"
-                app:layout_constraintEnd_toEndOf="parent" />
+                <ImageView
+                    android:id="@+id/ivSlidePreview"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="Slide Preview"
+                    android:scaleType="fitCenter"
+                    android:visibility="gone" />
 
-            <TextView
-                android:id="@+id/tvSessionSubtitle"
-                style="@style/NeonSubtitle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="Connected to live VR Classroom"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@id/tvSessionTitle"
-                app:layout_constraintEnd_toEndOf="parent" />
-
-            <!-- Glow Divider -->
-            <View
-                android:id="@+id/dividerTop"
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/bg_glow_divider"
-                app:layout_constraintTop_toBottomOf="@id/tvSessionSubtitle"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toEndOf="parent" />
-
-            <!-- Glowing Session Code Card -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardSessionCode"
-                style="@style/NeonCard.Glow"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                app:layout_constraintTop_toBottomOf="@id/dividerTop"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toEndOf="parent">
-
+                <!-- Empty State for Presentation -->
                 <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="24dp">
+
+                    <ImageView
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:alpha="0.5"
+                        android:src="@android:drawable/ic_menu_camera"
+                        app:tint="#FFFFFF" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Waiting for presentation..."
+                        android:textColor="#9CA3AF"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+            </FrameLayout>
+
+            <!-- Actions Container -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:id="@+id/tvStudentSessionDetails"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="20dp"
-                    android:gravity="center_horizontal">
+                    android:gravity="center"
+                    android:text="Students in room: --/--"
+                    android:textColor="@color/text_hint"
+                    android:textSize="13sp" />
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Active Room Code"
-                        android:textColor="@color/text_hint"
-                        android:textSize="13sp"
-                        android:textStyle="bold"
-                        android:letterSpacing="0.08" />
-
-                    <TextView
-                        android:id="@+id/tvRoomCode"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="@string/default_room_code"
-                        android:textColor="@color/primary"
-                        android:textSize="44sp"
-                        android:textStyle="bold"
-                        android:letterSpacing="0.1" />
-
-                    <TextView
-                        android:id="@+id/tvConnectedTeacher"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="Teacher: Connecting..."
-                        android:textColor="@color/on_surface"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- Status and Controls Info -->
-            <TextView
-                android:id="@+id/tvMuteStatus"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:text="@string/session_status_unmuted"
-                android:textColor="@color/text_hint"
-                android:textSize="14sp"
-                android:gravity="center"
-                app:layout_constraintTop_toBottomOf="@id/cardSessionCode"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toEndOf="parent" />
-
-            <TextView
-                android:id="@+id/tvStudentSessionDetails"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="Students in room: --/--"
-                android:textColor="@color/text_hint"
-                android:textSize="14sp"
-                android:gravity="center"
-                app:layout_constraintTop_toBottomOf="@id/tvMuteStatus"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toEndOf="parent" />
-
-            <!-- Mic Toggle Button (with colored container) -->
-            <FrameLayout
-                android:id="@+id/containerBtnToggleMic"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/bg_button_container"
-                android:padding="5dp"
-                app:layout_constraintTop_toBottomOf="@id/tvStudentSessionDetails"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toEndOf="parent">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnToggleMic"
-                    style="@style/Widget.VRClassroom.NeonOutlineButton"
+                <TextView
+                    android:id="@+id/tvMuteStatus"
                     android:layout_width="match_parent"
-                    android:layout_height="50dp"
-                    android:text="@string/btn_mute_my_mic"
-                    android:textAllCaps="false"
-                    android:textSize="15sp" />
-            </FrameLayout>
-
-            <!-- Raise Hand Button (with colored container) -->
-            <FrameLayout
-                android:id="@+id/containerBtnRaiseHand"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/bg_button_container"
-                android:padding="5dp"
-                app:layout_constraintTop_toBottomOf="@id/containerBtnToggleMic"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toEndOf="parent">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnRaiseHand"
-                    style="@style/Widget.VRClassroom.NeonOutlineButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="50dp"
-                    android:text="@string/btn_raise_hand"
-                    android:textAllCaps="false"
-                    android:textSize="15sp" />
-            </FrameLayout>
-
-            <!-- Enter VR Classroom (with colored container) -->
-            <FrameLayout
-                android:id="@+id/containerBtnEnterVr"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/bg_button_container"
-                android:padding="5dp"
-                app:layout_constraintTop_toBottomOf="@id/containerBtnRaiseHand"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toEndOf="parent">
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center"
+                    android:text="@string/session_status_unmuted"
+                    android:textColor="@color/text_hint"
+                    android:textSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnEnterVrClassroom"
                     style="@style/Widget.VRClassroom.NeonButton"
                     android:layout_width="match_parent"
-                    android:layout_height="50dp"
+                    android:layout_height="56dp"
+                    android:layout_marginTop="24dp"
                     android:text="@string/btn_enter_vr_classroom"
                     android:textAllCaps="false"
-                    android:textSize="15sp" />
-            </FrameLayout>
+                    android:textSize="16sp" />
 
-            <!-- Leave Class Button (with colored container) -->
-            <FrameLayout
-                android:id="@+id/containerBtnLeaveClass"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/bg_button_container"
-                android:padding="5dp"
-                app:layout_constraintTop_toBottomOf="@id/containerBtnEnterVr"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toEndOf="parent">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnLeaveClass"
-                    style="@style/Widget.VRClassroom.NeonOutlineButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="50dp"
-                    android:text="@string/btn_leave_class"
-                    android:textAllCaps="false"
-                    android:textSize="15sp" />
-            </FrameLayout>
-
-            <!-- Active Participants list inside a deep container -->
-            <LinearLayout
-                android:id="@+id/llParticipantsContainer"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:orientation="vertical"
-                android:background="@drawable/bg_depth_inset"
-                android:padding="16dp"
-                app:layout_constraintTop_toBottomOf="@id/containerBtnLeaveClass"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toEndOf="parent">
-
-                <TextView
-                    android:id="@+id/tvStudentParticipantsLabel"
+                <!-- Participants Section -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/llParticipantsContainer"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/active_participants_title"
-                    android:textColor="@color/primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:layout_marginTop="24dp"
+                    app:cardBackgroundColor="@color/surface"
+                    app:cardCornerRadius="16dp"
+                    app:cardElevation="2dp"
+                    app:strokeWidth="0dp">
 
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:background="@drawable/bg_glow_divider"
-                    android:layout_marginTop="8dp"
-                    android:layout_marginBottom="8dp" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="16dp">
 
-                <LinearLayout
-                    android:id="@+id/llStudentParticipants"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical" />
+                        <TextView
+                            android:id="@+id/tvStudentParticipantsLabel"
+                            style="@style/NeonSectionHeader"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Participants" />
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="1dp"
+                            android:layout_marginTop="8dp"
+                            android:layout_marginBottom="8dp"
+                            android:background="@color/divider" />
+
+                        <LinearLayout
+                            android:id="@+id/llStudentParticipants"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
             </LinearLayout>
-
-        </androidx.constraintlayout.widget.ConstraintLayout>
+        </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
-</FrameLayout>
+    <!-- Bottom Action Toolbar -->
+    <LinearLayout
+        android:id="@+id/bottomBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/surface"
+        android:elevation="8dp"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:padding="12dp"
+        app:layout_constraintBottom_toBottomOf="parent">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnToggleMic"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginEnd="8dp"
+            android:text="@string/btn_mute_my_mic"
+            app:icon="@android:drawable/ic_btn_speak_now"
+            app:iconGravity="textStart"
+            app:strokeColor="@color/outline"
+            android:textColor="@color/on_surface"
+            app:iconTint="@color/on_surface" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnRaiseHand"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
+            android:text="@string/btn_raise_hand"
+            app:icon="@android:drawable/ic_menu_upload"
+            app:iconGravity="textStart"
+            app:strokeColor="@color/outline"
+            android:textColor="@color/on_surface"
+            app:iconTint="@color/on_surface" />
+
+    </LinearLayout>
+
+    <!-- Unused UI placeholders required by java -->
+    <TextView android:id="@+id/tvSessionTitle" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent"/>
+    <TextView android:id="@+id/tvSessionSubtitle" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent"/>
+    <TextView android:id="@+id/tvConnectedTeacher" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent"/>
+    <FrameLayout android:id="@+id/cardSessionCode" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent" />
+    <FrameLayout android:id="@+id/containerBtnToggleMic" android:layout_width="0dp" android:layout_height="0dp" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent" android:visibility="gone"/>
+    <FrameLayout android:id="@+id/containerBtnRaiseHand" android:layout_width="0dp" android:layout_height="0dp" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent" android:visibility="gone"/>
+    <FrameLayout android:id="@+id/containerBtnEnterVr" android:layout_width="0dp" android:layout_height="0dp" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent" android:visibility="gone"/>
+    <FrameLayout android:id="@+id/containerBtnLeaveClass" android:layout_width="0dp" android:layout_height="0dp" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent" android:visibility="gone"/>
+</androidx.constraintlayout.widget.ConstraintLayout>

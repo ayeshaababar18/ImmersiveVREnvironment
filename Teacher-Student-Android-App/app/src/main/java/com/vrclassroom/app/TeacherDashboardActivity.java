@@ -115,6 +115,7 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         navHistory.setOnClickListener(v -> selectTab(false));
         navProfile.setOnClickListener(v -> startActivity(new Intent(TeacherDashboardActivity.this, ProfileEditActivity.class)));
         navLogout.setOnClickListener(v -> confirmLogout());
+        btnLogout.setOnClickListener(v -> confirmLogout());
 
         btnCreateClass.setOnClickListener(v -> showCreateClassDialog());
         btnGenerateCode.setOnClickListener(v -> generateRoomCode());

@@ -16,7 +16,7 @@
             android:layout_height="wrap_content"
             android:paddingStart="24dp"
             android:paddingEnd="24dp"
-            android:paddingTop="24dp"
+            android:paddingTop="32dp"
             android:paddingBottom="48dp">
 
             <!-- Back Button -->
@@ -41,90 +41,58 @@
                 android:text="Attendance Report"
                 android:layout_marginStart="8dp"
                 app:layout_constraintStart_toEndOf="@id/btnBackAttendance"
-                app:layout_constraintTop_toTopOf="@id/btnBackAttendance"
-                app:layout_constraintBottom_toBottomOf="@id/btnBackAttendance"
+                app:layout_constraintTop_toTopOf="parent"
                 app:layout_constraintEnd_toEndOf="parent" />
 
-            <!-- Summary (e.g. "12 students attended") -->
+            <!-- Summary -->
             <TextView
                 android:id="@+id/tvAttendanceSummary"
                 style="@style/NeonSubtitle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="4dp"
+                android:layout_marginStart="8dp"
                 android:text="Loading..."
-                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintStart_toEndOf="@id/btnBackAttendance"
                 app:layout_constraintTop_toBottomOf="@id/tvAttendanceTitle"
                 app:layout_constraintEnd_toEndOf="parent" />
 
-            <!-- Divider -->
-            <View
-                android:id="@+id/dividerTop"
+            <!-- Section Header -->
+            <TextView
+                android:id="@+id/tvAttendanceHeader"
+                style="@style/NeonSectionHeader"
                 android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/bg_glow_divider"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="32dp"
+                android:text="Student Attendance List"
                 app:layout_constraintTop_toBottomOf="@id/tvAttendanceSummary"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintEnd_toEndOf="parent" />
-
-            <!-- Section Header -->
-            <LinearLayout
-                android:id="@+id/llAttendanceHeader"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                app:layout_constraintTop_toBottomOf="@id/dividerTop"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toEndOf="parent">
-
-                <View
-                    android:layout_width="3dp"
-                    android:layout_height="20dp"
-                    android:background="@color/tertiary" />
-
-                <TextView
-                    style="@style/NeonSectionHeader"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:text="Student Attendance List" />
-            </LinearLayout>
 
             <!-- Attendance List (dynamically populated) -->
             <LinearLayout
                 android:id="@+id/llAttendanceList"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="16dp"
                 android:orientation="vertical"
-                app:layout_constraintTop_toBottomOf="@id/llAttendanceHeader"
+                app:layout_constraintTop_toBottomOf="@id/tvAttendanceHeader"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintEnd_toEndOf="parent" />
 
             <!-- Export Button -->
-            <FrameLayout
-                android:id="@+id/containerExport"
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnExportAttendance"
+                style="@style/Widget.VRClassroom.NeonButton"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:background="@drawable/bg_button_container"
-                android:padding="5dp"
+                android:layout_height="56dp"
+                android:layout_marginTop="32dp"
+                android:text="Export / Share Report"
+                android:textAllCaps="false"
+                android:textSize="16sp"
                 app:layout_constraintTop_toBottomOf="@id/llAttendanceList"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toEndOf="parent">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnExportAttendance"
-                    style="@style/Widget.VRClassroom.NeonButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="50dp"
-                    android:text="📤 Export / Share Report"
-                    android:textAllCaps="false"
-                    android:textSize="15sp" />
-            </FrameLayout>
+                app:layout_constraintEnd_toEndOf="parent" />
 
         </androidx.constraintlayout.widget.ConstraintLayout>
     </androidx.core.widget.NestedScrollView>

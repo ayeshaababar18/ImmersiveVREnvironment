@@ -1,0 +1,138 @@
+﻿using Firebase.Database;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace ImmersiveVREnvironment.Classroom
+{
+    /// <summary>
+    /// Listens to Firebase for the kicked flag on this student's participant node.
+    /// When the teacher kicks the student from Android, this script detects it
+    /// and returns the student to the main menu.
+    /// Firebase path: sessions/{roomCode}/participants/{userId}/kicked
+    /// Also listens for session status = "closed" to handle teacher ending class.
+    /// </summary>
+    public sealed class KickManager : MonoBehaviour
+    {
+        private const string MainMenuScene = "MainMenu";
+
+        private static bool _created;
+        private DatabaseReference _kickRef;
+        private DatabaseReference _sessionEndRef;
+        private bool _isProcessingKick;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Create()
+        {
+            if (_created) return;
+            _created = true;
+            DontDestroyOnLoad(
+                new GameObject(nameof(KickManager))
+                    .AddComponent<KickManager>()
+                    .gameObject
+            );
+        }
+
+        private void Start()
+        {
+            AndroidIntentReceiver.ReadIntent();
+
+            // Only students can be kicked — teachers skip this listener
+            if (AndroidIntentReceiver.SharedIsTeacher)
+            {
+                Debug.Log("[KickManager] Teacher session — kick listener disabled.");
+                return;
+            }
+
+            var roomCode = AndroidIntentReceiver.SharedRoomCode;
+            var userId   = AndroidIntentReceiver.SharedUserId;
+
+            if (string.IsNullOrEmpty(roomCode) || string.IsNullOrEmpty(userId))
+            {
+                Debug.LogWarning("[KickManager] Room code or user ID missing — kick listener disabled.");
+                return;
+            }
+
+            // Listen for kicked flag on this specific participant node
+            _kickRef = FirebaseDatabase.DefaultInstance
+                .GetReference("sessions")
+                .Child(roomCode)
+                .Child("participants")
+                .Child(userId)
+                .Child("kicked");
+
+            _kickRef.ValueChanged += OnKickFlagChanged;
+
+            // Also listen for the session being ended by the teacher
+            _sessionEndRef = FirebaseDatabase.DefaultInstance
+                .GetReference("sessions")
+                .Child(roomCode)
+                .Child("status");
+
+            _sessionEndRef.ValueChanged += OnSessionStatusChanged;
+
+            Debug.Log($"[KickManager] Listening — session={roomCode}, user={userId}");
+        }
+
+        private void OnDestroy()
+        {
+            if (_kickRef != null)
+                _kickRef.ValueChanged -= OnKickFlagChanged;
+
+            if (_sessionEndRef != null)
+                _sessionEndRef.ValueChanged -= OnSessionStatusChanged;
+        }
+
+        private void OnKickFlagChanged(object sender, ValueChangedEventArgs args)
+        {
+            if (_isProcessingKick) return;
+
+            bool isKicked = args.Snapshot != null
+                            && args.Snapshot.Exists
+                            && args.Snapshot.Value is bool b && b;
+
+            if (!isKicked) return;
+
+            _isProcessingKick = true;
+            Debug.Log("[KickManager] Kicked by teacher. Returning to main menu.");
+
+            UnityMainThreadDispatcher.Instance().Enqueue(() =>
+            {
+                ActivateNotification("KickNotificationCanvas");
+                Invoke(nameof(LoadMainMenu), 2f);
+            });
+        }
+
+        private void OnSessionStatusChanged(object sender, ValueChangedEventArgs args)
+        {
+            if (_isProcessingKick) return;
+
+            bool sessionClosed = args.Snapshot != null
+                                 && args.Snapshot.Exists
+                                 && args.Snapshot.Value?.ToString() == "closed";
+
+            if (!sessionClosed) return;
+
+            _isProcessingKick = true;
+            Debug.Log("[KickManager] Session ended by teacher. Returning to main menu.");
+
+            UnityMainThreadDispatcher.Instance().Enqueue(() =>
+            {
+                ActivateNotification("SessionEndedCanvas");
+                Invoke(nameof(LoadMainMenu), 2f);
+            });
+        }
+
+        private static void ActivateNotification(string canvasName)
+        {
+            // Activate a UI canvas if it exists in the scene (optional but nice)
+            var ui = GameObject.Find(canvasName);
+            if (ui != null) ui.SetActive(true);
+        }
+
+        private void LoadMainMenu()
+        {
+            _created = false; // Allow re-creation next session
+            SceneManager.LoadScene(MainMenuScene);
+        }
+    }
+}

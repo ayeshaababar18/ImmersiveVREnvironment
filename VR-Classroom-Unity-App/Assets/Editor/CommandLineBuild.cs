@@ -6,6 +6,7 @@ using UnityEditor.Build.Reporting;
 
 public static class CommandLineBuild
 {
+    [MenuItem("ImmersiveVR/Build APK (Android)")]
     public static void BuildScaniverseStaticScene()
     {
         var outputDir = Path.Combine(Directory.GetCurrentDirectory(), "Builds");
