@@ -110,7 +110,6 @@ namespace ImmersiveVREnvironment.Classroom
             {
                 appId = AgoraConfig.AppId,
                 // AUDIO_SCENARIO_GAME_STREAMING: best for real-time voice in shared spaces.
-                // Provides echo cancellation + noise suppression (replaces deprecated EDUCATION enum).
                 audioScenario = AUDIO_SCENARIO_TYPE.AUDIO_SCENARIO_GAME_STREAMING,
                 channelProfile = CHANNEL_PROFILE_TYPE.CHANNEL_PROFILE_LIVE_BROADCASTING,
             };
@@ -122,8 +121,9 @@ namespace ImmersiveVREnvironment.Classroom
                 return;
             }
 
-            // Enable audio only (this is a Voice-only integration)
+            // Enable audio and video (for screen sharing from Teacher)
             _rtcEngine.EnableAudio();
+            _rtcEngine.EnableVideo();
 
             // Enable volume indication: report every 200ms, smooth over 3 samples
             // This powers the Speaker Identification feature (E4-US5)
@@ -265,11 +265,17 @@ namespace ImmersiveVREnvironment.Classroom
         internal void OnRemoteUserJoined(uint uid)
         {
             Debug.Log($"[Agora] Remote user joined: UID={uid}");
+            // Fire an event if someone needs to know a user joined (like the projector)
+            OnRemoteUserJoinedEvent?.Invoke(uid);
         }
+
+        public static event Action<uint> OnRemoteUserJoinedEvent;
+        public static event Action<uint> OnRemoteUserLeftEvent;
 
         internal void OnRemoteUserLeft(uint uid, USER_OFFLINE_REASON_TYPE reason)
         {
             Debug.Log($"[Agora] Remote user left: UID={uid}, Reason={reason}");
+            OnRemoteUserLeftEvent?.Invoke(uid);
         }
 
         // ─── Event Handler Inner Class ────────────────────────────────────────

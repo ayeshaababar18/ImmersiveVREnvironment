@@ -290,19 +290,24 @@ public class StudentSessionActivity extends AppCompatActivity {
         FirebaseUser currentUser = mAuth.getCurrentUser();
         if (currentUser == null) return;
 
-        Intent launchIntent = UnityBridge.createLaunchIntent(
-                this,
-                roomCode,
-                currentUser.getUid(),
-                false,
-                teacherName,
-                0
-        );
-        if (launchIntent != null) {
-            startActivity(launchIntent);
-        } else {
-            Toast.makeText(this, R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
-        }
+        mDatabase.child("users").child(currentUser.getUid()).child("avatarId").get().addOnSuccessListener(snapshot -> {
+            String avatarId = snapshot.getValue(String.class);
+            if (TextUtils.isEmpty(avatarId)) avatarId = "Avatar Alpha";
+
+            Intent launchIntent = UnityBridge.createLaunchIntent(
+                    this,
+                    roomCode,
+                    currentUser.getUid(),
+                    false,
+                    teacherName,
+                    avatarId
+            );
+            if (launchIntent != null) {
+                startActivity(launchIntent);
+            } else {
+                Toast.makeText(this, R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     private void confirmLeaveCurrentRoom() {

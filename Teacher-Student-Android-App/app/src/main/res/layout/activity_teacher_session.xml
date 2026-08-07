@@ -79,20 +79,12 @@
             android:paddingBottom="24dp">
 
             <!-- Presentation Stage (Dark Area) -->
+            <!-- Screen Share Status Area -->
             <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="250dp"
+                android:layout_height="150dp"
                 android:background="#111827">
 
-                <ImageView
-                    android:id="@+id/ivSlidePreview"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:contentDescription="Slide Preview"
-                    android:scaleType="fitCenter"
-                    android:visibility="gone" />
-
-                <!-- Empty State for Presentation -->
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -105,57 +97,16 @@
                         android:layout_width="48dp"
                         android:layout_height="48dp"
                         android:alpha="0.5"
-                        android:src="@android:drawable/ic_menu_gallery"
+                        android:src="@drawable/ic_screen_share"
                         app:tint="#FFFFFF" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="No Presentation Shared"
+                        android:text="Screen Sharing Inactive"
                         android:textColor="#9CA3AF"
                         android:textSize="14sp" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/llSlideControls"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="bottom|center_horizontal"
-                    android:layout_marginBottom="12dp"
-                    android:background="@drawable/bg_depth_inset"
-                    android:gravity="center"
-                    android:orientation="horizontal"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:visibility="gone">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnPrevSlide"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Prev"
-                        android:textColor="@color/primary" />
-
-                    <TextView
-                        android:id="@+id/tvSlideCounter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:paddingStart="12dp"
-                        android:paddingEnd="12dp"
-                        android:text="Slide 1 / 1"
-                        android:textColor="@color/on_surface"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnNextSlide"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Next"
-                        android:textColor="@color/primary" />
                 </LinearLayout>
             </FrameLayout>
 
@@ -183,14 +134,14 @@
                     android:orientation="horizontal">
 
                     <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnUploadPdf"
+                        android:id="@+id/btnShareScreen"
                         style="@style/Widget.VRClassroom.NeonOutlineButton"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="8dp"
                         android:layout_weight="1"
-                        android:text="Share PDF"
-                        app:icon="@android:drawable/ic_menu_upload"
+                        android:text="Screen Share"
+                        app:icon="@drawable/ic_screen_share"
                         app:iconTint="@color/primary" />
 
                     <com.google.android.material.button.MaterialButton

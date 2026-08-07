@@ -151,11 +151,16 @@ public class JoinSessionActivity extends AppCompatActivity {
                                         };
                                         sessionRef.addValueEventListener(isMutedListener);
 
+                                        String avatarId = userSnapshot.child("avatarId").getValue(String.class);
+                                        if (TextUtils.isEmpty(avatarId)) avatarId = "Avatar Alpha";
+
                                         Intent launchIntent = UnityBridge.createLaunchIntent(
                                                 JoinSessionActivity.this,
                                                 code,
                                                 uid,
-                                                false
+                                                false,
+                                                "",
+                                                avatarId
                                         );
                                         if (launchIntent != null) {
                                             startActivity(launchIntent);

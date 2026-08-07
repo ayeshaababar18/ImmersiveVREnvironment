@@ -24,11 +24,11 @@ public class UnityBridge {
     }
 
     public static Intent createLaunchIntent(Context ctx, String roomCode, String userId, boolean isTeacher) {
-        return createLaunchIntent(ctx, roomCode, userId, isTeacher, "", 0);
+        return createLaunchIntent(ctx, roomCode, userId, isTeacher, "", "Avatar Alpha");
     }
 
     public static Intent createLaunchIntent(Context ctx, String roomCode, String userId, boolean isTeacher,
-                                            String connectedTeacher, int avatarId) {
+                                            String connectedTeacher, String avatarName) {
         Intent launchIntent = ctx.getPackageManager().getLaunchIntentForPackage(UNITY_PACKAGE);
         if (launchIntent == null) {
             return null;
@@ -39,7 +39,7 @@ public class UnityBridge {
         launchIntent.putExtra(EXTRA_USER_ROLE, isTeacher ? "teacher" : "student");
         launchIntent.putExtra(EXTRA_IS_TEACHER, isTeacher);
         launchIntent.putExtra(EXTRA_CONNECTED_TEACHER, connectedTeacher == null ? "" : connectedTeacher);
-        launchIntent.putExtra(EXTRA_AVATAR_ID, avatarId);
+        launchIntent.putExtra(EXTRA_AVATAR_ID, avatarName);
         return launchIntent;
     }
 }

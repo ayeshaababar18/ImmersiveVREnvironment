@@ -23,7 +23,7 @@ public class AndroidIntentReceiver : MonoBehaviour
 	public static string SharedUserRole { get; private set; } = "";
 	public static string SharedConnectedTeacher { get; private set; } = "";
 	public static bool SharedIsTeacher { get; private set; } = false;
-	public static int SharedAvatarID { get; private set; } = 0; // Default to avatar 0
+	public static string SharedAvatarString { get; private set; } = "Avatar Alpha"; // Default to Avatar Alpha
 
 	void Start()
 	{
@@ -40,7 +40,7 @@ public class AndroidIntentReceiver : MonoBehaviour
 			SharedRoomCode = "123456";
 			SharedUserRole = "teacher";
 			SharedIsTeacher = true;
-			SharedAvatarID = 0;
+			SharedAvatarString = "Avatar Alpha";
 			return;
 		}
 
@@ -81,13 +81,13 @@ public class AndroidIntentReceiver : MonoBehaviour
 				SharedConnectedTeacher = intent.Call<string>("getStringExtra", ExtraConnectedTeacher);
 			}
 
-			// Extract Avatar ID (Sent as an integer from Android Studio)
+			// Extract Avatar ID (Sent as a string from Android Studio)
 			if (intent.Call<bool>("hasExtra", ExtraAvatarId))
 			{
-				SharedAvatarID = intent.Call<int>("getIntExtra", ExtraAvatarId, 0);
+				SharedAvatarString = intent.Call<string>("getStringExtra", ExtraAvatarId);
 			}
 
-			Debug.Log($"[Intent Bridge] SUCCESS! Room: {SharedRoomCode} | Role: {SharedUserRole} | Teacher: {SharedIsTeacher} | User: {SharedUserId} | Avatar ID: {SharedAvatarID}");
+			Debug.Log($"[Intent Bridge] SUCCESS! Room: {SharedRoomCode} | Role: {SharedUserRole} | Teacher: {SharedIsTeacher} | User: {SharedUserId} | Avatar ID: {SharedAvatarString}");
 		}
 		catch (System.Exception e)
 		{
@@ -102,6 +102,6 @@ public class AndroidIntentReceiver : MonoBehaviour
 			return;
 		}
 
-		debugText.text = $"Room: {SharedRoomCode} | Role: {SharedUserRole} | Avatar: {SharedAvatarID}";
+		debugText.text = $"Room: {SharedRoomCode} | Role: {SharedUserRole} | Avatar: {SharedAvatarString}";
 	}
 }

@@ -442,19 +442,29 @@ public class StudentHomeActivity extends AppCompatActivity {
     }
 
     private void launchUnity(FirebaseUser currentUser) {
-        Intent launchIntent = UnityBridge.createLaunchIntent(
-                this,
-                currentRoomCode,
-                currentUser.getUid(),
-                false,
-                currentTeacherName,
-                0
-        );
-        if (launchIntent != null) {
-            startActivity(launchIntent);
-        } else {
-            Toast.makeText(this, R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
-        }
+        String uid = currentUser.getUid();
+        mDatabase.child("users").child(uid).child("avatarId").get().addOnSuccessListener(snapshot -> {
+            String avatarId = snapshot.getValue(String.class);
+            if (TextUtils.isEmpty(avatarId)) avatarId = "Avatar Alpha";
+
+            Intent launchIntent = UnityBridge.createLaunchIntent(
+                    this,
+                    currentRoomCode,
+                    uid,
+                    false,
+                    currentTeacherName,
+                    avatarId
+            );
+            if (launchIntent != null) {
+                startActivity(launchIntent);
+            } else {
+                Toast.makeText(this, R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
+            }
+        }).addOnFailureListener(e -> {
+            // Fallback just in case
+            Intent launchIntent = UnityBridge.createLaunchIntent(this, currentRoomCode, uid, false, currentTeacherName, "Avatar Alpha");
+            if (launchIntent != null) startActivity(launchIntent);
+        });
     }
 
     // =========================================================================

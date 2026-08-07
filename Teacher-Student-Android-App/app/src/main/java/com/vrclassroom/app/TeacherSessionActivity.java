@@ -43,13 +43,7 @@ public class TeacherSessionActivity extends AppCompatActivity {
     private TextView tvTeacherSessionDetails;
     private MaterialButton btnShareCode;
     private SwitchMaterial switchMuteAll;
-    private MaterialButton btnUploadPdf;
-    private android.widget.LinearLayout llSlideControls;
-    private MaterialButton btnPrevSlide;
-    private MaterialButton btnNextSlide;
-    private TextView tvSlideCounter;
-
-    private android.widget.ImageView ivSlidePreview;
+    private MaterialButton btnShareScreen;
     private MaterialButton btnOpenWhiteboard;
     private MaterialButton btnEndSession;
     private MaterialButton btnViewAttendance;
@@ -64,10 +58,7 @@ public class TeacherSessionActivity extends AppCompatActivity {
     private DatabaseReference participantsRef;
     private ValueEventListener participantsListener;
 
-    private java.util.List<String> slideUrls = new java.util.ArrayList<>();
-    private int currentSlideIndex = 0;
-
-    private androidx.activity.result.ActivityResultLauncher<Intent> pdfPickerLauncher;
+    // Removed slide variables and pdfPickerLauncher
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -93,13 +84,7 @@ public class TeacherSessionActivity extends AppCompatActivity {
         btnShareCode = findViewById(R.id.btnShareCode);
         switchMuteAll = findViewById(R.id.switchMuteAll);
         
-        btnUploadPdf = findViewById(R.id.btnUploadPdf);
-        llSlideControls = findViewById(R.id.llSlideControls);
-        btnPrevSlide = findViewById(R.id.btnPrevSlide);
-        btnNextSlide = findViewById(R.id.btnNextSlide);
-        tvSlideCounter = findViewById(R.id.tvSlideCounter);
-        
-        ivSlidePreview = findViewById(R.id.ivSlidePreview);
+        btnShareScreen = findViewById(R.id.btnShareScreen);
         btnOpenWhiteboard = findViewById(R.id.btnOpenWhiteboard);
         btnEndSession = findViewById(R.id.btnEndSession);
         btnViewAttendance = findViewById(R.id.btnViewAttendance);
@@ -116,26 +101,16 @@ public class TeacherSessionActivity extends AppCompatActivity {
         
         btnShareCode.setOnClickListener(v -> shareRoomCode());
         
-        btnUploadPdf.setOnClickListener(v -> {
-            Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
-            intent.setType("application/pdf");
-            pdfPickerLauncher.launch(intent);
-        });
-        
-        btnPrevSlide.setOnClickListener(v -> {
-            if (currentSlideIndex > 0) {
-                currentSlideIndex--;
-                updateProjectorSlide();
+        btnShareScreen.setOnClickListener(v -> {
+            Intent serviceIntent = new Intent(this, ScreenShareService.class);
+            serviceIntent.putExtra("roomCode", roomCode);
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                startForegroundService(serviceIntent);
+            } else {
+                startService(serviceIntent);
             }
+            Toast.makeText(this, "Screen Sharing Started", Toast.LENGTH_SHORT).show();
         });
-        
-        btnNextSlide.setOnClickListener(v -> {
-            if (currentSlideIndex < slideUrls.size() - 1) {
-                currentSlideIndex++;
-                updateProjectorSlide();
-            }
-        });
-        
         btnOpenWhiteboard.setOnClickListener(v -> {
             Intent intent = new Intent(this, MobileWhiteboardActivity.class);
             intent.putExtra("roomCode", roomCode);
@@ -185,164 +160,14 @@ public class TeacherSessionActivity extends AppCompatActivity {
                     .addOnFailureListener(e -> Toast.makeText(this, R.string.mute_status_failed, Toast.LENGTH_SHORT).show());
         });
 
-        pdfPickerLauncher = registerForActivityResult(
-                new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
-                result -> {
-                    if (result.getResultCode() == RESULT_OK && result.getData() != null) {
-                        android.net.Uri pdfUri = result.getData().getData();
-                        if (pdfUri != null) {
-                            processAndUploadPdf(pdfUri);
-                        }
-                    }
-                });
+        // pdfPickerLauncher removed
 
         // Watch session status
         attachSessionListener();
         attachParticipantsListener();
     }
 
-    private void processAndUploadPdf(android.net.Uri pdfUri) {
-        Toast.makeText(this, "Processing PDF... Please wait", Toast.LENGTH_LONG).show();
-        btnUploadPdf.setEnabled(false);
-
-        // Check auth before proceeding
-        if (mAuth.getCurrentUser() == null) {
-            Toast.makeText(this, "You must be signed in to upload slides.", Toast.LENGTH_LONG).show();
-            btnUploadPdf.setEnabled(true);
-            return;
-        }
-
-        new Thread(() -> {
-            try {
-                android.os.ParcelFileDescriptor fd = getContentResolver().openFileDescriptor(pdfUri, "r");
-                if (fd == null) {
-                    runOnUiThread(() -> { btnUploadPdf.setEnabled(true); Toast.makeText(this, "Cannot open file.", Toast.LENGTH_SHORT).show(); });
-                    return;
-                }
-                
-                android.graphics.pdf.PdfRenderer renderer = new android.graphics.pdf.PdfRenderer(fd);
-                int pageCount = renderer.getPageCount();
-                
-                // Explicitly provide bucket URL to avoid missing storageBucket config issues
-                com.google.firebase.storage.FirebaseStorage storage = com.google.firebase.storage.FirebaseStorage.getInstance("gs://immersivevrclassroom.firebasestorage.app");
-                com.google.firebase.storage.StorageReference sessionStorageRef = storage.getReference()
-                        .child("sessions").child(roomCode).child("presentation");
-
-                java.util.List<String> uploadedUrls = new java.util.ArrayList<>();
-                
-                // Using CountDownLatch to wait for all uploads
-                java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(pageCount);
-                boolean[] uploadFailed = new boolean[1];
-                final String[] errorMessage = new String[1];
-
-                for (int i = 0; i < pageCount; i++) {
-                    android.graphics.pdf.PdfRenderer.Page page = renderer.openPage(i);
-                    // Render to a bitmap — 1280px wide to avoid OOM on device
-                    int width = 1280;
-                    int height = (int) (width * ((float) page.getHeight() / page.getWidth()));
-                    android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.RGB_565);
-                    
-                    // PDF pages are often transparent, draw a white background first
-                    android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
-                    canvas.drawColor(android.graphics.Color.WHITE);
-                    canvas.drawBitmap(bitmap, 0, 0, null);
-                    
-                    page.render(bitmap, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-                    page.close();
-
-                    // Compress to JPEG
-                    java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
-                    bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, baos);
-                    byte[] data = baos.toByteArray();
-                    bitmap.recycle();
-
-                    // Upload
-                    final int pageIndex = i;
-
-                    com.google.firebase.storage.StorageReference slideRef = sessionStorageRef.child("slide_" + pageIndex + ".jpg");
-                    slideRef.putBytes(data).addOnSuccessListener(taskSnapshot -> {
-                        // Fetch URL with retry logic for eventual consistency
-                        fetchDownloadUrlWithRetry(taskSnapshot.getStorage(), 3, pageIndex, uploadedUrls, latch, uploadFailed, errorMessage);
-                    }).addOnFailureListener(e -> {
-                        uploadFailed[0] = true;
-                        errorMessage[0] = "Upload failed: " + e.getMessage();
-                        latch.countDown();
-                    });
-                }
-                
-                latch.await();
-                renderer.close();
-                fd.close();
-                
-                runOnUiThread(() -> {
-                    btnUploadPdf.setEnabled(true);
-                    if (uploadFailed[0]) {
-                        String msg = errorMessage[0] != null ? errorMessage[0] : "Unknown error";
-                        Toast.makeText(this, "Failed to upload some slides: " + msg, Toast.LENGTH_LONG).show();
-                    } else {
-                        Toast.makeText(this, "Presentation uploaded successfully!", Toast.LENGTH_SHORT).show();
-                        slideUrls = uploadedUrls;
-                        currentSlideIndex = 0;
-                        mDatabase.child("sessions").child(roomCode).child("slideUrls").setValue(slideUrls);
-                        updateProjectorSlide();
-                        updateSlideControlsUI();
-                    }
-                });
-                
-            } catch (Exception e) {
-                e.printStackTrace();
-                runOnUiThread(() -> {
-                    btnUploadPdf.setEnabled(true);
-                    Toast.makeText(this, "Error processing PDF: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                });
-            }
-        }).start();
-    }
-    
-    private void fetchDownloadUrlWithRetry(com.google.firebase.storage.StorageReference ref, int retriesLeft, int pageIndex, 
-                                           java.util.List<String> uploadedUrls, java.util.concurrent.CountDownLatch latch, 
-                                           boolean[] uploadFailed, String[] errorMessage) {
-        ref.getDownloadUrl().addOnSuccessListener(downloadUri -> {
-            synchronized (uploadedUrls) {
-                while (uploadedUrls.size() <= pageIndex) {
-                    uploadedUrls.add(null);
-                }
-                uploadedUrls.set(pageIndex, downloadUri.toString());
-            }
-            latch.countDown();
-        }).addOnFailureListener(e -> {
-            if (retriesLeft > 0) {
-                // Retry after 500ms
-                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-                    fetchDownloadUrlWithRetry(ref, retriesLeft - 1, pageIndex, uploadedUrls, latch, uploadFailed, errorMessage);
-                }, 500);
-            } else {
-                uploadFailed[0] = true;
-                errorMessage[0] = "Failed to get URL after retries: " + e.getMessage();
-                latch.countDown();
-            }
-        });
-    }
-    
-    private void updateProjectorSlide() {
-        if (slideUrls != null && !slideUrls.isEmpty() && currentSlideIndex < slideUrls.size()) {
-            String url = slideUrls.get(currentSlideIndex);
-            mDatabase.child("sessions").child(roomCode).child("currentSlideUrl").setValue(url)
-                    .addOnSuccessListener(unused -> Toast.makeText(this, "Slide updated on Projector!", Toast.LENGTH_SHORT).show());
-            updateSlideControlsUI();
-        }
-    }
-    
-    private void updateSlideControlsUI() {
-        if (slideUrls == null || slideUrls.isEmpty()) {
-            llSlideControls.setVisibility(View.GONE);
-        } else {
-            llSlideControls.setVisibility(View.VISIBLE);
-            tvSlideCounter.setText(String.format(Locale.getDefault(), "Slide %d / %d", currentSlideIndex + 1, slideUrls.size()));
-            btnPrevSlide.setEnabled(currentSlideIndex > 0);
-            btnNextSlide.setEnabled(currentSlideIndex < slideUrls.size() - 1);
-        }
-    }
+    // PDF processing methods removed
 
     private void attachSessionListener() {
         sessionRef = mDatabase.child("sessions").child(roomCode);
@@ -369,31 +194,7 @@ public class TeacherSessionActivity extends AppCompatActivity {
                     switchMuteAll.setChecked(isMuted);
                 }
                 
-                // Read saved slides if returning to session
-                if (slideUrls == null || slideUrls.isEmpty()) {
-                    DataSnapshot urlsSnap = snapshot.child("slideUrls");
-                    if (urlsSnap.exists()) {
-                        java.util.List<String> urls = new java.util.ArrayList<>();
-                        for (DataSnapshot child : urlsSnap.getChildren()) {
-                            urls.add(child.getValue(String.class));
-                        }
-                        slideUrls = urls;
-                        updateSlideControlsUI();
-                    }
-                }
-
-                String currentSlideUrl = snapshot.child("currentSlideUrl").getValue(String.class);
-                if (currentSlideUrl != null && !currentSlideUrl.isEmpty()) {
-                    ivSlidePreview.setVisibility(View.VISIBLE);
-                    if (!isDestroyed()) {
-                        Glide.with(TeacherSessionActivity.this)
-                                .load(currentSlideUrl)
-                                .placeholder(R.drawable.bg_image_placeholder)
-                                .into(ivSlidePreview);
-                    }
-                } else {
-                    ivSlidePreview.setVisibility(View.GONE);
-                }
+                // Presentation UI Sync Removed
             }
 
             @Override
@@ -554,13 +355,21 @@ public class TeacherSessionActivity extends AppCompatActivity {
     private void launchUnityApp() {
         FirebaseUser currentUser = mAuth.getCurrentUser();
         String userId = currentUser != null ? currentUser.getUid() : "";
-        Intent launchIntent = UnityBridge.createLaunchIntent(this, roomCode, userId, true);
 
-        if (launchIntent != null) {
-            startActivity(launchIntent);
-        } else {
-            Toast.makeText(this, R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
-        }
+        mDatabase.child("users").child(userId).child("avatarId").get().addOnSuccessListener(snapshot -> {
+            String avatarId = snapshot.getValue(String.class);
+            if (TextUtils.isEmpty(avatarId)) avatarId = "Avatar Alpha";
+
+            Intent launchIntent = UnityBridge.createLaunchIntent(this, roomCode, userId, true, "", avatarId);
+            if (launchIntent != null) {
+                startActivity(launchIntent);
+            } else {
+                Toast.makeText(this, R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
+            }
+        }).addOnFailureListener(e -> {
+            Intent launchIntent = UnityBridge.createLaunchIntent(this, roomCode, userId, true, "", "Avatar Alpha");
+            if (launchIntent != null) startActivity(launchIntent);
+        });
     }
 
     private void confirmEndCurrentSession() {

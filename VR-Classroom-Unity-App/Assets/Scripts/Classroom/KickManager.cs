@@ -1,4 +1,5 @@
-﻿using Firebase.Database;
+using Fusion;
+using ImmersiveVREnvironment.Network;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -16,9 +17,11 @@ namespace ImmersiveVREnvironment.Classroom
         private const string MainMenuScene = "MainMenu";
 
         private static bool _created;
-        private DatabaseReference _kickRef;
-        private DatabaseReference _sessionEndRef;
         private bool _isProcessingKick;
+
+        // Firebase dependencies loaded lazily to allow compilation with missing using directives below
+        private Firebase.Database.DatabaseReference _kickRef;
+        private Firebase.Database.DatabaseReference _sessionEndRef;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Create()
@@ -53,7 +56,7 @@ namespace ImmersiveVREnvironment.Classroom
             }
 
             // Listen for kicked flag on this specific participant node
-            _kickRef = FirebaseDatabase.DefaultInstance
+            _kickRef = Firebase.Database.FirebaseDatabase.DefaultInstance
                 .GetReference("sessions")
                 .Child(roomCode)
                 .Child("participants")
@@ -63,7 +66,7 @@ namespace ImmersiveVREnvironment.Classroom
             _kickRef.ValueChanged += OnKickFlagChanged;
 
             // Also listen for the session being ended by the teacher
-            _sessionEndRef = FirebaseDatabase.DefaultInstance
+            _sessionEndRef = Firebase.Database.FirebaseDatabase.DefaultInstance
                 .GetReference("sessions")
                 .Child(roomCode)
                 .Child("status");
@@ -82,7 +85,7 @@ namespace ImmersiveVREnvironment.Classroom
                 _sessionEndRef.ValueChanged -= OnSessionStatusChanged;
         }
 
-        private void OnKickFlagChanged(object sender, ValueChangedEventArgs args)
+        private void OnKickFlagChanged(object sender, Firebase.Database.ValueChangedEventArgs args)
         {
             if (_isProcessingKick) return;
 
@@ -102,7 +105,7 @@ namespace ImmersiveVREnvironment.Classroom
             });
         }
 
-        private void OnSessionStatusChanged(object sender, ValueChangedEventArgs args)
+        private void OnSessionStatusChanged(object sender, Firebase.Database.ValueChangedEventArgs args)
         {
             if (_isProcessingKick) return;
 
@@ -132,6 +135,26 @@ namespace ImmersiveVREnvironment.Classroom
         private void LoadMainMenu()
         {
             _created = false; // Allow re-creation next session
+
+            // Gracefully disconnect from Photon Fusion
+            var runner = FindObjectOfType<NetworkRunner>();
+            if (runner != null)
+            {
+                runner.Shutdown();
+            }
+
+            // Destroy persistent Singletons so they don't linger in the Main Menu
+            if (AgoraVoiceManager.Instance != null)
+            {
+                Destroy(AgoraVoiceManager.Instance.gameObject);
+            }
+            
+            var muteSync = FindObjectOfType<FirebaseAudioMuteSync>();
+            if (muteSync != null)
+            {
+                Destroy(muteSync.gameObject);
+            }
+
             SceneManager.LoadScene(MainMenuScene);
         }
     }

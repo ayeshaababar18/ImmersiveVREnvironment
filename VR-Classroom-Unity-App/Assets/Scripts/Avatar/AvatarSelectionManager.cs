@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // AvatarSelectionManager.cs — Loads the correct avatar model in VR
 // =============================================================================
 // Two modes:
@@ -41,12 +41,12 @@ namespace ImmersiveVREnvironment.Avatar
             if (isClassroomScene)
             {
                 // In VR classroom: read avatar ID from Android Intent
-                AndroidIntentReceiver.ReadIntent();
-                _currentIndex = AndroidIntentReceiver.SharedAvatarID;
-
-                // Clamp to valid range
+                string avatarStr = AndroidIntentReceiver.SharedAvatarString;
+                _currentIndex = MapAvatarStringToIndex(avatarStr);
+                
+                // Keep the clamp just in case prefabs list is smaller than mapped index
                 _currentIndex = Mathf.Clamp(_currentIndex, 0, avatarPrefabs.Length - 1);
-                Debug.Log($"[AvatarSelectionManager] Classroom mode — loading avatar index {_currentIndex} from Intent.");
+                Debug.Log($"[AvatarSelectionManager] Classroom mode — loading avatar index {_currentIndex} from Intent ({avatarStr}).");
             }
             else
             {
@@ -99,6 +99,19 @@ namespace ImmersiveVREnvironment.Avatar
             _currentInstance.transform.localRotation = Quaternion.identity;
 
             Debug.Log($"[AvatarSelectionManager] Spawned avatar index {_currentIndex}: {avatarPrefabs[_currentIndex].name}");
+        }
+
+        private int MapAvatarStringToIndex(string avatarName)
+        {
+            if (string.IsNullOrEmpty(avatarName)) return 0;
+            switch (avatarName)
+            {
+                case "Avatar Alpha": return 0;
+                case "Avatar Beta": return 1;
+                case "Avatar Gamma": return 2;
+                case "Avatar Delta": return 3;
+                default: return 0;
+            }
         }
     }
 }

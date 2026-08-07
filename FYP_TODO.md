@@ -1,4 +1,4 @@
-﻿# 📋 FYP — Comprehensive Features Checklist
+# 📋 FYP — Comprehensive Features Checklist
 > **Project:** Immersive VR Classroom | **Developer:** Solo (all features)
 > Last updated: 31 July 2025
 
@@ -24,7 +24,7 @@
 | | E3-US3 | Bluetooth Navigation | ✅ DONE |
 | | E3-US4 | Gyroscope Tracking | ✅ DONE |
 | | E3-US5 | VR Settings Screen | ✅ DONE (VRSettingsManager — hold 1.5s to open) |
-| **E4: Present** | E4-US1 | PDF Sharing (Android upload) | 🟡 PARTIAL (needs Firebase Blaze plan) |
+| **E4: Present** | E4-US1 | Screen Sharing (Android to Unity via Agora) | 🟡 PARTIAL (Android UI prepped, Agora needed) |
 | | E4-US2 | Projector Viewing (VR) | ✅ DONE |
 | | E4-US3 | Interactive Whiteboard | ✅ DONE |
 | | E4-US4 | Live Audio (Agora) | ✅ DONE |
@@ -40,9 +40,10 @@
 
 ## ⚠️ REMAINING
 
-### 1. Firebase Blaze Plan (BLOCKER)
-- PDF upload code is complete and ready to go
-- Just needs you to upgrade at https://console.firebase.google.com → your project → Upgrade
+### 1. Agora SDK Integration (BLOCKER)
+- Replaces previous PDF upload architecture
+- Needed for both Screen Sharing (E4-US1) and Live Audio (E4-US4)
+- Requires upgrading Unity project and Android app with Agora Video/Audio SDK
 
 ### 2. Auto-Reconnect (E2-US4) — Low Priority
 - Android: NetworkCallback listener to detect internet restore and re-join session
@@ -59,4 +60,4 @@
 ## 🏁 Overall Progress: ~95% Complete
 
 25 / 27 user stories fully implemented in code.
-Only PDF upload (blocked by billing) and Auto-Reconnect remain.
+Remaining: Agora SDK integration (Screen Share & Audio) and Auto-Reconnect.
