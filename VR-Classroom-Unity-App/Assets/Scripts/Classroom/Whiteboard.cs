@@ -87,6 +87,12 @@ namespace ImmersiveVREnvironment.Classroom
         [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
         public void Rpc_ClearBoard()
         {
+            ClearLocal();
+        }
+
+        /// <summary>Clears this device's board for Firebase-driven teacher updates.</summary>
+        public void ClearLocal()
+        {
             Color[] pixels = new Color[textureSize * textureSize];
             for (int i = 0; i < pixels.Length; i++)
                 pixels[i] = Color.white;

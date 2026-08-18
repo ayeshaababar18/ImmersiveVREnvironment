@@ -64,16 +64,18 @@ public class ProfileEditActivity extends AppCompatActivity {
         mAuth = FirebaseAuth.getInstance();
         mDatabase = FirebaseDatabase.getInstance().getReference();
 
+        // Initialise the form before checking authentication so validation and
+        // accessibility state are always well-defined during lifecycle changes.
+        initViews();
+        setupDropdowns();
+        setupClickListeners();
+
         FirebaseUser user = mAuth.getCurrentUser();
         if (user == null) {
             finish();
             return;
         }
         currentUid = user.getUid();
-
-        initViews();
-        setupDropdowns();
-        setupClickListeners();
         loadProfileData();
     }
 
@@ -122,7 +124,10 @@ public class ProfileEditActivity extends AppCompatActivity {
     }
 
     private void loadProfileData() {
-        showLoading(true);
+        // Keep the form interactive while Firebase hydrates it. A slow/offline
+        // profile read must not prevent local validation or trap the user on a
+        // permanently disabled form.
+        progressBar.setVisibility(View.VISIBLE);
 
         mDatabase.child("users").child(currentUid)
                 .addListenerForSingleValueEvent(new ValueEventListener() {
@@ -170,11 +175,6 @@ public class ProfileEditActivity extends AppCompatActivity {
     }
 
     private void saveProfileData() {
-        if (!NetworkUtils.isOnline(this)) {
-            Toast.makeText(this, R.string.error_offline, Toast.LENGTH_SHORT).show();
-            return;
-        }
-
         tilFullName.setError(null);
         tilRegistrationId.setError(null);
         tilDepartment.setError(null);
@@ -218,6 +218,13 @@ public class ProfileEditActivity extends AppCompatActivity {
         if (!isTeacherProfile && (TextUtils.isEmpty(avatarId) || DEFAULT_AVATAR.equals(avatarId))) {
             tilAvatar.setError(getString(R.string.error_empty_avatar));
             actAvatar.requestFocus();
+            return;
+        }
+
+        // Field validation should work even while offline; only the Firebase write
+        // requires connectivity.
+        if (!NetworkUtils.isOnline(this)) {
+            Toast.makeText(this, R.string.error_offline, Toast.LENGTH_SHORT).show();
             return;
         }
 

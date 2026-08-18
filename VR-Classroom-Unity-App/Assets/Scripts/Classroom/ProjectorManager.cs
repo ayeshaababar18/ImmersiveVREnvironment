@@ -16,6 +16,11 @@ namespace ImmersiveVREnvironment.Classroom
 
         private void Start()
         {
+            FirebaseUnityBootstrap.RunWhenReady(InitializeFirebaseListeners);
+        }
+
+        private void InitializeFirebaseListeners()
+        {
             if (projectorScreen == null)
                 projectorScreen = GetComponent<Renderer>();
 

@@ -13,6 +13,11 @@ namespace ImmersiveVREnvironment.Classroom
 
         private void Start()
         {
+            FirebaseUnityBootstrap.RunWhenReady(InitializeFirebaseListeners);
+        }
+
+        private void InitializeFirebaseListeners()
+        {
             _whiteboard = GetComponent<Whiteboard>();
 
             AndroidIntentReceiver.ReadIntent();
@@ -105,7 +110,7 @@ namespace ImmersiveVREnvironment.Classroom
             {
                 UnityMainThreadDispatcher.Instance().Enqueue(() => {
                     _drawnStrokeIds.Clear();
-                    _whiteboard.Rpc_ClearBoard();
+                    _whiteboard.ClearLocal();
                 });
             }
         }

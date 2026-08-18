@@ -69,6 +69,11 @@ namespace ImmersiveVREnvironment.Classroom
 
         private void Start()
         {
+            FirebaseUnityBootstrap.RunWhenReady(StartAuthenticatedSession);
+        }
+
+        private void StartAuthenticatedSession()
+        {
             // Read the room code that was passed from the Android app via Intent
             AndroidIntentReceiver.ReadIntent();
             string roomCode = AndroidIntentReceiver.SharedRoomCode;

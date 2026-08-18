@@ -3,7 +3,7 @@
 <!-- themes.xml — Material 3 theme for VR Classroom                          -->
 <!-- ======================================================================= -->
 
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Base application theme using Material3 Light mode -->
     <style name="Theme.VRClassroom" parent="Theme.Material3.Light.NoActionBar">
@@ -40,7 +40,7 @@
         <!-- For light status bar, we want dark icons -->
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:navigationBarColor">@color/background</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
 
         <!-- Text colors -->
         <item name="android:textColorPrimary">@color/on_background</item>
@@ -58,7 +58,7 @@
         <item name="android:navigationBarColor">@color/background</item>
         <item name="android:statusBarColor">@color/background</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
     </style>
 
 </resources>

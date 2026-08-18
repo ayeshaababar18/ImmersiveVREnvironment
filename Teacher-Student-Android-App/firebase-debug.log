@@ -1,0 +1,45 @@
+[debug] [2026-08-18T14:54:32.175Z] ----------------------------------------------------------------------
+[debug] [2026-08-18T14:54:32.182Z] Command:       C:\Users\Ismail's Notebook\AppData\Local\npm-cache\_npx\52027bd8fc0022aa\node_modules\node\bin\node.exe C:\Users\Ismail's Notebook\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js deploy --only functions:createUnityToken,database
+[debug] [2026-08-18T14:54:32.183Z] CLI Version:   15.27.0
+[debug] [2026-08-18T14:54:32.183Z] Platform:      win32
+[debug] [2026-08-18T14:54:32.184Z] Node Version:  v22.23.2
+[debug] [2026-08-18T14:54:32.184Z] Detected Agent: codex_cli
+[debug] [2026-08-18T14:54:32.185Z] Time:          Tue Aug 18 2026 19:54:32 GMT+0500 (Pakistan Standard Time)
+[debug] [2026-08-18T14:54:32.185Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-08-18T14:54:36.772Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-08-18T14:54:36.772Z] > authorizing via signed-in user (ayeshaababar18@gmail.com)
+[debug] [2026-08-18T14:54:36.773Z] [iam] checking project immersivevrclassroom for permissions ["cloudfunctions.functions.create","cloudfunctions.functions.delete","cloudfunctions.functions.get","cloudfunctions.functions.list","cloudfunctions.functions.update","cloudfunctions.operations.get","firebase.projects.get","firebasedatabase.instances.update"]
+[debug] [2026-08-18T14:54:36.805Z] Checked if tokens are valid: true, expires at: 1787067968825
+[debug] [2026-08-18T14:54:36.805Z] Checked if tokens are valid: true, expires at: 1787067968825
+[debug] [2026-08-18T14:54:36.809Z] >>> [apiv2][query] POST https://cloudresourcemanager.googleapis.com/v1/projects/immersivevrclassroom:testIamPermissions [none]
+[debug] [2026-08-18T14:54:36.809Z] >>> [apiv2][(partial)header] POST https://cloudresourcemanager.googleapis.com/v1/projects/immersivevrclassroom:testIamPermissions  x-goog-user-project=immersivevrclassroom
+[debug] [2026-08-18T14:54:36.809Z] >>> [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/immersivevrclassroom:testIamPermissions {"permissions":["cloudfunctions.functions.create","cloudfunctions.functions.delete","cloudfunctions.functions.get","cloudfunctions.functions.list","cloudfunctions.functions.update","cloudfunctions.operations.get","firebase.projects.get","firebasedatabase.instances.update"]}
+[debug] [2026-08-18T14:54:38.412Z] <<< [apiv2][status] POST https://cloudresourcemanager.googleapis.com/v1/projects/immersivevrclassroom:testIamPermissions 200
+[debug] [2026-08-18T14:54:38.412Z] <<< [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/immersivevrclassroom:testIamPermissions {"permissions":["cloudfunctions.functions.create","cloudfunctions.functions.delete","cloudfunctions.functions.get","cloudfunctions.functions.list","cloudfunctions.functions.update","cloudfunctions.operations.get","firebase.projects.get","firebasedatabase.instances.update"]}
+[debug] [2026-08-18T14:54:38.414Z] Checked if tokens are valid: true, expires at: 1787067968825
+[debug] [2026-08-18T14:54:38.414Z] Checked if tokens are valid: true, expires at: 1787067968825
+[debug] [2026-08-18T14:54:38.414Z] >>> [apiv2][query] POST https://iam.googleapis.com/v1/projects/immersivevrclassroom/serviceAccounts/immersivevrclassroom@appspot.gserviceaccount.com:testIamPermissions [none]
+[debug] [2026-08-18T14:54:38.414Z] >>> [apiv2][body] POST https://iam.googleapis.com/v1/projects/immersivevrclassroom/serviceAccounts/immersivevrclassroom@appspot.gserviceaccount.com:testIamPermissions {"permissions":["iam.serviceAccounts.actAs"]}
+[debug] [2026-08-18T14:54:40.898Z] <<< [apiv2][status] POST https://iam.googleapis.com/v1/projects/immersivevrclassroom/serviceAccounts/immersivevrclassroom@appspot.gserviceaccount.com:testIamPermissions 404
+[debug] [2026-08-18T14:54:40.898Z] <<< [apiv2][body] POST https://iam.googleapis.com/v1/projects/immersivevrclassroom/serviceAccounts/immersivevrclassroom@appspot.gserviceaccount.com:testIamPermissions {"error":{"code":404,"message":"Unknown service account","status":"NOT_FOUND"}}
+[debug] [2026-08-18T14:54:40.900Z] [functions] service account IAM check errored, deploy may fail: Request to https://iam.googleapis.com/v1/projects/immersivevrclassroom/serviceAccounts/immersivevrclassroom@appspot.gserviceaccount.com:testIamPermissions had HTTP Error: 404, Unknown service account {"name":"FirebaseError","children":[],"context":{"body":{"error":{"code":404,"message":"Unknown service account","status":"NOT_FOUND"}},"response":{"statusCode":404}},"exit":1,"message":"Request to https://iam.googleapis.com/v1/projects/immersivevrclassroom/serviceAccounts/immersivevrclassroom@appspot.gserviceaccount.com:testIamPermissions had HTTP Error: 404, Unknown service account","status":404}
+[debug] [2026-08-18T14:54:40.904Z] Checked if tokens are valid: true, expires at: 1787067968825
+[debug] [2026-08-18T14:54:40.904Z] Checked if tokens are valid: true, expires at: 1787067968825
+[debug] [2026-08-18T14:54:40.905Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects/immersivevrclassroom [none]
+[debug] [2026-08-18T14:54:41.507Z] <<< [apiv2][status] GET https://firebase.googleapis.com/v1beta1/projects/immersivevrclassroom 200
+[debug] [2026-08-18T14:54:41.507Z] <<< [apiv2][body] GET https://firebase.googleapis.com/v1beta1/projects/immersivevrclassroom {"projectId":"immersivevrclassroom","projectNumber":"229739888651","displayName":"ImmersiveVRClassroom","name":"projects/immersivevrclassroom","resources":{"hostingSite":"immersivevrclassroom","realtimeDatabaseInstance":"immersivevrclassroom-default-rtdb"},"state":"ACTIVE","labels":{"firebase":"enabled"},"etag":"1_0861e4d6-b261-44a1-a018-ea4497aa8c75"}
+[info] 
+[info] === Deploying to 'immersivevrclassroom'...
+[info] 
+[info] i  deploying database, functions 
+[info] i  database: checking rules syntax... 
+[debug] [2026-08-18T14:54:41.516Z] Checked if tokens are valid: true, expires at: 1787067968825
+[debug] [2026-08-18T14:54:41.516Z] Checked if tokens are valid: true, expires at: 1787067968825
+[debug] [2026-08-18T14:54:41.517Z] >>> [apiv2][query] GET https://firebasedatabase.googleapis.com/v1beta/projects/immersivevrclassroom/locations/-/instances/immersivevrclassroom-default-rtdb [none]
+[debug] [2026-08-18T14:54:51.523Z] *** [apiv2] error from fetch(https://firebasedatabase.googleapis.com/v1beta/projects/immersivevrclassroom/locations/-/instances/immersivevrclassroom-default-rtdb, {"headers":{},"method":"GET","signal":{}}): AbortError: This operation was aborted
+[debug] [2026-08-18T14:54:51.525Z] Timeout reached making request to https://firebasedatabase.googleapis.com/v1beta/projects/immersivevrclassroom/locations/-/instances/immersivevrclassroom-default-rtdb
+[debug] [2026-08-18T14:54:51.986Z] FirebaseError: Timeout reached making request to https://firebasedatabase.googleapis.com/v1beta/projects/immersivevrclassroom/locations/-/instances/immersivevrclassroom-default-rtdb
+    at RetryOperation._fn (C:\Users\Ismail's Notebook\AppData\Roaming\npm\node_modules\firebase-tools\lib\apiv2.js:334:35)
+[error] 
+[error] Error: Failed to get instance details for instance: immersivevrclassroom-default-rtdb. See firebase-debug.log for more details.

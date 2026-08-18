@@ -10,18 +10,41 @@
     },
     "sessions": {
       ".read": "auth != null",
-      ".write": "auth != null"
+      "$roomCode": {
+        ".write": "auth != null && ((!data.exists() && newData.child('teacherId').val() === auth.uid) || (data.exists() && data.child('teacherId').val() === auth.uid))",
+        "participants": {
+          "$studentUid": {
+            ".write": "auth != null && (auth.uid === $studentUid || root.child('sessions').child($roomCode).child('teacherId').val() === auth.uid)"
+          }
+        },
+        "participantHistory": {
+          "$studentUid": {
+            ".write": "auth != null && (auth.uid === $studentUid || root.child('sessions').child($roomCode).child('teacherId').val() === auth.uid)"
+          }
+        }
+      }
     },
     "classes": {
       "$classId": {
         ".read": "auth != null",
-        ".write": "auth != null && (!data.exists() || data.child('teacherId').val() === auth.uid)"
+        ".write": "auth != null && ((!data.exists() && newData.child('teacherId').val() === auth.uid) || (data.exists() && data.child('teacherId').val() === auth.uid))"
       }
     },
     "enrollments": {
       "$studentUid": {
-        ".read": "auth != null",
-        ".write": "auth != null"
+        ".read": "auth != null && auth.uid === $studentUid",
+        "$classId": {
+          ".write": "auth != null && root.child('classes').child($classId).child('teacherId').val() === auth.uid"
+        }
+      }
+    },
+    "attendance": {
+      "$roomCode": {
+        ".read": "auth != null && root.child('sessions').child($roomCode).child('teacherId').val() === auth.uid",
+        "$studentUid": {
+          ".read": "auth != null && (auth.uid === $studentUid || root.child('sessions').child($roomCode).child('teacherId').val() === auth.uid)",
+          ".write": "auth != null && (auth.uid === $studentUid || root.child('sessions').child($roomCode).child('teacherId').val() === auth.uid)"
+        }
       }
     }
   }

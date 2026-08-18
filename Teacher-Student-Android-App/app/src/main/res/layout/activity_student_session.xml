@@ -24,7 +24,7 @@
             android:layout_width="32dp"
             android:layout_height="32dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Back"
+            android:contentDescription="@string/back_description"
             android:scaleX="-1"
             android:src="@drawable/ic_logout"
             android:visibility="gone"
@@ -40,7 +40,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Live Class"
+                android:text="@string/student_vr_lobby_title"
                 android:textColor="@color/on_surface"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -49,7 +49,7 @@
                 android:id="@+id/tvRoomCode"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Code: ----"
+                android:text="@string/room_code_placeholder"
                 android:textColor="@color/primary"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -60,7 +60,7 @@
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Leave"
+            android:text="@string/btn_leave_class_short"
             android:textColor="@color/error"
             app:rippleColor="#40EF4444" />
     </LinearLayout>
@@ -78,19 +78,11 @@
             android:orientation="vertical"
             android:paddingBottom="24dp">
 
-            <!-- Presentation Stage (Dark Area) -->
+            <!-- Student VR readiness panel. Teacher media is viewed inside VR. -->
             <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="250dp"
+                android:layout_height="180dp"
                 android:background="#111827">
-
-                <ImageView
-                    android:id="@+id/ivSlidePreview"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:contentDescription="Slide Preview"
-                    android:scaleType="fitCenter"
-                    android:visibility="gone" />
 
                 <!-- Empty State for Presentation -->
                 <LinearLayout
@@ -105,14 +97,17 @@
                         android:layout_width="48dp"
                         android:layout_height="48dp"
                         android:alpha="0.5"
-                        android:src="@android:drawable/ic_menu_camera"
+                        android:contentDescription="@string/vr_classroom_icon_description"
+                        android:src="@drawable/ic_class"
                         app:tint="#FFFFFF" />
 
                     <TextView
+                        android:id="@+id/tvTeacherBroadcastStatus"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="Waiting for presentation..."
+                        android:gravity="center"
+                        android:text="@string/student_waiting_for_teacher"
                         android:textColor="#9CA3AF"
                         android:textSize="14sp" />
                 </LinearLayout>
@@ -127,11 +122,22 @@
                 android:padding="16dp">
 
                 <TextView
+                    android:id="@+id/tvConnectedTeacher"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="@string/connected_teacher_placeholder"
+                    android:textColor="@color/on_surface"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
                     android:id="@+id/tvStudentSessionDetails"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center"
-                    android:text="Students in room: --/--"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/student_count_placeholder"
                     android:textColor="@color/text_hint"
                     android:textSize="13sp" />
 
@@ -153,7 +159,18 @@
                     android:layout_marginTop="24dp"
                     android:text="@string/btn_enter_vr_classroom"
                     android:textAllCaps="false"
-                    android:textSize="16sp" />
+                    android:textSize="16sp"
+                    app:icon="@drawable/ic_class"
+                    app:iconGravity="textStart" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center"
+                    android:text="@string/student_vr_entry_help"
+                    android:textColor="@color/text_hint"
+                    android:textSize="12sp" />
 
                 <!-- Participants Section -->
                 <com.google.android.material.card.MaterialCardView
@@ -177,7 +194,7 @@
                             style="@style/NeonSectionHeader"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Participants" />
+                            android:text="@string/students_in_class" />
 
                         <View
                             android:layout_width="match_parent"
@@ -240,13 +257,4 @@
 
     </LinearLayout>
 
-    <!-- Unused UI placeholders required by java -->
-    <TextView android:id="@+id/tvSessionTitle" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent"/>
-    <TextView android:id="@+id/tvSessionSubtitle" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent"/>
-    <TextView android:id="@+id/tvConnectedTeacher" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent"/>
-    <FrameLayout android:id="@+id/cardSessionCode" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent" />
-    <FrameLayout android:id="@+id/containerBtnToggleMic" android:layout_width="0dp" android:layout_height="0dp" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent" android:visibility="gone"/>
-    <FrameLayout android:id="@+id/containerBtnRaiseHand" android:layout_width="0dp" android:layout_height="0dp" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent" android:visibility="gone"/>
-    <FrameLayout android:id="@+id/containerBtnEnterVr" android:layout_width="0dp" android:layout_height="0dp" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent" android:visibility="gone"/>
-    <FrameLayout android:id="@+id/containerBtnLeaveClass" android:layout_width="0dp" android:layout_height="0dp" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent" android:visibility="gone"/>
 </androidx.constraintlayout.widget.ConstraintLayout>

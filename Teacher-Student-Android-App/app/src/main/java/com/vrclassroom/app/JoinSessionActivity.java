@@ -77,7 +77,7 @@ public class JoinSessionActivity extends AppCompatActivity {
                     return;
                 }
 
-                long participantCount = snapshot.child("participants").getChildrenCount();
+                long participantCount = countActiveParticipants(snapshot.child("participants"));
                 Integer maxParticipants = snapshot.child("maxParticipants").getValue(Integer.class);
                 int max = maxParticipants != null ? maxParticipants : DEFAULT_MAX_PARTICIPANTS;
                 boolean alreadyJoined = snapshot.child("participants").child(currentUser.getUid()).exists();
@@ -154,20 +154,32 @@ public class JoinSessionActivity extends AppCompatActivity {
                                         String avatarId = userSnapshot.child("avatarId").getValue(String.class);
                                         if (TextUtils.isEmpty(avatarId)) avatarId = "Avatar Alpha";
 
-                                        Intent launchIntent = UnityBridge.createLaunchIntent(
-                                                JoinSessionActivity.this,
-                                                code,
-                                                uid,
-                                                false,
-                                                "",
-                                                avatarId
-                                        );
-                                        if (launchIntent != null) {
-                                            startActivity(launchIntent);
-                                        } else {
-                                            Toast.makeText(JoinSessionActivity.this, R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
-                                        }
-                                        finish();
+                                        final String selectedAvatar = avatarId;
+                                        Toast.makeText(JoinSessionActivity.this,
+                                                R.string.preparing_vr_classroom, Toast.LENGTH_SHORT).show();
+                                        UnityTokenProvider.requestToken(new UnityTokenProvider.Callback() {
+                                            @Override
+                                            public void onSuccess(@NonNull String customToken) {
+                                                Intent launchIntent = UnityBridge.createLaunchIntent(
+                                                        JoinSessionActivity.this, code, uid, false,
+                                                        "", selectedAvatar, customToken);
+                                                if (launchIntent != null) {
+                                                    startActivity(launchIntent);
+                                                    finish();
+                                                } else {
+                                                    Toast.makeText(JoinSessionActivity.this,
+                                                            R.string.error_unity_app_not_installed,
+                                                            Toast.LENGTH_LONG).show();
+                                                }
+                                            }
+
+                                            @Override
+                                            public void onFailure(@NonNull Exception error) {
+                                                Toast.makeText(JoinSessionActivity.this,
+                                                        R.string.unity_token_failed,
+                                                        Toast.LENGTH_LONG).show();
+                                            }
+                                        });
                                     } else {
                                         Toast.makeText(JoinSessionActivity.this, R.string.error_join_failed, Toast.LENGTH_LONG).show();
                                     }
@@ -190,6 +202,14 @@ public class JoinSessionActivity extends AppCompatActivity {
 
     private boolean isSessionActive(String status) {
         return TextUtils.isEmpty(status) || "active".equals(status) || "waiting".equals(status);
+    }
+
+    private long countActiveParticipants(DataSnapshot participants) {
+        long count = 0;
+        for (DataSnapshot participant : participants.getChildren()) {
+            if (!participant.child("leftAt").exists()) count++;
+        }
+        return count;
     }
 
     @Override

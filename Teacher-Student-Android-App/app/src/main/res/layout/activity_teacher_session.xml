@@ -40,7 +40,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Live Class"
+                android:text="@string/teacher_console_title"
                 android:textColor="@color/on_surface"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -49,7 +49,7 @@
                 android:id="@+id/tvRoomCode"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Code: ----"
+                android:text="@string/room_code_placeholder"
                 android:textColor="@color/primary"
                 android:textSize="12sp"
                 android:textStyle="bold" />
@@ -60,7 +60,7 @@
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="End Class"
+            android:text="@string/btn_end_class"
             android:textColor="@color/error"
             app:rippleColor="#40EF4444" />
     </LinearLayout>
@@ -97,14 +97,17 @@
                         android:layout_width="48dp"
                         android:layout_height="48dp"
                         android:alpha="0.5"
+                        android:contentDescription="@string/screen_share_icon_description"
                         android:src="@drawable/ic_screen_share"
                         app:tint="#FFFFFF" />
 
                     <TextView
+                        android:id="@+id/tvBroadcastStatus"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="Screen Sharing Inactive"
+                        android:gravity="center"
+                        android:text="@string/teacher_broadcast_connecting"
                         android:textColor="#9CA3AF"
                         android:textSize="14sp" />
                 </LinearLayout>
@@ -116,6 +119,39 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:padding="16dp">
+
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    app:cardBackgroundColor="@color/surface_variant"
+                    app:cardCornerRadius="14dp"
+                    app:strokeColor="@color/card_stroke"
+                    app:strokeWidth="1dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="14dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/teacher_teaching_mode_title"
+                            android:textColor="@color/primary"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="@string/teacher_teaching_mode_description"
+                            android:textColor="@color/text_hint"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
 
                 <TextView
                     android:id="@+id/tvTeacherSessionDetails"
@@ -140,7 +176,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="8dp"
                         android:layout_weight="1"
-                        android:text="Screen Share"
+                        android:text="@string/btn_start_screen_share"
                         app:icon="@drawable/ic_screen_share"
                         app:iconTint="@color/primary" />
 
@@ -151,7 +187,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
                         android:layout_weight="1"
-                        android:text="Whiteboard"
+                        android:text="@string/btn_open_whiteboard"
                         app:icon="@android:drawable/ic_menu_edit"
                         app:iconTint="@color/primary" />
                 </LinearLayout>
@@ -169,7 +205,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Copy Link"
+                        android:text="@string/btn_share_join_code"
                         android:textColor="@color/secondary" />
 
                     <com.google.android.material.button.MaterialButton
@@ -178,7 +214,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Attendance"
+                        android:text="@string/btn_attendance"
                         android:textColor="@color/secondary" />
                 </LinearLayout>
 
@@ -210,14 +246,14 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Participants" />
+                                android:text="@string/teacher_students_in_vr" />
 
                             <ImageButton
                                 android:id="@+id/btnRefreshParticipants"
                                 android:layout_width="32dp"
                                 android:layout_height="32dp"
                                 android:background="?attr/selectableItemBackgroundBorderless"
-                                android:contentDescription="Refresh"
+                                android:contentDescription="@string/refresh_participants_description"
                                 android:src="@android:drawable/ic_popup_sync"
                                 app:tint="@color/primary" />
                         </LinearLayout>
@@ -267,7 +303,7 @@
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="wrap_content"
                 android:layout_height="40dp"
-                android:text="🎙 Mic On"
+                android:text="@string/teacher_mic_on"
                 android:textAllCaps="false"
                 android:textColor="@color/on_surface"
                 android:textSize="12sp"
@@ -276,7 +312,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="My Mic"
+                android:text="@string/teacher_my_mic"
                 android:textColor="@color/text_hint"
                 android:textSize="10sp"
                 android:layout_marginTop="2dp" />
@@ -298,7 +334,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Mute All"
+                android:text="@string/teacher_mute_all"
                 android:textColor="@color/text_hint"
                 android:textSize="11sp" />
         </LinearLayout>

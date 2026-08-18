@@ -1,0 +1,26 @@
+[Licensing::Module] Trying to connect to existing licensing client channel...
+[Licensing::IpcConnector] Connection attempt to the License Client on channel: "LicenseClient-Ismail's Notebook" failed because channel doesn't exist; code: "0x80000002"
+[Licensing::Module] Successfully launched the LicensingClient (PId: 3560)
+[Licensing::IpcConnector] Successfully connected to the License Client on channel: "LicenseClient-Ismail's Notebook" at "2026-08-18T13:57:29.6354627Z"
+[Licensing::Client] Error: Code 10 while verifying Licensing Client signature (process Id: 3560, path: "C:/Program Files/Unity/Hub/Editor/2021.3.37f1/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client.exe")
+[Licensing::Module] Error: LicensingClient has failed validation; ignoring
+[Licensing::Client] Handshaking with LicensingClient:
+  Version:                 1.15.2+c95445e
+  Session Id:              172a02ed674e41cd91a1eb82a30f7e4a
+  Correlation Id:          4aa976bb15d149cb93db1b4bcb1a2b27
+  External correlation Id: 6090345239813685203
+  Machine Id:              w88oyCYssZqlYEaLYQNiVdk24II=
+[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-Ismail's Notebook" (connect: 2.94s, validation: 0.12s, handshake: 0.37s)
+[Licensing::IpcConnector] Successfully connected to the License Notification on channel: "LicenseClient-Ismail's Notebook-notifications" at "2026-08-18T13:57:30.1306618Z"
+[Licensing::Module] Connected to LicensingClient (PId: 3560, launch time: 0.01, total connection time: 3.44s)
+Entitlement-based licensing initiated
+[Licensing::Module] Error: Access token is unavailable; failed to update
+[Licensing::Client] Error: Code 500 while processing request (status: Unable to update licenses. Errors: TimeStamp validation failed,Token not found in cache)
+[Licensing::Client] Error: Code 500 while updating license in client (status: Unable to update licenses. Errors: TimeStamp validation failed,Token not found in cache)
+Built from '2021.3/staging' branch; Version is '2021.3.37f1 (3b6005ad5ad6) revision 3891205'; Using compiler version '192829333'; Build Type 'Release'
+OS: 'Windows 10  (10.0.19045) 64bit Professional' Language: 'en' Physical Memory: 12212 MB
+[Licensing::Client] Successfully resolved entitlements
+[Licensing::Module] Error: License is not active (com.unity.editor.headless). HasEntitlements will fail.
+BatchMode: 1, IsHumanControllingUs: 0, StartBugReporterOnCrash: 0, Is64bit: 1, IsPro: 0
+No valid Unity Editor license found. Please activate your license.
+Exiting without the bug reporter. Application will terminate with return code 1

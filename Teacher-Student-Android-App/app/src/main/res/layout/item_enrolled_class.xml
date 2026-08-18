@@ -72,6 +72,36 @@
                 android:textSize="14sp"
                 android:text="Teacher: -" />
 
+            <TextView
+                android:id="@+id/tvClassSubject"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textColor="@color/on_surface_variant"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/tvNextSchedule"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="@string/no_schedule"
+                android:textColor="@color/secondary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvLatestAnnouncement"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_depth_inset"
+                android:maxLines="3"
+                android:padding="10dp"
+                android:text="@string/no_announcement"
+                android:textColor="@color/on_surface"
+                android:textSize="13sp" />
+
             <!-- Enrolled Students Section — inset depth container -->
             <LinearLayout
                 android:layout_width="match_parent"
@@ -108,33 +138,6 @@
                     android:visibility="gone" />
             </LinearLayout>
 
-            <!-- Action buttons in a raised section -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="end"
-                android:layout_marginTop="12dp">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnEnrollStudent"
-                    style="@style/Widget.VRClassroom.NeonButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Enroll"
-                    android:backgroundTint="@color/green_action"
-                    app:icon="@drawable/ic_enroll" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnDeleteClass"
-                    style="@style/Widget.VRClassroom.NeonButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Delete"
-                    android:backgroundTint="@color/red_action"
-                    app:icon="@drawable/ic_delete_red"
-                    android:layout_marginStart="8dp" />
-            </LinearLayout>
         </LinearLayout>
 
         <!-- Join button (only shown when class is live) -->

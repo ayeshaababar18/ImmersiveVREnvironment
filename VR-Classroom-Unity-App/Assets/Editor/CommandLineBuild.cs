@@ -13,7 +13,7 @@ public static class CommandLineBuild
         Directory.CreateDirectory(outputDir);
 
         PlayerSettings.productName = "VR Scaniverse Environment";
-        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.cust.vrenvironment.scaniverse");
+        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.vrclassroom.unity3d");
         PlayerSettings.bundleVersion = "1.0";
         PlayerSettings.Android.bundleVersionCode = 10;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
@@ -49,7 +49,7 @@ public static class CommandLineBuild
         Directory.CreateDirectory(outputDir);
 
         PlayerSettings.productName = "VR Classroom Unity";
-        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.cust.vrenvironment");
+        PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.vrclassroom.unity3d");
         PlayerSettings.bundleVersion = "0.8";
         PlayerSettings.Android.bundleVersionCode = 8;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;

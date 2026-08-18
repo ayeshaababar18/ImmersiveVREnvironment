@@ -232,9 +232,9 @@ public class TeacherDashboardActivityTest {
     }
 
     @Test
-    public void verifyLaunchVrButtonExists() {
-        assertNotNull("Launch VR button should exist",
-                activity.findViewById(R.id.btnLaunchVr));
+    public void verifyTeacherClassManagementExists() {
+        assertNotNull("Teacher should be able to create persistent classes",
+                activity.findViewById(R.id.btnCreateClass));
     }
 
     @Test
@@ -252,19 +252,9 @@ public class TeacherDashboardActivityTest {
     }
 
     @Test
-    public void verifyLaunchVrWithoutCode_shouldShowError() {
-        // Act: Click Launch VR without generating a code
-        MaterialButton btnLaunchVr = activity.findViewById(R.id.btnLaunchVr);
-        if (btnLaunchVr != null && btnLaunchVr.getVisibility() == View.VISIBLE) {
-            btnLaunchVr.performClick();
-
-            // Assert: Should show error about no code generated
-            String latestToast = ShadowToast.getTextOfLatestToast();
-            if (latestToast != null) {
-                assertTrue("Error should mention generating a code first",
-                        latestToast.toLowerCase().contains("code")
-                        || latestToast.toLowerCase().contains("generate"));
-            }
-        }
+    public void verifyTeacherCanStartQuickSessionFrom2dDashboard() {
+        MaterialButton btnGenerateCode = activity.findViewById(R.id.btnGenerateCode);
+        assertNotNull("2D teacher dashboard should expose quick session creation",
+                btnGenerateCode);
     }
 }

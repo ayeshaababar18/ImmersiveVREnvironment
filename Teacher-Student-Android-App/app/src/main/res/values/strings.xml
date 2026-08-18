@@ -124,7 +124,6 @@
 
     <!-- ============== Intent Bridge & Mute All ============== -->
     <string name="switch_mute_all">Mute All Students</string>
-    <string name="btn_launch_vr">Launch VR Classroom</string>
     <string name="btn_end_session">End Session</string>
     <string name="error_no_code_generated">Please generate a room code first.</string>
     <string name="error_unity_app_not_installed">Unity VR App is not installed on this device!</string>
@@ -169,7 +168,7 @@
 
     <!-- ============== Teacher Dashboard Enhancements ============== -->
     <string name="btn_share_code">Share Code</string>
-    <string name="share_code_text">Join my VR Classroom using code: %1$s</string>
+    <string name="share_code_text">Join my VR Classroom using code %1$s. Open the student Android app, enter the code, then tap Enter VR Classroom.</string>
     <string name="btn_view_history">View History</string>
     <string name="title_previous_meetings">Previous Meetings</string>
     <string name="label_participants_count">%1$d Participants</string>
@@ -182,6 +181,7 @@
     <string name="btn_start_class_session">Start Session</string>
     <string name="dialog_create_class_title">Create New Class</string>
     <string name="dialog_create_class_hint">Class Name (e.g. Physics 101)</string>
+    <string name="dialog_class_subject_hint">Subject / Section (e.g. Physics • BSCS-8A)</string>
     <string name="dialog_enroll_student_title">Enroll Student</string>
     <string name="dialog_enroll_student_hint">Student Email Address</string>
     <string name="error_empty_class_name">Please enter a class name</string>
@@ -198,6 +198,22 @@
     <string name="label_students_enrolled">%1$d Enrolled</string>
     <string name="label_teacher_name">Teacher: %1$s</string>
     <string name="no_classes_found">No classes found</string>
+    <string name="error_class_access_denied">This is a private class session. Ask the teacher to enroll you first.</string>
+    <string name="btn_announcement">Announcement</string>
+    <string name="btn_schedule">Schedule</string>
+    <string name="dialog_announcement_title">Post Class Announcement</string>
+    <string name="dialog_announcement_hint">Message for enrolled students</string>
+    <string name="announcement_posted">Announcement posted</string>
+    <string name="dialog_schedule_title">Schedule Next Class</string>
+    <string name="dialog_schedule_hint">e.g. Monday 2:00 PM • Lab 3</string>
+    <string name="schedule_saved">Class schedule updated</string>
+    <string name="latest_announcement">Announcement: %1$s</string>
+    <string name="next_class_schedule">Next class: %1$s</string>
+    <string name="no_announcement">No announcements yet</string>
+    <string name="no_schedule">No upcoming class scheduled</string>
+    <string name="remove_student">Remove</string>
+    <string name="remove_student_confirm">Remove %1$s from this class?</string>
+    <string name="student_removed">Student removed from class</string>
 
     <!-- ============== Neon UI Additions ============== -->
     <string name="title_join_session">Join a Session</string>
@@ -215,4 +231,49 @@
     <!-- ============== Inline Password Errors (Login / Register) ============== -->
     <string name="error_login_failed_password">Incorrect email or password. Please try again.</string>
     <string name="error_register_failed_password">Could not create account. Please check your password and try again.</string>
+
+    <!-- ============== Teacher 2D Console / Student VR Scope ============== -->
+    <string name="teacher_console_title">Teacher Control Console</string>
+    <string name="teacher_teaching_mode_title">2D Teaching Mode</string>
+    <string name="teacher_teaching_mode_description">You teach from this Android console. Students attend inside the VR classroom and receive your live voice, shared screen, and whiteboard.</string>
+    <string name="teacher_broadcast_connecting">Connecting your classroom microphone…</string>
+    <string name="teacher_broadcast_mic_live">Class microphone live • students can hear you in VR</string>
+    <string name="teacher_broadcast_mic_muted">Class microphone muted</string>
+    <string name="teacher_broadcast_screen_live">Screen and microphone live on the VR projector</string>
+    <string name="teacher_broadcast_permission_needed">Microphone permission is required to teach this class.</string>
+    <string name="teacher_broadcast_error">Broadcast connection failed. Check internet access and restart the class console.</string>
+    <string name="teacher_microphone_permission_required">Allow microphone access so VR students can hear the teacher.</string>
+    <string name="teacher_mic_on">Mic On</string>
+    <string name="teacher_mic_off">Mic Off</string>
+    <string name="teacher_my_mic">Teacher Mic</string>
+    <string name="teacher_mute_all">Mute Students</string>
+    <string name="teacher_students_in_vr">Students in VR</string>
+    <string name="btn_start_screen_share">Share Screen</string>
+    <string name="btn_stop_screen_share">Stop Sharing</string>
+    <string name="btn_open_whiteboard">Whiteboard</string>
+    <string name="btn_share_join_code">Share Join Code</string>
+    <string name="btn_attendance">Attendance</string>
+    <string name="btn_end_class">End Class</string>
+    <string name="screen_share_starting">Starting screen share…</string>
+    <string name="screen_share_stopping">Stopping screen share…</string>
+    <string name="screen_share_waiting_permission">Waiting for screen permission…</string>
+    <string name="teacher_broadcast_start_failed">Could not start the classroom broadcast. Keep the app open, check microphone permission, and try again.</string>
+    <string name="screen_share_icon_description">Teacher screen sharing status</string>
+    <string name="refresh_participants_description">Refresh student roster</string>
+    <string name="room_code_placeholder">Room code: ------</string>
+    <string name="room_code_value">Room code: %1$s</string>
+
+    <string name="student_vr_lobby_title">Student VR Lobby</string>
+    <string name="student_waiting_for_teacher">Waiting for the teacher broadcast…</string>
+    <string name="student_teacher_audio_live">Teacher audio is live • enter the VR classroom</string>
+    <string name="student_teacher_screen_live">Teacher screen is live on the VR classroom projector</string>
+    <string name="student_vr_entry_help">Put the phone into your Cardboard viewer after Unity opens. Teacher controls remain in the Android app.</string>
+    <string name="student_count_placeholder">Students in room: --/--</string>
+    <string name="students_in_class">Students in Class</string>
+    <string name="student_removed_by_teacher">The teacher removed you from this class.</string>
+    <string name="btn_leave_class_short">Leave</string>
+    <string name="back_description">Back</string>
+    <string name="vr_classroom_icon_description">VR classroom</string>
+    <string name="preparing_vr_classroom">Preparing secure VR classroom…</string>
+    <string name="unity_token_failed">Could not securely open the VR classroom. Check your internet connection, sign in again, and retry.</string>
 </resources>

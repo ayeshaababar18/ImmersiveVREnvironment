@@ -45,7 +45,7 @@ public class TeacherDashboardActivity extends AppCompatActivity {
     private DatabaseReference mDatabase;
 
     private TextView tvWelcome, tvRoomCode, tvTeacherSessionDetails;
-    private MaterialButton btnGenerateCode, btnLaunchVr, btnEndSession, btnLogout, btnShareCode, btnViewHistory, btnEditProfile;
+    private MaterialButton btnGenerateCode, btnEndSession, btnLogout, btnShareCode, btnViewHistory, btnEditProfile;
     private android.widget.ImageButton btnRefreshParticipants;
     private SwitchMaterial switchMuteAll;
     private android.widget.LinearLayout llParticipants, llPreviousMeetings;
@@ -79,7 +79,6 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         tvRoomCode = findViewById(R.id.tvRoomCode);
         tvTeacherSessionDetails = findViewById(R.id.tvTeacherSessionDetails);
         btnGenerateCode = findViewById(R.id.btnGenerateCode);
-        btnLaunchVr = findViewById(R.id.btnLaunchVr);
         btnEndSession = findViewById(R.id.btnEndSession);
         switchMuteAll = findViewById(R.id.switchMuteAll);
         tvParticipantsLabel = findViewById(R.id.tvParticipantsLabel);
@@ -239,13 +238,24 @@ public class TeacherDashboardActivity extends AppCompatActivity {
     private void saveRoomCode(FirebaseUser currentUser, String roomCodeStr, String classId) {
         Map<String, Object> sessionData = new HashMap<>();
         sessionData.put("teacherId", currentUser.getUid());
+        String teacherName = currentUser.getDisplayName();
+        if (TextUtils.isEmpty(teacherName)) teacherName = currentUser.getEmail();
+        sessionData.put("teacherName", TextUtils.isEmpty(teacherName) ? "Teacher" : teacherName);
         sessionData.put("status", "active");
         sessionData.put("isMuted", false);
+        sessionData.put("teachingMode", "android_console");
+        sessionData.put("vrParticipantsOnly", true);
         sessionData.put("maxParticipants", MAX_PARTICIPANTS);
         sessionData.put("participantCount", 0);
         sessionData.put("participants", new HashMap<>());
         sessionData.put("createdAt", System.currentTimeMillis());
         sessionData.put("updatedAt", System.currentTimeMillis());
+        Map<String, Object> broadcastState = new HashMap<>();
+        broadcastState.put("online", false);
+        broadcastState.put("micMuted", false);
+        broadcastState.put("screenShareStarting", false);
+        broadcastState.put("screenSharing", false);
+        sessionData.put("broadcast", broadcastState);
         if (classId != null) {
             sessionData.put("classId", classId);
         }
@@ -280,33 +290,48 @@ public class TeacherDashboardActivity extends AppCompatActivity {
     }
 
     private void showCreateClassDialog() {
-        EditText input = new EditText(this);
-        input.setHint(R.string.dialog_create_class_hint);
-        input.setPadding(48, 32, 48, 16);
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(48, 24, 48, 8);
+        EditText nameInput = new EditText(this);
+        nameInput.setHint(R.string.dialog_create_class_hint);
+        EditText subjectInput = new EditText(this);
+        subjectInput.setHint(R.string.dialog_class_subject_hint);
+        form.addView(nameInput);
+        form.addView(subjectInput);
         new AlertDialog.Builder(this)
                 .setTitle(R.string.dialog_create_class_title)
-                .setView(input)
+                .setView(form)
                 .setPositiveButton(R.string.btn_create_class, (dialog, which) -> {
-                    String name = input.getText().toString().trim();
+                    String name = nameInput.getText().toString().trim();
+                    String subject = subjectInput.getText().toString().trim();
                     if (TextUtils.isEmpty(name)) {
                         Toast.makeText(this, R.string.error_empty_class_name, Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    createClass(name);
+                    createClass(name, subject);
                 })
                 .setNegativeButton(R.string.btn_cancel, null)
                 .show();
     }
 
-    private void createClass(String className) {
+    private void createClass(String className, String subject) {
         FirebaseUser user = mAuth.getCurrentUser();
         if (user == null) return;
+        saveNewClass(user, className, subject);
+    }
+
+    private void saveNewClass(FirebaseUser user, String className,
+                              String subject) {
         String classId = mDatabase.child("classes").push().getKey();
         if (classId == null) return;
 
         Map<String, Object> classData = new HashMap<>();
         classData.put("name", className);
+        classData.put("subject", TextUtils.isEmpty(subject) ? "General class" : subject);
         classData.put("teacherId", user.getUid());
+        classData.put("teacherName", TextUtils.isEmpty(user.getDisplayName())
+                ? user.getEmail() : user.getDisplayName());
         classData.put("createdAt", System.currentTimeMillis());
         classData.put("activeSessionCode", null);
         classData.put("status", "idle");
@@ -371,7 +396,12 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                         TextView tvName = card.findViewById(R.id.tvClassName);
                         TextView tvCount = card.findViewById(R.id.tvEnrolledCount);
                         TextView tvBadge = card.findViewById(R.id.tvClassStatusBadge);
+                        TextView tvSubject = card.findViewById(R.id.tvClassSubject);
+                        TextView tvSchedule = card.findViewById(R.id.tvNextSchedule);
+                        TextView tvAnnouncement = card.findViewById(R.id.tvLatestAnnouncement);
                         MaterialButton btnEnroll = card.findViewById(R.id.btnEnrollStudent);
+                        MaterialButton btnAnnouncement = card.findViewById(R.id.btnAnnouncement);
+                        MaterialButton btnSchedule = card.findViewById(R.id.btnScheduleClass);
                         MaterialButton btnStart = card.findViewById(R.id.btnStartSession);
                         MaterialButton btnEnd = card.findViewById(R.id.btnEndClassSession);
                         MaterialButton btnDelete = card.findViewById(R.id.btnDeleteClass);
@@ -382,6 +412,16 @@ public class TeacherDashboardActivity extends AppCompatActivity {
 
                         tvName.setText(name != null ? name : classId);
                         tvCount.setText(getString(R.string.label_students_enrolled, (int) enrolled));
+                        String subject = snap.child("subject").getValue(String.class);
+                        String nextSession = snap.child("nextSession").getValue(String.class);
+                        String announcement = snap.child("announcement").getValue(String.class);
+                        tvSubject.setText(TextUtils.isEmpty(subject) ? "General class" : subject);
+                        tvSchedule.setText(TextUtils.isEmpty(nextSession)
+                                ? getString(R.string.no_schedule)
+                                : getString(R.string.next_class_schedule, nextSession));
+                        tvAnnouncement.setText(TextUtils.isEmpty(announcement)
+                                ? getString(R.string.no_announcement)
+                                : getString(R.string.latest_announcement, announcement));
 
                         boolean isLive = "in_session".equals(status);
                         tvBadge.setText(isLive ? R.string.status_in_session : R.string.status_idle);
@@ -431,12 +471,15 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                         btnEdit.setOnClickListener(v -> showEditClassDialog(classId, name));
 
                         btnEnroll.setOnClickListener(v -> showEnrollStudentDialog(classId));
+                        btnAnnouncement.setOnClickListener(v -> showAnnouncementDialog(classId));
+                        btnSchedule.setOnClickListener(v -> showScheduleDialog(classId));
                         rosterToggle.setOnClickListener(v -> {
                             boolean expanding = rosterList.getVisibility() != View.VISIBLE;
                             rosterList.setVisibility(expanding ? View.VISIBLE : View.GONE);
                             expandArrow.setRotation(expanding ? 180f : 0f);
                             if (expanding) {
-                                loadEnrolledStudentRoster(snap.child("enrolledStudents"), rosterList);
+                                loadEnrolledStudentRoster(classId,
+                                        snap.child("enrolledStudents"), rosterList);
                             }
                         });
 
@@ -523,7 +566,73 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                         Toast.makeText(this, "Failed to update class: " + e.getMessage(), Toast.LENGTH_SHORT).show());
     }
 
-    private void loadEnrolledStudentRoster(DataSnapshot enrolledSnapshot, LinearLayout rosterList) {
+    private void showAnnouncementDialog(String classId) {
+        EditText input = new EditText(this);
+        input.setHint(R.string.dialog_announcement_hint);
+        input.setMinLines(3);
+        input.setMaxLines(6);
+        input.setPadding(48, 24, 48, 16);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.dialog_announcement_title)
+                .setView(input)
+                .setPositiveButton("Post", (dialog, which) -> {
+                    String message = input.getText().toString().trim();
+                    if (TextUtils.isEmpty(message)) return;
+                    FirebaseUser teacher = mAuth.getCurrentUser();
+                    String announcementId = mDatabase.child("classes").child(classId)
+                            .child("announcements").push().getKey();
+                    if (announcementId == null) return;
+                    long now = System.currentTimeMillis();
+                    Map<String, Object> historyEntry = new HashMap<>();
+                    historyEntry.put("message", message);
+                    historyEntry.put("createdAt", now);
+                    historyEntry.put("authorId", teacher != null ? teacher.getUid() : "");
+                    Map<String, Object> updates = new HashMap<>();
+                    updates.put("classes/" + classId + "/announcement", message);
+                    updates.put("classes/" + classId + "/announcementAt", now);
+                    updates.put("classes/" + classId + "/announcements/"
+                            + announcementId, historyEntry);
+                    mDatabase.updateChildren(updates)
+                            .addOnSuccessListener(unused -> {
+                                Toast.makeText(this, R.string.announcement_posted,
+                                        Toast.LENGTH_SHORT).show();
+                                loadTeacherClasses();
+                            })
+                            .addOnFailureListener(error -> Toast.makeText(this,
+                                    R.string.error_db, Toast.LENGTH_SHORT).show());
+                })
+                .setNegativeButton(R.string.btn_cancel, null)
+                .show();
+    }
+
+    private void showScheduleDialog(String classId) {
+        EditText input = new EditText(this);
+        input.setHint(R.string.dialog_schedule_hint);
+        input.setPadding(48, 24, 48, 16);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.dialog_schedule_title)
+                .setView(input)
+                .setPositiveButton("Save", (dialog, which) -> {
+                    String schedule = input.getText().toString().trim();
+                    if (TextUtils.isEmpty(schedule)) return;
+                    Map<String, Object> updates = new HashMap<>();
+                    updates.put("nextSession", schedule);
+                    updates.put("scheduleUpdatedAt", System.currentTimeMillis());
+                    mDatabase.child("classes").child(classId).updateChildren(updates)
+                            .addOnSuccessListener(unused -> {
+                                Toast.makeText(this, R.string.schedule_saved,
+                                        Toast.LENGTH_SHORT).show();
+                                loadTeacherClasses();
+                            })
+                            .addOnFailureListener(error -> Toast.makeText(this,
+                                    R.string.error_db, Toast.LENGTH_SHORT).show());
+                })
+                .setNegativeButton(R.string.btn_cancel, null)
+                .show();
+    }
+
+    private void loadEnrolledStudentRoster(String classId, DataSnapshot enrolledSnapshot,
+                                           LinearLayout rosterList) {
         rosterList.removeAllViews();
         if (!enrolledSnapshot.hasChildren()) {
             addRosterMessage(rosterList, "No students enrolled yet");
@@ -566,7 +675,7 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                         studentLabel = email;
                     }
                 }
-                addRosterStudent(rosterList, studentLabel);
+                addRosterStudent(classId, studentIds.get(i), rosterList, studentLabel);
             }
         });
     }
@@ -580,13 +689,43 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         rosterList.addView(text);
     }
 
-    private void addRosterStudent(LinearLayout rosterList, String studentLabel) {
+    private void addRosterStudent(String classId, String studentId,
+                                  LinearLayout rosterList, String studentLabel) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         TextView text = new TextView(this);
+        text.setLayoutParams(new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         text.setText("\u2022 " + studentLabel);
         text.setTextSize(14f);
         text.setTextColor(getResources().getColor(R.color.on_background));
         text.setPadding(8, 10, 8, 10);
-        rosterList.addView(text);
+        MaterialButton remove = new MaterialButton(this);
+        remove.setText(R.string.remove_student);
+        remove.setTextSize(11f);
+        String displayLabel = studentLabel;
+        remove.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle(R.string.remove_student)
+                .setMessage(getString(R.string.remove_student_confirm, displayLabel))
+                .setPositiveButton(R.string.remove_student,
+                        (dialog, which) -> removeStudentFromClass(classId, studentId))
+                .setNegativeButton(R.string.btn_cancel, null)
+                .show());
+        row.addView(text);
+        row.addView(remove);
+        rosterList.addView(row);
+    }
+
+    private void removeStudentFromClass(String classId, String studentId) {
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("classes/" + classId + "/enrolledStudents/" + studentId, null);
+        updates.put("enrollments/" + studentId + "/" + classId, null);
+        mDatabase.updateChildren(updates)
+                .addOnSuccessListener(unused -> Toast.makeText(this,
+                        R.string.student_removed, Toast.LENGTH_SHORT).show())
+                .addOnFailureListener(error -> Toast.makeText(this,
+                        R.string.error_db, Toast.LENGTH_SHORT).show());
     }
 
     private void confirmDeleteClass(String classId, String className) {
@@ -602,15 +741,14 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         FirebaseUser user = mAuth.getCurrentUser();
         if (user == null) return;
 
-        mDatabase.child("classes").child(classId).child("enrolledStudents")
+        mDatabase.child("classes").child(classId)
                 .addListenerForSingleValueEvent(new ValueEventListener() {
                     @Override
                     public void onDataChange(@NonNull DataSnapshot snapshot) {
                         Map<String, Object> updates = new HashMap<>();
                         updates.put("classes/" + classId, null);
                         updates.put("users/" + user.getUid() + "/classes/" + classId, null);
-
-                        for (DataSnapshot studentSnap : snapshot.getChildren()) {
+                        for (DataSnapshot studentSnap : snapshot.child("enrolledStudents").getChildren()) {
                             String studentUid = studentSnap.getKey();
                             updates.put("enrollments/" + studentUid + "/" + classId, null);
                         }
@@ -669,22 +807,36 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                                 return;
                             }
                             
-                            // Step 1: Write to classes enrolledStudents
-                            mDatabase.child("classes").child(classId).child("enrolledStudents").child(studentUid).setValue(true)
-                                    .addOnSuccessListener(unused -> {
-                                        // Step 2: Write to student enrollments
-                                        mDatabase.child("enrollments").child(studentUid).child(classId).setValue(true)
-                                                .addOnSuccessListener(u -> {
-                                                    Toast.makeText(TeacherDashboardActivity.this, R.string.student_enrolled_success, Toast.LENGTH_SHORT).show();
+                            mDatabase.child("classes").child(classId).child("enrolledStudents")
+                                    .child(studentUid).get()
+                                    .addOnSuccessListener(existing -> {
+                                        if (existing.exists()) {
+                                            Toast.makeText(TeacherDashboardActivity.this,
+                                                    R.string.error_already_enrolled,
+                                                    Toast.LENGTH_SHORT).show();
+                                            return;
+                                        }
+                                        Map<String, Object> updates = new HashMap<>();
+                                        updates.put("classes/" + classId + "/enrolledStudents/"
+                                                + studentUid + "/enrolledAt", System.currentTimeMillis());
+                                        updates.put("classes/" + classId + "/enrolledStudents/"
+                                                + studentUid + "/source", "teacher");
+                                        updates.put("enrollments/" + studentUid + "/" + classId, true);
+                                        mDatabase.updateChildren(updates)
+                                                .addOnSuccessListener(unused -> {
+                                                    Toast.makeText(TeacherDashboardActivity.this,
+                                                            R.string.student_enrolled_success,
+                                                            Toast.LENGTH_SHORT).show();
                                                     loadTeacherClasses();
                                                 })
-                                                .addOnFailureListener(e -> {
-                                                    Toast.makeText(TeacherDashboardActivity.this, "Failed student enrollment: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                                                });
+                                                .addOnFailureListener(error -> Toast.makeText(
+                                                        TeacherDashboardActivity.this,
+                                                        "Enrollment failed: " + error.getMessage(),
+                                                        Toast.LENGTH_SHORT).show());
                                     })
-                                    .addOnFailureListener(e -> {
-                                        Toast.makeText(TeacherDashboardActivity.this, "Failed class enrollment: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                                    });
+                                    .addOnFailureListener(error -> Toast.makeText(
+                                            TeacherDashboardActivity.this,
+                                            R.string.error_db, Toast.LENGTH_SHORT).show());
                             return;
                         }
                     }

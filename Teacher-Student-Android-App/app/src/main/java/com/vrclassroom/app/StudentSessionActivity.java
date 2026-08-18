@@ -41,6 +41,7 @@ public class StudentSessionActivity extends AppCompatActivity {
     private TextView tvConnectedTeacher;
     private TextView tvMuteStatus;
     private TextView tvStudentSessionDetails;
+    private TextView tvTeacherBroadcastStatus;
     private MaterialButton btnToggleMic;
     private MaterialButton btnRaiseHand;
     private MaterialButton btnEnterVrClassroom;
@@ -83,6 +84,7 @@ public class StudentSessionActivity extends AppCompatActivity {
         tvConnectedTeacher = findViewById(R.id.tvConnectedTeacher);
         tvMuteStatus = findViewById(R.id.tvMuteStatus);
         tvStudentSessionDetails = findViewById(R.id.tvStudentSessionDetails);
+        tvTeacherBroadcastStatus = findViewById(R.id.tvTeacherBroadcastStatus);
         btnToggleMic = findViewById(R.id.btnToggleMic);
         btnRaiseHand = findViewById(R.id.btnRaiseHand);
         btnEnterVrClassroom = findViewById(R.id.btnEnterVrClassroom);
@@ -91,9 +93,9 @@ public class StudentSessionActivity extends AppCompatActivity {
         llStudentParticipants = findViewById(R.id.llStudentParticipants);
         llParticipantsContainer = findViewById(R.id.llParticipantsContainer);
 
-        tvRoomCode.setText(roomCode);
+        tvRoomCode.setText(getString(R.string.room_code_value, roomCode));
         if (!TextUtils.isEmpty(teacherName)) {
-            tvConnectedTeacher.setText("Teacher: " + teacherName);
+            tvConnectedTeacher.setText(getString(R.string.label_teacher_name, teacherName));
         }
 
         // Listeners
@@ -129,6 +131,13 @@ public class StudentSessionActivity extends AppCompatActivity {
 
                 Boolean globalMuted = snapshot.child("isMuted").getValue(Boolean.class);
                 DataSnapshot participantSnapshot = snapshot.child("participants").child(currentUser.getUid());
+
+                if (Boolean.TRUE.equals(participantSnapshot.child("kicked").getValue(Boolean.class))) {
+                    Toast.makeText(StudentSessionActivity.this, R.string.student_removed_by_teacher, Toast.LENGTH_LONG).show();
+                    leaveCurrentRoomLocal();
+                    finish();
+                    return;
+                }
 
                 if (participantSnapshot.exists()) {
                     Boolean individualMuted = participantSnapshot.child("isMuted").getValue(Boolean.class);
@@ -166,6 +175,20 @@ public class StudentSessionActivity extends AppCompatActivity {
                     lastDisplayedMuteState = effectiveMuted;
                 }
 
+                if (TextUtils.isEmpty(teacherName)) {
+                    teacherName = snapshot.child("teacherName").getValue(String.class);
+                    if (!TextUtils.isEmpty(teacherName)) {
+                        tvConnectedTeacher.setText(getString(R.string.label_teacher_name, teacherName));
+                    }
+                }
+
+                DataSnapshot broadcast = snapshot.child("broadcast");
+                boolean teacherOnline = Boolean.TRUE.equals(broadcast.child("online").getValue(Boolean.class));
+                boolean teacherSharing = Boolean.TRUE.equals(broadcast.child("screenSharing").getValue(Boolean.class));
+                tvTeacherBroadcastStatus.setText(teacherSharing
+                        ? R.string.student_teacher_screen_live
+                        : (teacherOnline ? R.string.student_teacher_audio_live : R.string.student_waiting_for_teacher));
+
                 btnEnterVrClassroom.setEnabled(true);
                 btnRaiseHand.setEnabled(true);
 
@@ -188,7 +211,7 @@ public class StudentSessionActivity extends AppCompatActivity {
     private void updateStudentSessionDetails(DataSnapshot snapshot) {
         Integer maxParticipants = snapshot.child("maxParticipants").getValue(Integer.class);
         int max = maxParticipants != null ? maxParticipants : DEFAULT_MAX_PARTICIPANTS;
-        long participantCount = snapshot.child("participants").getChildrenCount();
+        long participantCount = countActiveParticipants(snapshot.child("participants"));
         tvStudentSessionDetails.setText(getString(
                 R.string.session_details_student,
                 roomCode,
@@ -197,12 +220,20 @@ public class StudentSessionActivity extends AppCompatActivity {
                 max));
     }
 
+    private long countActiveParticipants(DataSnapshot participants) {
+        long count = 0;
+        for (DataSnapshot participant : participants.getChildren()) {
+            if (!participant.child("leftAt").exists()) count++;
+        }
+        return count;
+    }
+
     private void updateStudentParticipants(DataSnapshot sessionSnapshot) {
         if (llStudentParticipants == null || tvStudentParticipantsLabel == null) return;
         llStudentParticipants.removeAllViews();
         DataSnapshot participants = sessionSnapshot.child("participants");
         if (llParticipantsContainer != null) llParticipantsContainer.setVisibility(View.VISIBLE);
-        if (!participants.hasChildren()) {
+        if (countActiveParticipants(participants) == 0) {
             TextView empty = new TextView(this);
             empty.setText(R.string.participant_roster_empty);
             empty.setTextColor(getResources().getColor(R.color.text_hint));
@@ -293,20 +324,33 @@ public class StudentSessionActivity extends AppCompatActivity {
         mDatabase.child("users").child(currentUser.getUid()).child("avatarId").get().addOnSuccessListener(snapshot -> {
             String avatarId = snapshot.getValue(String.class);
             if (TextUtils.isEmpty(avatarId)) avatarId = "Avatar Alpha";
+            final String selectedAvatar = avatarId;
+            btnEnterVrClassroom.setEnabled(false);
+            btnEnterVrClassroom.setText(R.string.preparing_vr_classroom);
+            UnityTokenProvider.requestToken(new UnityTokenProvider.Callback() {
+                @Override
+                public void onSuccess(@androidx.annotation.NonNull String customToken) {
+                    btnEnterVrClassroom.setEnabled(true);
+                    btnEnterVrClassroom.setText(R.string.btn_enter_vr_classroom);
+                    Intent launchIntent = UnityBridge.createLaunchIntent(
+                            StudentSessionActivity.this, roomCode, currentUser.getUid(), false,
+                            teacherName, selectedAvatar, customToken);
+                    if (launchIntent != null) {
+                        startActivity(launchIntent);
+                    } else {
+                        Toast.makeText(StudentSessionActivity.this,
+                                R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
+                    }
+                }
 
-            Intent launchIntent = UnityBridge.createLaunchIntent(
-                    this,
-                    roomCode,
-                    currentUser.getUid(),
-                    false,
-                    teacherName,
-                    avatarId
-            );
-            if (launchIntent != null) {
-                startActivity(launchIntent);
-            } else {
-                Toast.makeText(this, R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
-            }
+                @Override
+                public void onFailure(@androidx.annotation.NonNull Exception error) {
+                    btnEnterVrClassroom.setEnabled(true);
+                    btnEnterVrClassroom.setText(R.string.btn_enter_vr_classroom);
+                    Toast.makeText(StudentSessionActivity.this,
+                            R.string.unity_token_failed, Toast.LENGTH_LONG).show();
+                }
+            });
         });
     }
 

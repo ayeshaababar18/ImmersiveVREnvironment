@@ -237,7 +237,7 @@ public class StudentHomeActivity extends AppCompatActivity {
                             return;
                         }
 
-                        long participantCount = snapshot.child("participants").getChildrenCount();
+                        long participantCount = countActiveParticipants(snapshot.child("participants"));
                         Integer maxParticipants = snapshot.child("maxParticipants").getValue(Integer.class);
                         int max = maxParticipants != null ? maxParticipants : DEFAULT_MAX_PARTICIPANTS;
                         FirebaseUser currentUser = mAuth.getCurrentUser();
@@ -257,40 +257,29 @@ public class StudentHomeActivity extends AppCompatActivity {
                             return;
                         }
 
-                        mDatabase.child("users").child(teacherId)
-                                .addListenerForSingleValueEvent(new ValueEventListener() {
-                                    @Override
-                                    public void onDataChange(@NonNull DataSnapshot teacherSnapshot) {
-                                        showLoading(false);
-                                        currentRoomCode = roomCode;
-
-                                        String teacherName = teacherSnapshot.child("fullName").getValue(String.class);
-                                        if (TextUtils.isEmpty(teacherName)) {
-                                            teacherName = teacherSnapshot.child("displayName").getValue(String.class);
+                        String classId = snapshot.child("classId").getValue(String.class);
+                        if (!TextUtils.isEmpty(classId) && currentUser != null) {
+                            mDatabase.child("classes").child(classId).child("enrolledStudents")
+                                    .child(currentUser.getUid()).get()
+                                    .addOnSuccessListener(enrollment -> {
+                                        if (!enrollment.exists()) {
+                                            showLoading(false);
+                                            clearVerifiedRoomUi();
+                                            Toast.makeText(StudentHomeActivity.this,
+                                                    R.string.error_class_access_denied,
+                                                    Toast.LENGTH_LONG).show();
+                                            return;
                                         }
-                                        if (TextUtils.isEmpty(teacherName)) {
-                                            teacherName = teacherSnapshot.child("email").getValue(String.class);
-                                        }
-                                        if (TextUtils.isEmpty(teacherName)) {
-                                            teacherName = getString(R.string.teacher_dashboard_title);
-                                        }
-
-                                        currentTeacherName = teacherName;
-
-                                        rememberSession(roomCode);
-
-                                        // Automatically join the student as a participant
-                                        autoJoinAsParticipant(roomCode);
-                                    }
-
-                                    @Override
-                                    public void onCancelled(@NonNull DatabaseError error) {
+                                        continueVerifiedSession(roomCode, teacherId);
+                                    })
+                                    .addOnFailureListener(error -> {
                                         showLoading(false);
                                         Toast.makeText(StudentHomeActivity.this,
-                                                getString(R.string.error_db),
-                                                Toast.LENGTH_SHORT).show();
-                                    }
-                                });
+                                                R.string.error_db, Toast.LENGTH_SHORT).show();
+                                    });
+                        } else {
+                            continueVerifiedSession(roomCode, teacherId);
+                        }
                     }
 
                     @Override
@@ -299,6 +288,39 @@ public class StudentHomeActivity extends AppCompatActivity {
                         Toast.makeText(StudentHomeActivity.this,
                                 getString(R.string.error_db),
                                 Toast.LENGTH_SHORT).show();
+                    }
+                });
+    }
+
+    private void continueVerifiedSession(String roomCode, String teacherId) {
+        mDatabase.child("users").child(teacherId)
+                .addListenerForSingleValueEvent(new ValueEventListener() {
+                    @Override
+                    public void onDataChange(@NonNull DataSnapshot teacherSnapshot) {
+                        showLoading(false);
+                        currentRoomCode = roomCode;
+
+                        String teacherName = teacherSnapshot.child("fullName").getValue(String.class);
+                        if (TextUtils.isEmpty(teacherName)) {
+                            teacherName = teacherSnapshot.child("displayName").getValue(String.class);
+                        }
+                        if (TextUtils.isEmpty(teacherName)) {
+                            teacherName = teacherSnapshot.child("email").getValue(String.class);
+                        }
+                        if (TextUtils.isEmpty(teacherName)) {
+                            teacherName = getString(R.string.teacher_dashboard_title);
+                        }
+
+                        currentTeacherName = teacherName;
+                        rememberSession(roomCode);
+                        autoJoinAsParticipant(roomCode);
+                    }
+
+                    @Override
+                    public void onCancelled(@NonNull DatabaseError error) {
+                        showLoading(false);
+                        Toast.makeText(StudentHomeActivity.this,
+                                getString(R.string.error_db), Toast.LENGTH_SHORT).show();
                     }
                 });
     }
@@ -446,24 +468,36 @@ public class StudentHomeActivity extends AppCompatActivity {
         mDatabase.child("users").child(uid).child("avatarId").get().addOnSuccessListener(snapshot -> {
             String avatarId = snapshot.getValue(String.class);
             if (TextUtils.isEmpty(avatarId)) avatarId = "Avatar Alpha";
+            requestTokenAndLaunchUnity(uid, avatarId);
+        }).addOnFailureListener(e -> requestTokenAndLaunchUnity(uid, "Avatar Alpha"));
+    }
 
-            Intent launchIntent = UnityBridge.createLaunchIntent(
-                    this,
-                    currentRoomCode,
-                    uid,
-                    false,
-                    currentTeacherName,
-                    avatarId
-            );
-            if (launchIntent != null) {
-                startActivity(launchIntent);
-            } else {
-                Toast.makeText(this, R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
+    private void requestTokenAndLaunchUnity(String uid, String avatarId) {
+        btnEnterVrClassroom.setEnabled(false);
+        btnEnterVrClassroom.setText(R.string.preparing_vr_classroom);
+        UnityTokenProvider.requestToken(new UnityTokenProvider.Callback() {
+            @Override
+            public void onSuccess(@NonNull String customToken) {
+                btnEnterVrClassroom.setEnabled(true);
+                btnEnterVrClassroom.setText(R.string.btn_enter_vr_classroom);
+                Intent launchIntent = UnityBridge.createLaunchIntent(
+                        StudentHomeActivity.this, currentRoomCode, uid, false,
+                        currentTeacherName, avatarId, customToken);
+                if (launchIntent != null) {
+                    startActivity(launchIntent);
+                } else {
+                    Toast.makeText(StudentHomeActivity.this,
+                            R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
+                }
             }
-        }).addOnFailureListener(e -> {
-            // Fallback just in case
-            Intent launchIntent = UnityBridge.createLaunchIntent(this, currentRoomCode, uid, false, currentTeacherName, "Avatar Alpha");
-            if (launchIntent != null) startActivity(launchIntent);
+
+            @Override
+            public void onFailure(@NonNull Exception error) {
+                btnEnterVrClassroom.setEnabled(true);
+                btnEnterVrClassroom.setText(R.string.btn_enter_vr_classroom);
+                Toast.makeText(StudentHomeActivity.this,
+                        R.string.unity_token_failed, Toast.LENGTH_LONG).show();
+            }
         });
     }
 
@@ -700,7 +734,7 @@ public class StudentHomeActivity extends AppCompatActivity {
         if (tvStudentSessionDetails == null || TextUtils.isEmpty(currentRoomCode)) return;
         Integer maxParticipants = snapshot.child("maxParticipants").getValue(Integer.class);
         int max = maxParticipants != null ? maxParticipants : DEFAULT_MAX_PARTICIPANTS;
-        long participantCount = snapshot.child("participants").getChildrenCount();
+        long participantCount = countActiveParticipants(snapshot.child("participants"));
         tvStudentSessionDetails.setVisibility(View.VISIBLE);
         tvStudentSessionDetails.setText(getString(
                 R.string.session_details_student,
@@ -839,13 +873,14 @@ public class StudentHomeActivity extends AppCompatActivity {
                 TextView tvName = card.findViewById(R.id.tvClassName);
                 TextView tvBadge = card.findViewById(R.id.tvClassStatusBadge);
                 TextView tvTeacher = card.findViewById(R.id.tvTeacherName);
+                TextView tvSubject = card.findViewById(R.id.tvClassSubject);
+                TextView tvSchedule = card.findViewById(R.id.tvNextSchedule);
+                TextView tvAnnouncement = card.findViewById(R.id.tvLatestAnnouncement);
                 MaterialButton btnJoin = card.findViewById(R.id.btnJoinClass);
                 
                 // New UI elements
                 View llClassDetails = card.findViewById(R.id.llClassDetails);
                 androidx.recyclerview.widget.RecyclerView rvStudentList = card.findViewById(R.id.rvStudentList);
-                MaterialButton btnDeleteClass = card.findViewById(R.id.btnDeleteClass);
-                MaterialButton btnEnrollStudent = card.findViewById(R.id.btnEnrollStudent);
                 
                 // Set initial expanded state
                 boolean expanded = classExpanded.getOrDefault(classId, false);
@@ -867,6 +902,16 @@ public class StudentHomeActivity extends AppCompatActivity {
                 card.setOnClickListener(toggleListener);
 
                 tvName.setText(name != null ? name : classId);
+                String subject = snap.child("subject").getValue(String.class);
+                String schedule = snap.child("nextSession").getValue(String.class);
+                String announcement = snap.child("announcement").getValue(String.class);
+                tvSubject.setText(!TextUtils.isEmpty(subject) ? subject : "General class");
+                tvSchedule.setText(!TextUtils.isEmpty(schedule)
+                        ? getString(R.string.next_class_schedule, schedule)
+                        : getString(R.string.no_schedule));
+                tvAnnouncement.setText(!TextUtils.isEmpty(announcement)
+                        ? getString(R.string.latest_announcement, announcement)
+                        : getString(R.string.no_announcement));
                 tvBadge.setText(isLive ? R.string.status_in_session : R.string.status_idle);
                 tvBadge.setTextColor(getResources().getColor(isLive ? R.color.color_live : R.color.color_idle));
 
@@ -927,10 +972,6 @@ public class StudentHomeActivity extends AppCompatActivity {
                             public void onCancelled(@NonNull DatabaseError databaseError) {}
                         });
                         
-                btnDeleteClass.setOnClickListener(v -> unenrollFromClass(classId));
-                // In student view, "Enroll" could mean manual code enroll again, but they're already in this class.
-                // We'll hide it for students if they're already enrolled.
-                btnEnrollStudent.setVisibility(View.GONE);
 
                 if (isLive && !TextUtils.isEmpty(sessionCode)) {
                     btnJoin.setVisibility(View.VISIBLE);
@@ -963,24 +1004,6 @@ public class StudentHomeActivity extends AppCompatActivity {
             etRoomCode.setText(sessionCode);
             verifyRoomCode();
         }
-    }
-
-    private void unenrollFromClass(String classId) {
-        FirebaseUser currentUser = mAuth.getCurrentUser();
-        if (currentUser == null) return;
-        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("Unenroll from Class")
-            .setMessage("Are you sure you want to unenroll from this class?")
-            .setPositiveButton("Unenroll", (dialog, which) -> {
-                mDatabase.child("enrollments").child(currentUser.getUid()).child(classId).removeValue()
-                    .addOnSuccessListener(aVoid -> {
-                        Toast.makeText(this, "Unenrolled successfully", Toast.LENGTH_SHORT).show();
-                        // Also remove student from class roster
-                        mDatabase.child("classes").child(classId).child("students").child(currentUser.getUid()).removeValue();
-                    });
-            })
-            .setNegativeButton("Cancel", null)
-            .show();
     }
 
     private void detachClassListeners() {
@@ -1054,5 +1077,13 @@ public class StudentHomeActivity extends AppCompatActivity {
                 etRoomCode.setText("");
             }
         }
+    }
+
+    private long countActiveParticipants(DataSnapshot participants) {
+        long count = 0;
+        for (DataSnapshot participant : participants.getChildren()) {
+            if (!participant.child("leftAt").exists()) count++;
+        }
+        return count;
     }
 }

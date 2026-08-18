@@ -18,7 +18,6 @@ namespace ImmersiveVREnvironment.Network
         
         private string _currentRoomName;
         private bool _isReconnecting = false;
-        private bool _isTeacher = false;
 
         private void Awake()
         {
@@ -40,7 +39,6 @@ namespace ImmersiveVREnvironment.Network
 
             // Automatically connect using the room code from the Android Intent
             string roomCode = AndroidIntentReceiver.SharedRoomCode;
-            bool isTeacher = AndroidIntentReceiver.SharedIsTeacher;
             
             // If the room code is empty (e.g. testing in Editor without Intent fallback), use a default
             if (string.IsNullOrEmpty(roomCode))
@@ -48,10 +46,10 @@ namespace ImmersiveVREnvironment.Network
                 roomCode = "DEFAULT_ROOM";
             }
             
-            StartGame(roomCode, isTeacher);
+            StartGame(roomCode);
         }
 
-        public async void StartGame(string roomName, bool isTeacher)
+        public async void StartGame(string roomName)
         {
             try
             {
@@ -67,19 +65,20 @@ namespace ImmersiveVREnvironment.Network
                 }
 
                 _currentRoomName = roomName;
-                _isTeacher = isTeacher;
-
                 var sceneManager = gameObject.GetComponent<NetworkSceneManagerDefault>();
                 if (sceneManager == null)
                 {
                     sceneManager = gameObject.AddComponent<NetworkSceneManagerDefault>();
                 }
                 
-                // Start or join (creates a new session if it doesn't exist)
+                // The teacher remains in the native Android control console and
+                // never acts as a Fusion host. Shared mode lets the first student
+                // create the room and every later student join the same VR space.
                 var result = await _runner.StartGame(new StartGameArgs()
                 {
-                    GameMode = isTeacher ? GameMode.Host : GameMode.Client,
+                    GameMode = GameMode.Shared,
                     SessionName = roomName,
+                    PlayerCount = 30,
                     Scene = SceneRef.FromIndex(SceneManager.GetActiveScene().buildIndex),
                     SceneManager = sceneManager
                 });
@@ -121,12 +120,14 @@ namespace ImmersiveVREnvironment.Network
             }
 
             Debug.Log("Attempting auto-reconnect to session: " + _currentRoomName);
-            StartGame(_currentRoomName, _isTeacher); 
+            StartGame(_currentRoomName);
         }
 
         public void OnPlayerJoined(NetworkRunner runner, PlayerRef player) 
         { 
-            if (runner.IsServer)
+            // In Shared mode each device owns and spawns its own avatar. This
+            // removes the old dependency on a teacher-hosted Unity instance.
+            if (player == runner.LocalPlayer)
             {
                 try
                 {

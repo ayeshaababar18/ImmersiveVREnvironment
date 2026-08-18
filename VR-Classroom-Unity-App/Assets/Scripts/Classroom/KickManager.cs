@@ -1,7 +1,6 @@
 using Fusion;
 using ImmersiveVREnvironment.Network;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace ImmersiveVREnvironment.Classroom
 {
@@ -14,8 +13,6 @@ namespace ImmersiveVREnvironment.Classroom
     /// </summary>
     public sealed class KickManager : MonoBehaviour
     {
-        private const string MainMenuScene = "MainMenu";
-
         private static bool _created;
         private bool _isProcessingKick;
 
@@ -36,6 +33,11 @@ namespace ImmersiveVREnvironment.Classroom
         }
 
         private void Start()
+        {
+            FirebaseUnityBootstrap.RunWhenReady(InitializeFirebaseListeners);
+        }
+
+        private void InitializeFirebaseListeners()
         {
             AndroidIntentReceiver.ReadIntent();
 
@@ -101,7 +103,7 @@ namespace ImmersiveVREnvironment.Classroom
             UnityMainThreadDispatcher.Instance().Enqueue(() =>
             {
                 ActivateNotification("KickNotificationCanvas");
-                Invoke(nameof(LoadMainMenu), 2f);
+                Invoke(nameof(ExitVrApplication), 2f);
             });
         }
 
@@ -121,7 +123,7 @@ namespace ImmersiveVREnvironment.Classroom
             UnityMainThreadDispatcher.Instance().Enqueue(() =>
             {
                 ActivateNotification("SessionEndedCanvas");
-                Invoke(nameof(LoadMainMenu), 2f);
+                Invoke(nameof(ExitVrApplication), 2f);
             });
         }
 
@@ -132,7 +134,7 @@ namespace ImmersiveVREnvironment.Classroom
             if (ui != null) ui.SetActive(true);
         }
 
-        private void LoadMainMenu()
+        private void ExitVrApplication()
         {
             _created = false; // Allow re-creation next session
 
@@ -155,7 +157,13 @@ namespace ImmersiveVREnvironment.Classroom
                 Destroy(muteSync.gameObject);
             }
 
-            SceneManager.LoadScene(MainMenuScene);
+#if UNITY_ANDROID && !UNITY_EDITOR
+            // Unity was launched from the student Android app. Closing the VR
+            // process returns the student to that existing 2D session screen.
+            Application.Quit();
+#else
+            Debug.Log("[KickManager] VR exit requested (Application.Quit is ignored in the Editor).");
+#endif
         }
     }
 }

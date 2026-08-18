@@ -13,6 +13,7 @@ public class AndroidIntentReceiver : MonoBehaviour
 	public const string ExtraIsTeacher = "IS_TEACHER";
 	public const string ExtraConnectedTeacher = "CONNECTED_TEACHER";
 	public const string ExtraAvatarId = "AVATAR_ID";
+	public const string ExtraFirebaseCustomToken = "FIREBASE_CUSTOM_TOKEN";
 
 	[Header("UI (Optional for Testing)")]
 	public TextMeshProUGUI debugText;
@@ -24,6 +25,7 @@ public class AndroidIntentReceiver : MonoBehaviour
 	public static string SharedConnectedTeacher { get; private set; } = "";
 	public static bool SharedIsTeacher { get; private set; } = false;
 	public static string SharedAvatarString { get; private set; } = "Avatar Alpha"; // Default to Avatar Alpha
+	public static string SharedFirebaseCustomToken { get; private set; } = "";
 
 	void Start()
 	{
@@ -38,8 +40,8 @@ public class AndroidIntentReceiver : MonoBehaviour
 		{
 			Debug.Log("[Intent Bridge] Running in Editor. Mocking data.");
 			SharedRoomCode = "123456";
-			SharedUserRole = "teacher";
-			SharedIsTeacher = true;
+			SharedUserRole = "student";
+			SharedIsTeacher = false;
 			SharedAvatarString = "Avatar Alpha";
 			return;
 		}
@@ -87,12 +89,22 @@ public class AndroidIntentReceiver : MonoBehaviour
 				SharedAvatarString = intent.Call<string>("getStringExtra", ExtraAvatarId);
 			}
 
+			if (intent.Call<bool>("hasExtra", ExtraFirebaseCustomToken))
+			{
+				SharedFirebaseCustomToken = intent.Call<string>("getStringExtra", ExtraFirebaseCustomToken);
+			}
+
 			Debug.Log($"[Intent Bridge] SUCCESS! Room: {SharedRoomCode} | Role: {SharedUserRole} | Teacher: {SharedIsTeacher} | User: {SharedUserId} | Avatar ID: {SharedAvatarString}");
 		}
 		catch (System.Exception e)
 		{
 			Debug.LogError("[Intent Bridge] Error reading Intent: " + e.Message);
 		}
+	}
+
+	public static void ClearFirebaseCustomToken()
+	{
+		SharedFirebaseCustomToken = "";
 	}
 
 	private void UpdateDebugText()

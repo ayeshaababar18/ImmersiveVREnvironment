@@ -1,6 +1,8 @@
 package com.vrclassroom.app;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
@@ -12,8 +14,9 @@ import java.util.Locale;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 
-import com.bumptech.glide.Glide;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.firebase.auth.FirebaseAuth;
@@ -30,6 +33,7 @@ import java.util.Map;
 public class TeacherSessionActivity extends AppCompatActivity {
 
     private static final int MAX_PARTICIPANTS = 30;
+    private static final int REQUEST_MICROPHONE_PERMISSION = 5001;
     private static final String PREFS_NAME = "vr_classroom_teacher_session";
     private static final String PREF_ROOM_CODE = "last_room_code";
 
@@ -51,7 +55,14 @@ public class TeacherSessionActivity extends AppCompatActivity {
     private android.widget.ImageButton btnRefreshParticipants;
     private android.widget.LinearLayout llParticipants;
     private MaterialButton btnTeacherMuteSelf;
+    private TextView tvBroadcastStatus;
     private boolean isTeacherMuted = false;
+    private boolean isScreenSharing = false;
+    private boolean isScreenShareStarting = false;
+    private boolean isBroadcastOnline = false;
+    private boolean hasBroadcastError = false;
+    private boolean pendingScreenShare = false;
+    private boolean syncingMuteAllSwitch = false;
 
     private DatabaseReference sessionRef;
     private ValueEventListener sessionListener;
@@ -92,8 +103,9 @@ public class TeacherSessionActivity extends AppCompatActivity {
         btnRefreshParticipants = findViewById(R.id.btnRefreshParticipants);
         llParticipants = findViewById(R.id.llParticipants);
         btnTeacherMuteSelf = findViewById(R.id.btnTeacherMuteSelf);
+        tvBroadcastStatus = findViewById(R.id.tvBroadcastStatus);
 
-        tvRoomCode.setText(roomCode);
+        tvRoomCode.setText(getString(R.string.room_code_value, roomCode));
 
         // Listeners
         android.widget.ImageButton btnBackSession = findViewById(R.id.btnBackSession);
@@ -101,16 +113,7 @@ public class TeacherSessionActivity extends AppCompatActivity {
         
         btnShareCode.setOnClickListener(v -> shareRoomCode());
         
-        btnShareScreen.setOnClickListener(v -> {
-            Intent serviceIntent = new Intent(this, ScreenShareService.class);
-            serviceIntent.putExtra("roomCode", roomCode);
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                startForegroundService(serviceIntent);
-            } else {
-                startService(serviceIntent);
-            }
-            Toast.makeText(this, "Screen Sharing Started", Toast.LENGTH_SHORT).show();
-        });
+        btnShareScreen.setOnClickListener(v -> toggleScreenShare());
         btnOpenWhiteboard.setOnClickListener(v -> {
             Intent intent = new Intent(this, MobileWhiteboardActivity.class);
             intent.putExtra("roomCode", roomCode);
@@ -126,23 +129,13 @@ public class TeacherSessionActivity extends AppCompatActivity {
         // Teacher self-mute toggle
         btnTeacherMuteSelf.setOnClickListener(v -> {
             isTeacherMuted = !isTeacherMuted;
-            if (isTeacherMuted) {
-                btnTeacherMuteSelf.setText("🔇 Mic Off");
-                btnTeacherMuteSelf.setStrokeColor(android.content.res.ColorStateList.valueOf(
-                        getResources().getColor(R.color.error)));
-                // Write muted state to Firebase so Unity can react
-                mDatabase.child("sessions").child(roomCode)
-                        .child("teacherMuted").setValue(true);
-            } else {
-                btnTeacherMuteSelf.setText("🎙 Mic On");
-                btnTeacherMuteSelf.setStrokeColor(android.content.res.ColorStateList.valueOf(
-                        getResources().getColor(R.color.outline)));
-                mDatabase.child("sessions").child(roomCode)
-                        .child("teacherMuted").setValue(false);
-            }
+            sendBroadcastServiceAction(ScreenShareService.ACTION_SET_MIC_MUTED, isTeacherMuted);
+            mDatabase.child("sessions").child(roomCode).child("teacherMuted").setValue(isTeacherMuted);
+            updateBroadcastUi();
         });
 
         switchMuteAll.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (syncingMuteAllSwitch) return;
             Map<String, Object> updates = new HashMap<>();
             updates.put("isMuted", isChecked);
             FirebaseUser user = mAuth.getCurrentUser();
@@ -165,6 +158,7 @@ public class TeacherSessionActivity extends AppCompatActivity {
         // Watch session status
         attachSessionListener();
         attachParticipantsListener();
+        ensureTeacherBroadcastStarted();
     }
 
     // PDF processing methods removed
@@ -183,6 +177,7 @@ public class TeacherSessionActivity extends AppCompatActivity {
                 }
                 String status = snapshot.child("status").getValue(String.class);
                 if ("closed".equals(status)) {
+                    stopTeacherBroadcast();
                     Toast.makeText(TeacherSessionActivity.this, "Session has been closed", Toast.LENGTH_SHORT).show();
                     cleanLocalPreferences();
                     finish();
@@ -190,11 +185,19 @@ public class TeacherSessionActivity extends AppCompatActivity {
                 }
                 Boolean isMuted = snapshot.child("isMuted").getValue(Boolean.class);
                 if (isMuted != null && isMuted != switchMuteAll.isChecked()) {
-                    // Update check state without triggering listener again
+                    syncingMuteAllSwitch = true;
                     switchMuteAll.setChecked(isMuted);
+                    syncingMuteAllSwitch = false;
                 }
-                
-                // Presentation UI Sync Removed
+
+                DataSnapshot broadcast = snapshot.child("broadcast");
+                isBroadcastOnline = Boolean.TRUE.equals(broadcast.child("online").getValue(Boolean.class));
+                hasBroadcastError = broadcast.child("lastError").exists();
+                isTeacherMuted = Boolean.TRUE.equals(broadcast.child("micMuted").getValue(Boolean.class));
+                isScreenSharing = Boolean.TRUE.equals(broadcast.child("screenSharing").getValue(Boolean.class));
+                isScreenShareStarting = Boolean.TRUE.equals(
+                        broadcast.child("screenShareStarting").getValue(Boolean.class));
+                updateBroadcastUi();
             }
 
             @Override
@@ -278,6 +281,14 @@ public class TeacherSessionActivity extends AppCompatActivity {
 
                     llParticipants.addView(participantView);
                 }
+                if (count == 0) {
+                    TextView empty = new TextView(TeacherSessionActivity.this);
+                    empty.setText(R.string.participant_roster_empty);
+                    empty.setTextSize(15f);
+                    empty.setPadding(8, 12, 8, 12);
+                    empty.setTextColor(ContextCompat.getColor(TeacherSessionActivity.this, R.color.text_hint));
+                    llParticipants.addView(empty);
+                }
                 updateTeacherSessionDetails("active", count);
             }
 
@@ -352,24 +363,104 @@ public class TeacherSessionActivity extends AppCompatActivity {
         startActivity(Intent.createChooser(sharingIntent, "Share Room Code"));
     }
 
-    private void launchUnityApp() {
-        FirebaseUser currentUser = mAuth.getCurrentUser();
-        String userId = currentUser != null ? currentUser.getUid() : "";
+    private void ensureTeacherBroadcastStarted() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED) {
+            sendBroadcastServiceAction(ScreenShareService.ACTION_START_BROADCAST, false);
+            return;
+        }
+        ActivityCompat.requestPermissions(
+                this,
+                new String[]{Manifest.permission.RECORD_AUDIO},
+                REQUEST_MICROPHONE_PERMISSION);
+    }
 
-        mDatabase.child("users").child(userId).child("avatarId").get().addOnSuccessListener(snapshot -> {
-            String avatarId = snapshot.getValue(String.class);
-            if (TextUtils.isEmpty(avatarId)) avatarId = "Avatar Alpha";
+    private void toggleScreenShare() {
+        if (isScreenShareStarting) return;
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            pendingScreenShare = true;
+            ensureTeacherBroadcastStarted();
+            return;
+        }
 
-            Intent launchIntent = UnityBridge.createLaunchIntent(this, roomCode, userId, true, "", avatarId);
-            if (launchIntent != null) {
-                startActivity(launchIntent);
+        String action = isScreenSharing
+                ? ScreenShareService.ACTION_STOP_SCREEN_SHARE
+                : ScreenShareService.ACTION_START_SCREEN_SHARE;
+        isScreenShareStarting = !isScreenSharing;
+        updateBroadcastUi();
+        sendBroadcastServiceAction(action, false);
+        Toast.makeText(this,
+                isScreenSharing ? R.string.screen_share_stopping : R.string.screen_share_starting,
+                Toast.LENGTH_SHORT).show();
+    }
+
+    private void sendBroadcastServiceAction(String action, boolean muted) {
+        Intent serviceIntent = new Intent(this, ScreenShareService.class)
+                .setAction(action)
+                .putExtra(ScreenShareService.EXTRA_ROOM_CODE, roomCode)
+                .putExtra(ScreenShareService.EXTRA_MUTED, muted);
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                startForegroundService(serviceIntent);
             } else {
-                Toast.makeText(this, R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
+                startService(serviceIntent);
             }
-        }).addOnFailureListener(e -> {
-            Intent launchIntent = UnityBridge.createLaunchIntent(this, roomCode, userId, true, "", "Avatar Alpha");
-            if (launchIntent != null) startActivity(launchIntent);
-        });
+        } catch (RuntimeException error) {
+            isScreenShareStarting = false;
+            hasBroadcastError = true;
+            updateBroadcastUi();
+            Toast.makeText(this, R.string.teacher_broadcast_start_failed,
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void stopTeacherBroadcast() {
+        stopService(new Intent(this, ScreenShareService.class));
+    }
+
+    private void updateBroadcastUi() {
+        if (btnTeacherMuteSelf != null) {
+            btnTeacherMuteSelf.setText(isTeacherMuted ? R.string.teacher_mic_off : R.string.teacher_mic_on);
+            btnTeacherMuteSelf.setStrokeColor(android.content.res.ColorStateList.valueOf(
+                    ContextCompat.getColor(this, isTeacherMuted ? R.color.error : R.color.outline)));
+        }
+        if (btnShareScreen != null) {
+            btnShareScreen.setEnabled(!isScreenShareStarting && isBroadcastOnline);
+            btnShareScreen.setText(isScreenShareStarting
+                    ? R.string.screen_share_waiting_permission
+                    : (isScreenSharing ? R.string.btn_stop_screen_share : R.string.btn_start_screen_share));
+        }
+        if (tvBroadcastStatus != null) {
+            tvBroadcastStatus.setText(hasBroadcastError
+                    ? R.string.teacher_broadcast_error
+                    : (!isBroadcastOnline
+                    ? R.string.teacher_broadcast_connecting
+                    : (isScreenSharing
+                    ? R.string.teacher_broadcast_screen_live
+                    : (isTeacherMuted ? R.string.teacher_broadcast_mic_muted : R.string.teacher_broadcast_mic_live))));
+            tvBroadcastStatus.setTextColor(ContextCompat.getColor(
+                    this, hasBroadcastError ? R.color.error : (isTeacherMuted ? R.color.text_hint : R.color.primary)));
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
+                                           @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQUEST_MICROPHONE_PERMISSION) return;
+
+        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            sendBroadcastServiceAction(ScreenShareService.ACTION_START_BROADCAST, false);
+            if (pendingScreenShare) {
+                pendingScreenShare = false;
+                sendBroadcastServiceAction(ScreenShareService.ACTION_START_SCREEN_SHARE, false);
+            }
+        } else {
+            pendingScreenShare = false;
+            Toast.makeText(this, R.string.teacher_microphone_permission_required, Toast.LENGTH_LONG).show();
+            if (tvBroadcastStatus != null) tvBroadcastStatus.setText(R.string.teacher_broadcast_permission_needed);
+        }
     }
 
     private void confirmEndCurrentSession() {
@@ -394,6 +485,7 @@ public class TeacherSessionActivity extends AppCompatActivity {
 
         mDatabase.updateChildren(updates)
                 .addOnSuccessListener(unused -> {
+                    stopTeacherBroadcast();
                     Toast.makeText(this, R.string.session_ended, Toast.LENGTH_SHORT).show();
                     cleanLocalPreferences();
                     finish();

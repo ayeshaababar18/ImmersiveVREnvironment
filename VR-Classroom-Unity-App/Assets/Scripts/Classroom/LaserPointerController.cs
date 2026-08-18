@@ -32,6 +32,11 @@ namespace ImmersiveVREnvironment.Classroom
 
         private void Start()
         {
+            FirebaseUnityBootstrap.RunWhenReady(InitializeFirebaseReference);
+        }
+
+        private void InitializeFirebaseReference()
+        {
             AndroidIntentReceiver.ReadIntent();
 
             // Only teachers control the laser
