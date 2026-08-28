@@ -29,6 +29,7 @@ namespace ImmersiveVREnvironment.Classroom
         private DatabaseReference _laserRef;
         private bool _isPointing;
         private bool _firebaseReady;
+        private string _laserPath;
 
         private void Start()
         {
@@ -55,6 +56,8 @@ namespace ImmersiveVREnvironment.Classroom
                 return;
             }
 
+            _laserPath = $"sessions/{roomCode}/laserPointer";
+            if (FirebaseRestDatabase.Instance != null) { _firebaseReady = true; CreateLocalDot(); return; }
             _laserRef = FirebaseDatabase.DefaultInstance
                 .GetReference("sessions")
                 .Child(roomCode)
@@ -62,7 +65,11 @@ namespace ImmersiveVREnvironment.Classroom
 
             _firebaseReady = true;
 
-            // Create local red dot
+            CreateLocalDot();
+        }
+
+        private void CreateLocalDot()
+        {
             if (localDotPrefab != null)
             {
                 _localDot = Instantiate(localDotPrefab);
@@ -119,7 +126,8 @@ namespace ImmersiveVREnvironment.Classroom
                         { "x", (double)uv.x },
                         { "y", (double)uv.y }
                     };
-                    _laserRef.UpdateChildrenAsync(data);
+                    if (FirebaseRestDatabase.Instance != null) FirebaseRestDatabase.Instance.Patch(_laserPath, data);
+                    else _laserRef.UpdateChildrenAsync(data);
                 }
             }
             else
@@ -138,7 +146,8 @@ namespace ImmersiveVREnvironment.Classroom
 
         private void ClearLaser()
         {
-            _laserRef.Child("active").SetValueAsync(false);
+            if (FirebaseRestDatabase.Instance != null) FirebaseRestDatabase.Instance.Put(_laserPath + "/active", false);
+            else _laserRef.Child("active").SetValueAsync(false);
         }
     }
 }

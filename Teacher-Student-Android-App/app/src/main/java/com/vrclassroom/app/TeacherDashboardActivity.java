@@ -248,8 +248,10 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         sessionData.put("maxParticipants", MAX_PARTICIPANTS);
         sessionData.put("participantCount", 0);
         sessionData.put("participants", new HashMap<>());
-        sessionData.put("createdAt", System.currentTimeMillis());
-        sessionData.put("updatedAt", System.currentTimeMillis());
+        long sessionStartAt = System.currentTimeMillis();
+        sessionData.put("createdAt", sessionStartAt);
+        sessionData.put("startedAt", sessionStartAt);
+        sessionData.put("updatedAt", sessionStartAt);
         Map<String, Object> broadcastState = new HashMap<>();
         broadcastState.put("online", false);
         broadcastState.put("micMuted", false);
@@ -345,6 +347,13 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                 .addOnFailureListener(e -> Toast.makeText(this, "Failed: " + e.getMessage(), Toast.LENGTH_SHORT).show());
     }
 
+    private boolean isLiveClassStatus(String status) {
+        if (TextUtils.isEmpty(status)) return false;
+        String normalized = status.trim().toLowerCase(java.util.Locale.US);
+        return "live".equals(normalized) || "in_session".equals(normalized)
+                || "active".equals(normalized);
+    }
+
     private void loadTeacherClasses() {
         FirebaseUser user = mAuth.getCurrentUser();
         if (user == null) return;
@@ -423,7 +432,14 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                                 ? getString(R.string.no_announcement)
                                 : getString(R.string.latest_announcement, announcement));
 
-                        boolean isLive = "in_session".equals(status);
+                        boolean isLive = isLiveClassStatus(status);
+                        card.setTag(classId);
+                        card.setClickable(true);
+                        card.setFocusable(true);
+                        card.setOnClickListener(v -> {
+                            if (isLive) btnStart.performClick();
+                            else showEditClassDialog(classId, name);
+                        });
                         tvBadge.setText(isLive ? R.string.status_in_session : R.string.status_idle);
                         tvBadge.setTextColor(getResources().getColor(isLive ? R.color.color_live : R.color.color_idle));
 

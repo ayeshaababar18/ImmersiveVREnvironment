@@ -441,7 +441,7 @@ GameObject:
   - component: {fileID: 1107353484366812315}
   - component: {fileID: 783694058355154107}
   m_Layer: 0
-  m_Name: 'SpeakerGlow '
+  m_Name: SpeakerGlow
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

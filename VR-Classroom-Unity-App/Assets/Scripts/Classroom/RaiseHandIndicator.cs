@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // RaiseHandIndicator.cs — VR Floating Hand Icon Above Avatar
 // =============================================================================
 // Attach this to each networked player avatar in the scene.
@@ -33,6 +33,7 @@ namespace ImmersiveVREnvironment.Classroom
 
         private DatabaseReference _handRef;
         private bool _isRaised;
+        private Coroutine _handWatch;
 
         private void Start()
         {
@@ -52,6 +53,12 @@ namespace ImmersiveVREnvironment.Classroom
                 return;
             }
 
+            if (FirebaseRestDatabase.Instance != null)
+            {
+                _handWatch = FirebaseRestDatabase.Instance.Watch($"sessions/{roomCode}/participants/{playerId}/raisedHand", 0.75f, value => ApplyHandState(value is bool b && b));
+                if (handIcon != null) handIcon.SetActive(false);
+                return;
+            }
             _handRef = FirebaseDatabase.DefaultInstance
                 .GetReference("sessions")
                 .Child(roomCode)
@@ -66,6 +73,7 @@ namespace ImmersiveVREnvironment.Classroom
 
         private void OnDestroy()
         {
+            if (FirebaseRestDatabase.Instance != null) FirebaseRestDatabase.Instance.StopWatch(_handWatch);
             if (_handRef != null)
                 _handRef.ValueChanged -= OnHandChanged;
         }
@@ -88,22 +96,15 @@ namespace ImmersiveVREnvironment.Classroom
 
         private void OnHandChanged(object sender, ValueChangedEventArgs args)
         {
-            if (args.DatabaseError != null) return;
+            if (args.DatabaseError == null) ApplyHandState(args.Snapshot != null && args.Snapshot.Exists && args.Snapshot.Value is bool b && b);
+        }
 
-            bool raised = args.Snapshot != null
-                          && args.Snapshot.Exists
-                          && args.Snapshot.Value is bool b && b;
-
+        private void ApplyHandState(bool raised)
+        {
             if (raised == _isRaised) return;
             _isRaised = raised;
-
-            UnityMainThreadDispatcher.Instance().Enqueue(() =>
-            {
-                if (handIcon != null)
-                    handIcon.SetActive(_isRaised);
-
-                Debug.Log($"[RaiseHandIndicator] Player {playerId} hand raised: {_isRaised}");
-            });
+            if (handIcon != null) handIcon.SetActive(_isRaised);
+            Debug.Log($"[RaiseHandIndicator] Player {playerId} hand raised: {_isRaised}");
         }
 
         /// <summary>
@@ -111,6 +112,12 @@ namespace ImmersiveVREnvironment.Classroom
         /// </summary>
         public void Initialize(string userId)
         {
+            if (handIcon != null && handIcon.name == "SpeakerGlow")
+            {
+                var handClone = Instantiate(handIcon, handIcon.transform.parent);
+                handClone.name = "HandRaisedIcon";
+                handIcon = handClone;
+            }
             playerId = userId;
             // Restart listener with the new ID
             if (isActiveAndEnabled)

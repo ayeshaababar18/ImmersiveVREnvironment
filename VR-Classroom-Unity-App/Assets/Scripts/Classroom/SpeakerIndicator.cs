@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // SpeakerIndicator.cs — E4-US5: Speaker Identification
 // =============================================================================
 // Listens to AgoraVoiceManager.OnActiveSpeakerChanged.
@@ -37,6 +37,7 @@ namespace ImmersiveVREnvironment.Classroom
 
         private DatabaseReference _participantsRef;
         private string _roomCode;
+        private Coroutine _participantsWatch;
 
         private void Start()
         {
@@ -55,6 +56,13 @@ namespace ImmersiveVREnvironment.Classroom
                 return;
             }
 
+            if (FirebaseRestDatabase.Instance != null)
+            {
+                _participantsWatch = FirebaseRestDatabase.Instance.Watch($"sessions/{_roomCode}/participants", 0.75f, OnRestParticipantsChanged);
+                AgoraVoiceManager.OnActiveSpeakerChanged += OnSpeakerChanged;
+                return;
+            }
+
             // Listen for all participants' agoraUid fields so we can build the mapping
             _participantsRef = FirebaseDatabase.DefaultInstance
                 .GetReference("sessions")
@@ -69,10 +77,24 @@ namespace ImmersiveVREnvironment.Classroom
 
         private void OnDestroy()
         {
+            if (FirebaseRestDatabase.Instance != null) FirebaseRestDatabase.Instance.StopWatch(_participantsWatch);
             if (_participantsRef != null)
                 _participantsRef.ValueChanged -= OnParticipantsChanged;
 
             AgoraVoiceManager.OnActiveSpeakerChanged -= OnSpeakerChanged;
+        }
+
+        private void OnRestParticipantsChanged(object value)
+        {
+            _agoraToFirebase.Clear();
+            var participants = value as IDictionary;
+            if (participants != null)
+                foreach (DictionaryEntry entry in participants)
+                {
+                    var participant = entry.Value as IDictionary;
+                    if (participant != null && long.TryParse(participant["agoraUid"]?.ToString(), out long agoraUid))
+                        _agoraToFirebase[agoraUid] = entry.Key.ToString();
+                }
         }
 
         private void OnParticipantsChanged(object sender, ValueChangedEventArgs args)
@@ -142,6 +164,9 @@ namespace ImmersiveVREnvironment.Classroom
                 if (renderer != null)
                     renderer.material.color = speakingColor;
             }
+
+            if (_silenceTimers.TryGetValue(firebaseUid, out Coroutine existing) && existing != null) StopCoroutine(existing);
+            _silenceTimers[firebaseUid] = StartCoroutine(HideAfterDelay(firebaseUid));
         }
 
         private void ScheduleSilenceHide(string firebaseUid)

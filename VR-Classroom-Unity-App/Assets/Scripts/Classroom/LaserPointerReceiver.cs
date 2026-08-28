@@ -7,6 +7,7 @@
 // =============================================================================
 
 using Firebase.Database;
+using System.Collections;
 using UnityEngine;
 
 namespace ImmersiveVREnvironment.Classroom
@@ -21,6 +22,7 @@ namespace ImmersiveVREnvironment.Classroom
         public GameObject laserDot;
 
         private DatabaseReference _laserRef;
+        private Coroutine _laserWatch;
 
         private void Start()
         {
@@ -46,6 +48,12 @@ namespace ImmersiveVREnvironment.Classroom
                 if (go != null) projectorScreen = go.GetComponent<Renderer>();
             }
 
+            if (FirebaseRestDatabase.Instance != null)
+            {
+                _laserWatch = FirebaseRestDatabase.Instance.Watch($"sessions/{roomCode}/laserPointer", 0.25f, OnRestLaserChanged);
+                if (laserDot != null) laserDot.SetActive(false);
+                return;
+            }
             _laserRef = FirebaseDatabase.DefaultInstance
                 .GetReference("sessions")
                 .Child(roomCode)
@@ -58,9 +66,20 @@ namespace ImmersiveVREnvironment.Classroom
 
         private void OnDestroy()
         {
+            if (FirebaseRestDatabase.Instance != null) FirebaseRestDatabase.Instance.StopWatch(_laserWatch);
             if (_laserRef != null)
                 _laserRef.ValueChanged -= OnLaserChanged;
         }
+
+        private void OnRestLaserChanged(object value)
+        {
+            var data = value as IDictionary;
+            bool active = data != null && data["active"] is bool b && b;
+            float x = ParseFloat(data?["x"]), y = ParseFloat(data?["y"]);
+            ApplyLaser(active, x, y);
+        }
+
+        private static float ParseFloat(object value) => value != null && float.TryParse(value.ToString(), out float result) ? result : 0f;
 
         private void OnLaserChanged(object sender, ValueChangedEventArgs args)
         {
@@ -87,24 +106,20 @@ namespace ImmersiveVREnvironment.Classroom
             float capturedX = x, capturedY = y;
             bool capturedActive = active;
 
-            UnityMainThreadDispatcher.Instance().Enqueue(() =>
-            {
-                if (laserDot == null || projectorScreen == null) return;
+            UnityMainThreadDispatcher.Instance().Enqueue(() => ApplyLaser(capturedActive, capturedX, capturedY));
+        }
 
-                laserDot.SetActive(capturedActive);
+        private void ApplyLaser(bool active, float x, float y)
+        {
+            if (laserDot == null || projectorScreen == null) return;
+            laserDot.SetActive(active);
+            if (!active) return;
+            Bounds bounds = projectorScreen.bounds;
+            laserDot.transform.position = new Vector3(
+                Mathf.Lerp(bounds.min.x, bounds.max.x, x),
+                Mathf.Lerp(bounds.min.y, bounds.max.y, y),
+                bounds.center.z - 0.02f);
 
-                if (capturedActive)
-                {
-                    // Convert UV (0-1) to world position on projector quad
-                    Bounds bounds = projectorScreen.bounds;
-                    Vector3 worldPos = new Vector3(
-                        Mathf.Lerp(bounds.min.x, bounds.max.x, capturedX),
-                        Mathf.Lerp(bounds.min.y, bounds.max.y, capturedY),
-                        bounds.center.z - 0.02f // Slightly in front
-                    );
-                    laserDot.transform.position = worldPos;
-                }
-            });
         }
     }
 }

@@ -2,38 +2,30 @@ package com.vrclassroom.app;
 
 import androidx.annotation.NonNull;
 
-import com.google.firebase.functions.FirebaseFunctions;
+import com.google.firebase.auth.FirebaseAuth;
 
-import java.util.Map;
-
-/** Requests a short-lived Firebase custom token for the separately installed Unity app. */
+/** Supplies the signed-in user's short-lived Firebase ID token to the separately installed Unity app. */
 public final class UnityTokenProvider {
-    private static final String REGION = "asia-south1";
-    private static final String FUNCTION_NAME = "createUnityToken";
-
     private UnityTokenProvider() { }
 
     public interface Callback {
-        void onSuccess(@NonNull String customToken);
+        void onSuccess(@NonNull String idToken);
         void onFailure(@NonNull Exception error);
     }
 
     public static void requestToken(@NonNull Callback callback) {
-        FirebaseFunctions.getInstance(REGION)
-                .getHttpsCallable(FUNCTION_NAME)
-                .call()
+        if (FirebaseAuth.getInstance().getCurrentUser() == null) {
+            callback.onFailure(new IllegalStateException("Sign in before entering VR classroom"));
+            return;
+        }
+        FirebaseAuth.getInstance().getCurrentUser().getIdToken(false)
                 .addOnSuccessListener(result -> {
-                    Object payload = result.getData();
-                    if (!(payload instanceof Map)) {
-                        callback.onFailure(new IllegalStateException("Invalid Unity token response"));
+                    String value = result == null ? null : result.getToken();
+                    if (value == null || value.trim().isEmpty()) {
+                        callback.onFailure(new IllegalStateException("Firebase ID token was not returned"));
                         return;
                     }
-                    Object value = ((Map<?, ?>) payload).get("customToken");
-                    if (!(value instanceof String) || ((String) value).trim().isEmpty()) {
-                        callback.onFailure(new IllegalStateException("Unity token was not returned"));
-                        return;
-                    }
-                    callback.onSuccess((String) value);
+                    callback.onSuccess(value);
                 })
                 .addOnFailureListener(callback::onFailure);
     }

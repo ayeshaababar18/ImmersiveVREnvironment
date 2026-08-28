@@ -1,4 +1,4 @@
-using System;
+using System; using System.Collections;
 using System.Collections.Generic;
 using Fusion;
 using Fusion.Sockets;
@@ -17,7 +17,7 @@ namespace ImmersiveVREnvironment.Network
         private Dictionary<PlayerRef, NetworkObject> _spawnedCharacters = new Dictionary<PlayerRef, NetworkObject>();
         
         private string _currentRoomName;
-        private bool _isReconnecting = false;
+        private bool _isReconnecting = false; private Coroutine _reconnectRoutine; private bool _intentionalShutdown;
 
         private void Awake()
         {
@@ -87,6 +87,7 @@ namespace ImmersiveVREnvironment.Network
                 {
                     Debug.Log("Successfully joined session: " + roomName);
                     _isReconnecting = false;
+                    if (_reconnectRoutine != null) { StopCoroutine(_reconnectRoutine); _reconnectRoutine = null; }
                 }
                 else
                 {
@@ -103,24 +104,31 @@ namespace ImmersiveVREnvironment.Network
         public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason)
         {
             Debug.LogWarning($"Disconnected from server: {reason}. Attempting to auto-reconnect...");
-            if (!_isReconnecting)
+            if (!_isReconnecting && !_intentionalShutdown)
             {
                 _isReconnecting = true;
-                Invoke(nameof(AttemptReconnect), 3f); // Retry after 3 seconds
+                if (_reconnectRoutine != null) StopCoroutine(_reconnectRoutine);
+                _reconnectRoutine = StartCoroutine(ReconnectLoop());
             }
         }
 
-        private void AttemptReconnect()
+        private IEnumerator ReconnectLoop()
         {
-            if (string.IsNullOrWhiteSpace(_currentRoomName))
+            float elapsed = 0f;
+            while (elapsed < 60f && _isReconnecting && !_intentionalShutdown)
             {
-                Debug.LogWarning("Reconnect skipped because no room name is available.");
-                _isReconnecting = false;
-                return;
+                yield return new WaitForSeconds(3f);
+                elapsed += 3f;
+                Debug.Log($"Attempting auto-reconnect ({elapsed:0}s/60s) to session: {_currentRoomName}");
+                StartGame(_currentRoomName);
+                yield return new WaitForSeconds(2f);
             }
-
-            Debug.Log("Attempting auto-reconnect to session: " + _currentRoomName);
-            StartGame(_currentRoomName);
+            if (_isReconnecting)
+            {
+                _isReconnecting = false;
+                Debug.LogWarning("Auto-reconnect timed out after 60 seconds.");
+            }
+            _reconnectRoutine = null;
         }
 
         public void OnPlayerJoined(NetworkRunner runner, PlayerRef player) 
@@ -157,7 +165,11 @@ namespace ImmersiveVREnvironment.Network
         }
         public void OnInput(NetworkRunner runner, NetworkInput input) { }
         public void OnInputMissing(NetworkRunner runner, PlayerRef player, NetworkInput input) { }
-        public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason) { }
+        public void MarkIntentionalShutdown() { _intentionalShutdown = true; _isReconnecting = false; if (_reconnectRoutine != null) StopCoroutine(_reconnectRoutine); }
+
+        public void OnApplicationQuit() { MarkIntentionalShutdown(); }
+
+        public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason) { if (!_intentionalShutdown && !_isReconnecting) OnDisconnectedFromServer(runner, NetDisconnectReason.Timeout); }
         public void OnConnectedToServer(NetworkRunner runner) { }
         public void OnConnectRequest(NetworkRunner runner, NetworkRunnerCallbackArgs.ConnectRequest request, byte[] token) { }
         public void OnConnectFailed(NetworkRunner runner, NetAddress remoteAddress, NetConnectFailedReason reason) { }

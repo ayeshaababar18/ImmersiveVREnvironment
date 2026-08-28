@@ -8,6 +8,8 @@ namespace ImmersiveVREnvironment.Classroom
         private static bool _created;
         private DatabaseReference _sessionRef;
         private DatabaseReference _participantMuteRef;
+        private Coroutine _globalWatch;
+        private Coroutine _participantWatch;
         private bool _globalMuted;
         private bool _participantMuted;
 
@@ -38,6 +40,22 @@ namespace ImmersiveVREnvironment.Classroom
                 return;
             }
 
+            if (FirebaseRestDatabase.Instance != null)
+            {
+                string room = AndroidIntentReceiver.SharedRoomCode;
+                _globalWatch = FirebaseRestDatabase.Instance.Watch(
+                        $"sessions/{room}/isMuted", 0.75f,
+                        value => { _globalMuted = value is bool b && b; ApplyMuteState(); });
+                if (!string.IsNullOrEmpty(AndroidIntentReceiver.SharedUserId))
+                {
+                    _participantWatch = FirebaseRestDatabase.Instance.Watch(
+                            $"sessions/{room}/participants/{AndroidIntentReceiver.SharedUserId}/isMuted",
+                            0.75f,
+                            value => { _participantMuted = value is bool b && b; ApplyMuteState(); });
+                }
+                return;
+            }
+
             _sessionRef = FirebaseDatabase.DefaultInstance
                 .GetReference("sessions")
                 .Child(AndroidIntentReceiver.SharedRoomCode);
@@ -55,6 +73,11 @@ namespace ImmersiveVREnvironment.Classroom
 
         private void OnDestroy()
         {
+            if (FirebaseRestDatabase.Instance != null)
+            {
+                FirebaseRestDatabase.Instance.StopWatch(_globalWatch);
+                FirebaseRestDatabase.Instance.StopWatch(_participantWatch);
+            }
             if (_sessionRef != null)
             {
                 _sessionRef.Child("isMuted").ValueChanged -= OnGlobalMuteChanged;

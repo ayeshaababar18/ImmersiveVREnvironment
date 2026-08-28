@@ -15,6 +15,8 @@ namespace ImmersiveVREnvironment.Classroom
         private uint _teacherAgoraUid;
         private bool _screenSharing;
         private bool _listenersAttached;
+        private Coroutine _teacherUidWatch;
+        private Coroutine _screenWatch;
 
         private void Awake()
         {
@@ -37,6 +39,18 @@ namespace ImmersiveVREnvironment.Classroom
                 return;
             }
 
+            if (FirebaseRestDatabase.Instance != null)
+            {
+                _teacherUidWatch = FirebaseRestDatabase.Instance.Watch(
+                        $"sessions/{roomCode}/teacherAgoraUid", 0.75f,
+                        value => { uint.TryParse(value?.ToString(), out _teacherAgoraUid); RefreshSurface(); });
+                _screenWatch = FirebaseRestDatabase.Instance.Watch(
+                        $"sessions/{roomCode}/broadcast/screenSharing", 0.75f,
+                        value => { _screenSharing = value is bool b && b; RefreshSurface(); });
+                _listenersAttached = true;
+                return;
+            }
+
             var sessionRef = FirebaseDatabase.DefaultInstance.GetReference("sessions").Child(roomCode);
             _teacherUidRef = sessionRef.Child("teacherAgoraUid");
             _screenSharingRef = sessionRef.Child("broadcast").Child("screenSharing");
@@ -47,6 +61,13 @@ namespace ImmersiveVREnvironment.Classroom
 
         private void OnDisable()
         {
+            if (FirebaseRestDatabase.Instance != null)
+            {
+                FirebaseRestDatabase.Instance.StopWatch(_teacherUidWatch);
+                FirebaseRestDatabase.Instance.StopWatch(_screenWatch);
+                _teacherUidWatch = null;
+                _screenWatch = null;
+            }
             if (_teacherUidRef != null)
             {
                 _teacherUidRef.ValueChanged -= OnTeacherUidChanged;

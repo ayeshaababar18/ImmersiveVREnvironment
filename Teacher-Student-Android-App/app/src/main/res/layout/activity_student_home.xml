@@ -17,7 +17,7 @@
             android:paddingStart="24dp"
             android:paddingEnd="24dp"
             android:paddingTop="32dp"
-            android:paddingBottom="104dp">
+            android:paddingBottom="144dp">
 
             <TextView
                 android:id="@+id/tvStudentTitle"

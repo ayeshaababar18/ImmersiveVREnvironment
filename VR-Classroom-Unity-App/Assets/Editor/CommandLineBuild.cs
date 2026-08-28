@@ -43,7 +43,7 @@ public static class CommandLineBuild
 
     public static void BuildAndroidSampleScene()
     {
-        Cardboard360TestBuild.CreateOrReplaceScene();
+
 
         var outputDir = Path.Combine(Directory.GetCurrentDirectory(), "Builds");
         Directory.CreateDirectory(outputDir);
@@ -65,7 +65,7 @@ public static class CommandLineBuild
 
         var options = new BuildPlayerOptions
         {
-            scenes = new[] { "Assets/Scenes/Cardboard360TestScene.unity" },
+            scenes = new[] { "Assets/Scenes/ScaniverseOptimizedVR.unity" },
             locationPathName = Path.Combine(outputDir, "UnityVRClassroom-ARM64-FirebasePackage.apk"),
             target = BuildTarget.Android,
             options = BuildOptions.None

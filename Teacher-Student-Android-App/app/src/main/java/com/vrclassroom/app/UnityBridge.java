@@ -18,7 +18,7 @@ public class UnityBridge {
     public static final String EXTRA_IS_TEACHER = "IS_TEACHER";
     public static final String EXTRA_CONNECTED_TEACHER = "CONNECTED_TEACHER";
     public static final String EXTRA_AVATAR_ID = "AVATAR_ID";
-    public static final String EXTRA_FIREBASE_CUSTOM_TOKEN = "FIREBASE_CUSTOM_TOKEN";
+    public static final String EXTRA_FIREBASE_ID_TOKEN = "FIREBASE_ID_TOKEN";
 
     public static Intent createLaunchIntent(Context ctx, String roomCode, String userId) {
         return createLaunchIntent(ctx, roomCode, userId, false);
@@ -35,7 +35,7 @@ public class UnityBridge {
 
     public static Intent createLaunchIntent(Context ctx, String roomCode, String userId, boolean isTeacher,
                                             String connectedTeacher, String avatarName,
-                                            String firebaseCustomToken) {
+                                            String firebaseIdToken) {
         if (isTeacher) {
             // The project scope uses Android as the teacher console; a teacher
             // must never become a VR/Fusion participant or multiplayer host.
@@ -52,8 +52,8 @@ public class UnityBridge {
         launchIntent.putExtra(EXTRA_IS_TEACHER, false);
         launchIntent.putExtra(EXTRA_CONNECTED_TEACHER, connectedTeacher == null ? "" : connectedTeacher);
         launchIntent.putExtra(EXTRA_AVATAR_ID, avatarName);
-        launchIntent.putExtra(EXTRA_FIREBASE_CUSTOM_TOKEN,
-                firebaseCustomToken == null ? "" : firebaseCustomToken);
+        launchIntent.putExtra(EXTRA_FIREBASE_ID_TOKEN,
+                firebaseIdToken == null ? "" : firebaseIdToken);
         return launchIntent;
     }
 }

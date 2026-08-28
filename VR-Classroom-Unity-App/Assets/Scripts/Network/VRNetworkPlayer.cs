@@ -1,7 +1,7 @@
 using Fusion;
-using System.Collections;
+using System.Collections; using System.Collections.Generic;
 using Photon.Voice.PUN;
-using Photon.Voice.Unity;
+using Photon.Voice.Unity; using ImmersiveVREnvironment.Classroom;
 using UnityEngine;
 
 namespace ImmersiveVREnvironment.Network
@@ -24,10 +24,17 @@ namespace ImmersiveVREnvironment.Network
 
         [Header("Photon Voice 2")]
         [Tooltip("The PhotonVoiceView attached to this prefab")]
-        public PhotonVoiceView voiceView;
+        public PhotonVoiceView voiceView; public float movementSpeed = 2f; public float movementLimit = 45f; [Networked, Capacity(64)] public NetworkString<_64> FirebaseUserId { get; set; } [Networked, Capacity(64)] public NetworkString<_64> DisplayName { get; set; } [Networked, Capacity(32)] public NetworkString<_32> AvatarId { get; set; }
+
+        private void Awake()
+        {
+            if (GetComponent<NetworkTransform>() == null) gameObject.AddComponent<NetworkTransform>();
+        }
 
         public override void Spawned()
         {
+            if (HasStateAuthority && !string.IsNullOrEmpty(AndroidIntentReceiver.SharedUserId)) FirebaseUserId = AndroidIntentReceiver.SharedUserId;
+            StartCoroutine(InitializeFirebaseIdentity());
             // Only enable these components if this is the local player (has State Authority or Input Authority)
             // Assuming Client-hosted or Shared mode where the owner has StateAuthority over their avatar
             bool isLocalPlayer = HasStateAuthority; 
@@ -79,6 +86,84 @@ namespace ImmersiveVREnvironment.Network
                 {
                     if (controller != null) controller.SetActive(true);
                 }
+            }
+        }
+
+        public override void FixedUpdateNetwork()
+        {
+            if (!HasStateAuthority) return;
+            float horizontal = Input.GetAxisRaw("Horizontal");
+            float vertical = Input.GetAxisRaw("Vertical");
+            Vector3 forward = playerCamera != null ? playerCamera.transform.forward : transform.forward;
+            Vector3 right = playerCamera != null ? playerCamera.transform.right : transform.right;
+            forward.y = 0f;
+            right.y = 0f;
+            Vector3 direction = (forward.normalized * vertical + right.normalized * horizontal);
+            if (direction.sqrMagnitude > 1f) direction.Normalize();
+            transform.position += direction * movementSpeed * Runner.DeltaTime;
+            transform.position = new Vector3(Mathf.Clamp(transform.position.x, -movementLimit, movementLimit), transform.position.y, Mathf.Clamp(transform.position.z, -movementLimit, movementLimit));
+        }
+
+        private IEnumerator InitializeFirebaseIdentity()
+        {
+            for (int attempt = 0; attempt < 60 && string.IsNullOrEmpty(FirebaseUserId.ToString()); attempt++) yield return null;
+            string userId = FirebaseUserId.ToString();
+            if (string.IsNullOrEmpty(userId)) yield break;
+
+            if (HasStateAuthority)
+            {
+                AvatarId = string.IsNullOrEmpty(AndroidIntentReceiver.SharedAvatarString) ? "Avatar Alpha" : AndroidIntentReceiver.SharedAvatarString;
+                DisplayName = userId;
+                if (FirebaseRestDatabase.Instance != null)
+                {
+                    FirebaseRestDatabase.Instance.Get("users/" + userId, (value, error) =>
+                    {
+                        var data = value as IDictionary;
+                        if (data != null)
+                        {
+                            if (data["avatarId"] != null) AvatarId = data["avatarId"].ToString();
+                            if (data["displayName"] != null) DisplayName = data["displayName"].ToString();
+                            UpdateVisualIdentity();
+                        }
+                    });
+                }
+            }
+
+            for (int attempt = 0; attempt < 60 && string.IsNullOrEmpty(DisplayName.ToString()); attempt++) yield return null;
+            UpdateVisualIdentity();
+            var indicator = GetComponentInChildren<ImmersiveVREnvironment.Classroom.RaiseHandIndicator>(true);
+            if (indicator != null) indicator.Initialize(userId);
+        }
+
+        private void UpdateVisualIdentity()
+        {
+            string label = string.IsNullOrEmpty(DisplayName.ToString()) ? FirebaseUserId.ToString() : DisplayName.ToString();
+            gameObject.name = "VRPlayer-" + label;
+            var nameplate = transform.Find("Nameplate");
+            if (nameplate == null)
+            {
+                var go = new GameObject("Nameplate");
+                go.transform.SetParent(transform, false);
+                go.transform.localPosition = new Vector3(0f, 2.7f, 0f);
+                var text = go.AddComponent<TextMesh>();
+                text.anchor = TextAnchor.MiddleCenter;
+                text.alignment = TextAlignment.Center;
+                text.characterSize = 0.08f;
+                text.fontSize = 48;
+                nameplate = go.transform;
+            }
+            var mesh = nameplate.GetComponent<TextMesh>();
+            if (mesh != null) mesh.text = label.Length > 24 ? label.Substring(0, 21) + "..." : label;
+
+            Color tint = Color.white;
+            string avatar = AvatarId.ToString();
+            if (avatar == "Avatar Beta") tint = new Color(0.35f, 0.65f, 1f);
+            else if (avatar == "Avatar Gamma") tint = new Color(1f, 0.55f, 0.25f);
+            else if (avatar == "Avatar Delta") tint = new Color(0.55f, 1f, 0.45f);
+            foreach (var renderer in GetComponentsInChildren<Renderer>(true))
+            {
+                if (renderer.name == "SpeakerGlow") continue;
+                renderer.material.color = tint;
             }
         }
 

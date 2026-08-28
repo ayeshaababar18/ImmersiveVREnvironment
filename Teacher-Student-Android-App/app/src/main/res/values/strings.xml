@@ -157,6 +157,7 @@
     <string name="label_selected_avatar">Selected Avatar</string>
     <string name="label_active_session_details">Ongoing Session Details</string>
     <string name="session_details_teacher">Room: %1$s - Status: %2$s - Students: %3$d/%4$d</string>
+    <string name="session_duration">Duration: %1$02d:%2$02d:%3$02d</string>
     <string name="session_details_student">Room: %1$s - Teacher: %2$s - Students: %3$d/%4$d</string>
     <string name="participant_muted">Muted</string>
     <string name="participant_unmuted">Unmuted</string>

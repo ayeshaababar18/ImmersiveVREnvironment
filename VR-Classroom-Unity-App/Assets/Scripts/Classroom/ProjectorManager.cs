@@ -13,6 +13,7 @@ namespace ImmersiveVREnvironment.Classroom
 
         private DatabaseReference _slideRef;
         private string _currentSlideUrl = "";
+        private Coroutine _slideWatch;
 
         private void Start()
         {
@@ -33,12 +34,13 @@ namespace ImmersiveVREnvironment.Classroom
                 return;
             }
 
-            _slideRef = FirebaseDatabase.DefaultInstance
-                .GetReference("sessions")
-                .Child(roomCode)
-                .Child("currentSlideUrl");
-
-            _slideRef.ValueChanged += HandleSlideChanged;
+            if (FirebaseRestDatabase.Instance != null)
+                _slideWatch = FirebaseRestDatabase.Instance.Watch($"sessions/{roomCode}/currentSlideUrl", 1f, value => ApplySlideUrl(value?.ToString()));
+            else
+            {
+                _slideRef = FirebaseDatabase.DefaultInstance.GetReference("sessions").Child(roomCode).Child("currentSlideUrl");
+                _slideRef.ValueChanged += HandleSlideChanged;
+            }
 
             // Apply placeholder initially
             if (placeholderTexture != null && projectorScreen != null)
@@ -49,45 +51,28 @@ namespace ImmersiveVREnvironment.Classroom
 
         private void OnDestroy()
         {
+            if (FirebaseRestDatabase.Instance != null) FirebaseRestDatabase.Instance.StopWatch(_slideWatch);
             if (_slideRef != null)
                 _slideRef.ValueChanged -= HandleSlideChanged;
         }
 
         private void HandleSlideChanged(object sender, ValueChangedEventArgs args)
         {
-            if (args.DatabaseError != null)
-            {
-                Debug.LogError("[ProjectorManager] Firebase DB Error: " + args.DatabaseError.Message);
-                return;
-            }
+            if (args.DatabaseError != null) { Debug.LogError("[ProjectorManager] Firebase DB Error: " + args.DatabaseError.Message); return; }
+            ApplySlideUrl(args.Snapshot != null && args.Snapshot.Exists ? args.Snapshot.Value?.ToString() : null);
+        }
 
-            if (args.Snapshot != null && args.Snapshot.Exists)
-            {
-                string newUrl = args.Snapshot.Value?.ToString();
-                if (string.IsNullOrEmpty(newUrl))
-                {
-                    _currentSlideUrl = "";
-                    UnityMainThreadDispatcher.Instance().Enqueue(() =>
-                    {
-                        if (placeholderTexture != null && projectorScreen != null)
-                            projectorScreen.material.mainTexture = placeholderTexture;
-                    });
-                }
-                else if (newUrl != _currentSlideUrl)
-                {
-                    _currentSlideUrl = newUrl;
-                    Debug.Log($"[ProjectorManager] Loading slide: {newUrl}");
-                    UnityMainThreadDispatcher.Instance().Enqueue(() => StartCoroutine(DownloadAndApplySlide(newUrl)));
-                }
-            }
-            else
+        private void ApplySlideUrl(string newUrl)
+        {
+            if (string.IsNullOrEmpty(newUrl))
             {
                 _currentSlideUrl = "";
-                UnityMainThreadDispatcher.Instance().Enqueue(() =>
-                {
-                    if (placeholderTexture != null && projectorScreen != null)
-                        projectorScreen.material.mainTexture = placeholderTexture;
-                });
+                if (placeholderTexture != null && projectorScreen != null) projectorScreen.material.mainTexture = placeholderTexture;
+            }
+            else if (newUrl != _currentSlideUrl)
+            {
+                _currentSlideUrl = newUrl;
+                StartCoroutine(DownloadAndApplySlide(newUrl));
             }
         }
 

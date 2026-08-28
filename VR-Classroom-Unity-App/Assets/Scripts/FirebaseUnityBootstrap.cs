@@ -1,12 +1,10 @@
 using System;
-using Firebase;
-using Firebase.Auth;
-using Firebase.Extensions;
 using UnityEngine;
 
 /// <summary>
-/// Authenticates the separately installed Unity application as the Android user
-/// before any classroom component attaches Firebase listeners.
+/// Starts the Spark-compatible REST database bridge before any classroom
+/// component attaches its listeners. The native Android app remains the only
+/// Firebase sign-in surface.
 /// </summary>
 public sealed class FirebaseUnityBootstrap : MonoBehaviour
 {
@@ -57,61 +55,28 @@ public sealed class FirebaseUnityBootstrap : MonoBehaviour
         return;
 #endif
 
-        FirebaseApp.CheckAndFixDependenciesAsync().ContinueWithOnMainThread(task =>
-        {
-            if (task.IsFaulted || task.IsCanceled || task.Result != DependencyStatus.Available)
-            {
-                Fail("Firebase dependencies are unavailable.");
-                return;
-            }
-
-            AuthenticateUnity();
-        });
-    }
-
-    private static void AuthenticateUnity()
-    {
-        FirebaseAuth auth = FirebaseAuth.DefaultInstance;
         string expectedUid = AndroidIntentReceiver.SharedUserId;
 
-        if (auth.CurrentUser != null &&
-            (string.IsNullOrEmpty(expectedUid) || auth.CurrentUser.UserId == expectedUid))
+        string idToken = AndroidIntentReceiver.SharedFirebaseIdToken;
+        if (string.IsNullOrEmpty(idToken) || string.IsNullOrEmpty(expectedUid) ||
+            string.IsNullOrEmpty(AndroidIntentReceiver.SharedRoomCode))
         {
-            MarkReady();
+            Fail("Secure classroom data was not supplied. Open VR from the signed-in Android classroom app.");
             return;
         }
 
-        string customToken = AndroidIntentReceiver.SharedFirebaseCustomToken;
-        if (string.IsNullOrEmpty(customToken) || string.IsNullOrEmpty(expectedUid))
-        {
-            Fail("Secure login data was not supplied. Open VR from the signed-in Android classroom app.");
-            return;
-        }
-
-        if (auth.CurrentUser != null)
-        {
-            auth.SignOut();
-        }
-
-        auth.SignInWithCustomTokenAsync(customToken).ContinueWithOnMainThread(task =>
-        {
-            AndroidIntentReceiver.ClearFirebaseCustomToken();
-            if (task.IsFaulted || task.IsCanceled || task.Result == null || task.Result.User == null)
+        FirebaseRestDatabase.Initialize(idToken);
+        FirebaseRestDatabase.Instance.Get("sessions/" + AndroidIntentReceiver.SharedRoomCode,
+            (value, error) =>
             {
-                Fail("Firebase rejected the Unity login token.");
-                return;
-            }
-
-            if (task.Result.User.UserId != expectedUid)
-            {
-                auth.SignOut();
-                Fail("Unity login did not match the Android account.");
-                return;
-            }
-
-            Debug.Log("[FirebaseBootstrap] Unity authenticated for the Android classroom user.");
-            MarkReady();
-        });
+                if (!string.IsNullOrEmpty(error))
+                {
+                    Fail("The classroom could not be opened: " + error);
+                    return;
+                }
+                AndroidIntentReceiver.ClearFirebaseIdToken();
+                MarkReady();
+            });
     }
 
     private static void MarkReady()

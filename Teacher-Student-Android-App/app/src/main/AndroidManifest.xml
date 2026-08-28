@@ -117,7 +117,7 @@
 
         <service
             android:name=".ScreenShareService"
-            android:foregroundServiceType="microphone"
+            android:foregroundServiceType="microphone|mediaProjection"
             android:exported="false" />
 
     </application>

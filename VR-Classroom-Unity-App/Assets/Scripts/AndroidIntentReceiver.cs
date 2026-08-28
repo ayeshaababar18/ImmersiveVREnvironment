@@ -13,7 +13,7 @@ public class AndroidIntentReceiver : MonoBehaviour
 	public const string ExtraIsTeacher = "IS_TEACHER";
 	public const string ExtraConnectedTeacher = "CONNECTED_TEACHER";
 	public const string ExtraAvatarId = "AVATAR_ID";
-	public const string ExtraFirebaseCustomToken = "FIREBASE_CUSTOM_TOKEN";
+	public const string ExtraFirebaseIdToken = "FIREBASE_ID_TOKEN";
 
 	[Header("UI (Optional for Testing)")]
 	public TextMeshProUGUI debugText;
@@ -25,7 +25,7 @@ public class AndroidIntentReceiver : MonoBehaviour
 	public static string SharedConnectedTeacher { get; private set; } = "";
 	public static bool SharedIsTeacher { get; private set; } = false;
 	public static string SharedAvatarString { get; private set; } = "Avatar Alpha"; // Default to Avatar Alpha
-	public static string SharedFirebaseCustomToken { get; private set; } = "";
+	public static string SharedFirebaseIdToken { get; private set; } = "";
 
 	void Start()
 	{
@@ -89,9 +89,9 @@ public class AndroidIntentReceiver : MonoBehaviour
 				SharedAvatarString = intent.Call<string>("getStringExtra", ExtraAvatarId);
 			}
 
-			if (intent.Call<bool>("hasExtra", ExtraFirebaseCustomToken))
+			if (intent.Call<bool>("hasExtra", ExtraFirebaseIdToken))
 			{
-				SharedFirebaseCustomToken = intent.Call<string>("getStringExtra", ExtraFirebaseCustomToken);
+				SharedFirebaseIdToken = intent.Call<string>("getStringExtra", ExtraFirebaseIdToken);
 			}
 
 			Debug.Log($"[Intent Bridge] SUCCESS! Room: {SharedRoomCode} | Role: {SharedUserRole} | Teacher: {SharedIsTeacher} | User: {SharedUserId} | Avatar ID: {SharedAvatarString}");
@@ -102,9 +102,9 @@ public class AndroidIntentReceiver : MonoBehaviour
 		}
 	}
 
-	public static void ClearFirebaseCustomToken()
+	public static void ClearFirebaseIdToken()
 	{
-		SharedFirebaseCustomToken = "";
+		SharedFirebaseIdToken = "";
 	}
 
 	private void UpdateDebugText()

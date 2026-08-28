@@ -20,7 +20,7 @@ def create_node(directory, name, status, logic, related_nodes):
 
 
 def generate_graph():
-    directory = "Obsidian_System_Graph"
+    directory = r"E:\My Drive\Obsidian_System_Graph"
     if not os.path.exists(directory):
         os.makedirs(directory)
 

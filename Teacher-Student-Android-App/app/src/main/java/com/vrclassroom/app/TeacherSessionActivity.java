@@ -45,6 +45,7 @@ public class TeacherSessionActivity extends AppCompatActivity {
 
     private TextView tvRoomCode;
     private TextView tvTeacherSessionDetails;
+    private TextView tvSessionDuration;
     private MaterialButton btnShareCode;
     private SwitchMaterial switchMuteAll;
     private MaterialButton btnShareScreen;
@@ -63,6 +64,20 @@ public class TeacherSessionActivity extends AppCompatActivity {
     private boolean hasBroadcastError = false;
     private boolean pendingScreenShare = false;
     private boolean syncingMuteAllSwitch = false;
+    private long sessionStartedAt;
+    private final android.os.Handler durationHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable durationTicker = new Runnable() {
+        @Override public void run() {
+            if (sessionStartedAt > 0 && tvSessionDuration != null) {
+                long seconds = Math.max(0L, (System.currentTimeMillis() - sessionStartedAt) / 1000L);
+                long hours = seconds / 3600L;
+                long minutes = (seconds % 3600L) / 60L;
+                long remainder = seconds % 60L;
+                tvSessionDuration.setText(getString(R.string.session_duration, hours, minutes, remainder));
+                durationHandler.postDelayed(this, 1000L);
+            }
+        }
+    };
 
     private DatabaseReference sessionRef;
     private ValueEventListener sessionListener;
@@ -92,6 +107,7 @@ public class TeacherSessionActivity extends AppCompatActivity {
         // Bind views
         tvRoomCode = findViewById(R.id.tvRoomCode);
         tvTeacherSessionDetails = findViewById(R.id.tvTeacherSessionDetails);
+        tvSessionDuration = findViewById(R.id.tvSessionDuration);
         btnShareCode = findViewById(R.id.btnShareCode);
         switchMuteAll = findViewById(R.id.switchMuteAll);
         
@@ -176,6 +192,13 @@ public class TeacherSessionActivity extends AppCompatActivity {
                     return;
                 }
                 String status = snapshot.child("status").getValue(String.class);
+                Long startedAt = snapshot.child("startedAt").getValue(Long.class);
+                if (startedAt == null) startedAt = snapshot.child("createdAt").getValue(Long.class);
+                if (startedAt != null && startedAt > 0 && sessionStartedAt != startedAt) {
+                    sessionStartedAt = startedAt;
+                    durationHandler.removeCallbacks(durationTicker);
+                    durationHandler.post(durationTicker);
+                }
                 if ("closed".equals(status)) {
                     stopTeacherBroadcast();
                     Toast.makeText(TeacherSessionActivity.this, "Session has been closed", Toast.LENGTH_SHORT).show();
@@ -476,6 +499,11 @@ public class TeacherSessionActivity extends AppCompatActivity {
         Map<String, Object> updates = new HashMap<>();
         updates.put("sessions/" + roomCode + "/status", "closed");
         updates.put("sessions/" + roomCode + "/closedAt", System.currentTimeMillis());
+        if (sessionStartedAt > 0) {
+            long durationSeconds = Math.max(0L, (System.currentTimeMillis() - sessionStartedAt) / 1000L);
+            updates.put("sessions/" + roomCode + "/durationSeconds", durationSeconds);
+            updates.put("attendance/" + roomCode + "/sessionDurationSeconds", durationSeconds);
+        }
         updates.put("sessions/" + roomCode + "/updatedAt", System.currentTimeMillis());
 
         if (classId != null) {
@@ -514,6 +542,7 @@ public class TeacherSessionActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        durationHandler.removeCallbacks(durationTicker);
         super.onDestroy();
         if (sessionRef != null && sessionListener != null) {
             sessionRef.removeEventListener(sessionListener);

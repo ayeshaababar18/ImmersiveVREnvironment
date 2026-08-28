@@ -336,7 +336,11 @@ public class StudentSessionActivity extends AppCompatActivity {
                             StudentSessionActivity.this, roomCode, currentUser.getUid(), false,
                             teacherName, selectedAvatar, customToken);
                     if (launchIntent != null) {
-                        startActivity(launchIntent);
+                        try {
+                            startActivity(launchIntent);
+                        } catch (android.content.ActivityNotFoundException | SecurityException launchError) {
+                            Toast.makeText(StudentSessionActivity.this, R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
+                        }
                     } else {
                         Toast.makeText(StudentSessionActivity.this,
                                 R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
@@ -371,9 +375,12 @@ public class StudentSessionActivity extends AppCompatActivity {
         FirebaseUser currentUser = mAuth.getCurrentUser();
         if (currentUser != null && !TextUtils.isEmpty(roomCode)) {
             Map<String, Object> leaveUpdate = new HashMap<>();
-            leaveUpdate.put("leftAt", System.currentTimeMillis());
+            long leftAt = System.currentTimeMillis();
+            leaveUpdate.put("leftAt", leftAt);
             mDatabase.child("sessions").child(roomCode).child("participants")
                     .child(currentUser.getUid()).updateChildren(leaveUpdate);
+            mDatabase.child("attendance").child(roomCode).child(currentUser.getUid())
+                    .updateChildren(leaveUpdate);
         }
         leaveCurrentRoomLocal();
     }

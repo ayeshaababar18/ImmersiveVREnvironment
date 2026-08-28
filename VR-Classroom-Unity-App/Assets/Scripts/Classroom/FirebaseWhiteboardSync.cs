@@ -1,5 +1,6 @@
 using Firebase.Database;
 using System.Collections.Generic;
+using System.Collections;
 using UnityEngine;
 
 namespace ImmersiveVREnvironment.Classroom
@@ -9,6 +10,7 @@ namespace ImmersiveVREnvironment.Classroom
     {
         private Whiteboard _whiteboard;
         private DatabaseReference _whiteboardRef;
+        private Coroutine _restWatch;
         private HashSet<string> _drawnStrokeIds = new HashSet<string>();
 
         private void Start()
@@ -29,6 +31,16 @@ namespace ImmersiveVREnvironment.Classroom
                 return;
             }
 
+            // Spark builds use the authenticated REST bridge; keep the SDK
+            // listener below for existing editor/legacy scenes.
+            if (FirebaseRestDatabase.Instance != null)
+            {
+                _restWatch = FirebaseRestDatabase.Instance.Watch(
+                        $"sessions/{roomCode}/whiteboard/strokes", 0.5f,
+                        OnRestStrokesChanged);
+                return;
+            }
+
             _whiteboardRef = FirebaseDatabase.DefaultInstance
                 .GetReference("sessions")
                 .Child(roomCode)
@@ -43,11 +55,56 @@ namespace ImmersiveVREnvironment.Classroom
 
         private void OnDestroy()
         {
+            if (_restWatch != null && FirebaseRestDatabase.Instance != null)
+            {
+                FirebaseRestDatabase.Instance.StopWatch(_restWatch);
+            }
             if (_whiteboardRef != null)
             {
                 _whiteboardRef.Child("strokes").ChildAdded -= OnStrokeAdded;
                 _whiteboardRef.Child("strokes").ValueChanged -= OnStrokesChanged;
             }
+        }
+
+        private void OnRestStrokesChanged(object value)
+        {
+            var strokes = value as IDictionary;
+            if (strokes == null)
+            {
+                _drawnStrokeIds.Clear();
+                _whiteboard?.ClearLocal();
+                return;
+            }
+
+            foreach (DictionaryEntry entry in strokes)
+            {
+                string strokeId = entry.Key as string;
+                if (string.IsNullOrEmpty(strokeId) || _drawnStrokeIds.Contains(strokeId)) continue;
+                var stroke = entry.Value as IDictionary;
+                if (stroke == null) continue;
+                _drawnStrokeIds.Add(strokeId);
+                string hexColor = stroke["color"] as string;
+                float size = ToFloat(stroke["size"], 10f);
+                Color color = Color.black;
+                if (!string.IsNullOrEmpty(hexColor)) ColorUtility.TryParseHtmlString(hexColor, out color);
+                var points = new List<Vector2>();
+                var rawPoints = stroke["points"] as IList;
+                if (rawPoints != null)
+                {
+                    foreach (object raw in rawPoints)
+                    {
+                        var point = raw as IDictionary;
+                        if (point == null) continue;
+                        points.Add(new Vector2(ToFloat(point["x"], 0f), 1f - ToFloat(point["y"], 0f)));
+                    }
+                }
+                if (points.Count > 0) _whiteboard.DrawStroke(points, color, size);
+            }
+        }
+
+        private static float ToFloat(object value, float fallback)
+        {
+            return value == null || !float.TryParse(value.ToString(), out float parsed) ? fallback : parsed;
         }
 
         private void OnStrokeAdded(object sender, ChildChangedEventArgs args)

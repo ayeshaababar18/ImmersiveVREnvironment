@@ -1,2 +1,0 @@
-"# Walkthrough: Room Sessions & Participant Roster\n\n## Summary\n\nImplemented the three **in-progress** user stories for the ImmersiveVREnvironment FYP project:\n\n| Story | Feature | Status |\n|-------|---------|--------|\n| E2-US1 | Generate Room Code 
-<truncated 8307 bytes>

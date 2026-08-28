@@ -90,8 +90,33 @@ namespace ImmersiveVREnvironment.Classroom
                 return;
             }
 
+            if (Application.platform == RuntimePlatform.Android &&
+                !UnityEngine.Android.Permission.HasUserAuthorizedPermission(
+                    UnityEngine.Android.Permission.Microphone))
+            {
+                UnityEngine.Android.Permission.RequestUserPermission(
+                    UnityEngine.Android.Permission.Microphone);
+                StartCoroutine(JoinAfterMicrophonePermission(roomCode));
+                return;
+            }
+
             InitializeAgora();
-            JoinVoiceChannel(roomCode);
+            JoinVoiceChannel(roomCode, true);
+        }
+
+        private System.Collections.IEnumerator JoinAfterMicrophonePermission(string roomCode)
+        {
+            yield return new WaitForSeconds(0.5f);
+            if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(
+                    UnityEngine.Android.Permission.Microphone))
+            {
+                Debug.LogWarning("[Agora] Microphone permission was denied; joining listen-only mode.");
+                InitializeAgora();
+                JoinVoiceChannel(roomCode, false);
+                yield break;
+            }
+            InitializeAgora();
+            JoinVoiceChannel(roomCode, true);
         }
 
         private void OnDestroy()
@@ -142,7 +167,7 @@ namespace ImmersiveVREnvironment.Classroom
 
         // ─── Channel Join / Leave ────────────────────────────────────────────
 
-        private void JoinVoiceChannel(string channelName)
+        private void JoinVoiceChannel(string channelName, bool publishMicrophone = true)
         {
             if (_rtcEngine == null)
             {
@@ -158,7 +183,7 @@ namespace ImmersiveVREnvironment.Classroom
             //   Student   → AUDIENCE:    publishes microphone, receives all
             // Both roles publish their mic (students can speak when unmuted).
             var options = new ChannelMediaOptions();
-            options.publishMicrophoneTrack.SetValue(true);   // publish mic by default
+            options.publishMicrophoneTrack.SetValue(publishMicrophone);   // publish mic by default
             options.autoSubscribeAudio.SetValue(true);        // receive all voices
             options.clientRoleType.SetValue(
                 isTeacher
@@ -176,7 +201,7 @@ namespace ImmersiveVREnvironment.Classroom
             }
             else
             {
-                Debug.Log($"[Agora] Joining channel: '{channelName}' as {(isTeacher ? "Teacher/Host" : "Student")}");
+                Debug.Log($"[Agora] Joining channel: '{channelName}' as {(isTeacher ? "Teacher/Host" : "Student")} (mic publish={publishMicrophone})");
             }
         }
 
@@ -237,13 +262,9 @@ namespace ImmersiveVREnvironment.Classroom
             string firebaseUid = AndroidIntentReceiver.SharedUserId;
             if (!string.IsNullOrEmpty(_currentChannelName) && !string.IsNullOrEmpty(firebaseUid))
             {
-                FirebaseDatabase.DefaultInstance
-                    .GetReference("sessions")
-                    .Child(_currentChannelName)
-                    .Child("participants")
-                    .Child(firebaseUid)
-                    .Child("agoraUid")
-                    .SetValueAsync((long)uid);
+                string path = $"sessions/{_currentChannelName}/participants/{firebaseUid}/agoraUid";
+                if (FirebaseRestDatabase.Instance != null) FirebaseRestDatabase.Instance.Put(path, (long)uid);
+                else FirebaseDatabase.DefaultInstance.GetReference(path).SetValueAsync((long)uid);
             }
         }
 

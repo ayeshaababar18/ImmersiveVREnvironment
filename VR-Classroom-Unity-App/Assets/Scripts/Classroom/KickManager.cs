@@ -19,6 +19,8 @@ namespace ImmersiveVREnvironment.Classroom
         // Firebase dependencies loaded lazily to allow compilation with missing using directives below
         private Firebase.Database.DatabaseReference _kickRef;
         private Firebase.Database.DatabaseReference _sessionEndRef;
+        private Coroutine _kickWatch;
+        private Coroutine _sessionEndWatch;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Create()
@@ -57,6 +59,13 @@ namespace ImmersiveVREnvironment.Classroom
                 return;
             }
 
+            if (FirebaseRestDatabase.Instance != null)
+            {
+                _kickWatch = FirebaseRestDatabase.Instance.Watch($"sessions/{roomCode}/participants/{userId}/kicked", 0.75f, value => ProcessKick(value is bool b && b));
+                _sessionEndWatch = FirebaseRestDatabase.Instance.Watch($"sessions/{roomCode}/status", 0.75f, value => ProcessSessionClosed(value?.ToString() == "closed"));
+                return;
+            }
+
             // Listen for kicked flag on this specific participant node
             _kickRef = Firebase.Database.FirebaseDatabase.DefaultInstance
                 .GetReference("sessions")
@@ -80,6 +89,7 @@ namespace ImmersiveVREnvironment.Classroom
 
         private void OnDestroy()
         {
+            if (FirebaseRestDatabase.Instance != null) { FirebaseRestDatabase.Instance.StopWatch(_kickWatch); FirebaseRestDatabase.Instance.StopWatch(_sessionEndWatch); }
             if (_kickRef != null)
                 _kickRef.ValueChanged -= OnKickFlagChanged;
 
@@ -89,42 +99,30 @@ namespace ImmersiveVREnvironment.Classroom
 
         private void OnKickFlagChanged(object sender, Firebase.Database.ValueChangedEventArgs args)
         {
-            if (_isProcessingKick) return;
-
-            bool isKicked = args.Snapshot != null
-                            && args.Snapshot.Exists
-                            && args.Snapshot.Value is bool b && b;
-
-            if (!isKicked) return;
-
-            _isProcessingKick = true;
-            Debug.Log("[KickManager] Kicked by teacher. Returning to main menu.");
-
-            UnityMainThreadDispatcher.Instance().Enqueue(() =>
-            {
-                ActivateNotification("KickNotificationCanvas");
-                Invoke(nameof(ExitVrApplication), 2f);
-            });
+            ProcessKick(args.Snapshot != null && args.Snapshot.Exists && args.Snapshot.Value is bool b && b);
         }
 
         private void OnSessionStatusChanged(object sender, Firebase.Database.ValueChangedEventArgs args)
         {
-            if (_isProcessingKick) return;
+            ProcessSessionClosed(args.Snapshot != null && args.Snapshot.Exists && args.Snapshot.Value?.ToString() == "closed");
+        }
 
-            bool sessionClosed = args.Snapshot != null
-                                 && args.Snapshot.Exists
-                                 && args.Snapshot.Value?.ToString() == "closed";
+        private void ProcessKick(bool kicked)
+        {
+            if (_isProcessingKick || !kicked) return;
+            _isProcessingKick = true;
+            Debug.Log("[KickManager] Kicked by teacher. Returning to main menu.");
+            ActivateNotification("KickNotificationCanvas");
+            Invoke(nameof(ExitVrApplication), 2f);
+        }
 
-            if (!sessionClosed) return;
-
+        private void ProcessSessionClosed(bool closed)
+        {
+            if (_isProcessingKick || !closed) return;
             _isProcessingKick = true;
             Debug.Log("[KickManager] Session ended by teacher. Returning to main menu.");
-
-            UnityMainThreadDispatcher.Instance().Enqueue(() =>
-            {
-                ActivateNotification("SessionEndedCanvas");
-                Invoke(nameof(ExitVrApplication), 2f);
-            });
+            ActivateNotification("SessionEndedCanvas");
+            Invoke(nameof(ExitVrApplication), 2f);
         }
 
         private static void ActivateNotification(string canvasName)
@@ -142,6 +140,7 @@ namespace ImmersiveVREnvironment.Classroom
             var runner = FindObjectOfType<NetworkRunner>();
             if (runner != null)
             {
+                var fusion = runner.GetComponent<ImmersiveVREnvironment.Network.FusionConnectionManager>(); if (fusion != null) fusion.MarkIntentionalShutdown();
                 runner.Shutdown();
             }
 

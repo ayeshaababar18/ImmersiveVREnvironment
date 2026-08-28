@@ -38,6 +38,9 @@ namespace ImmersiveVREnvironment.Classroom
         private DatabaseReference _attendanceRef; // attendance/<room>/<uid>
 
         private static bool _attendanceWritten;
+        private Coroutine _handWatch;
+        private string _handPath;
+        private string _attendancePath;
 
         // ── Unity Lifecycle ───────────────────────────────────────────────────
 
@@ -61,20 +64,16 @@ namespace ImmersiveVREnvironment.Classroom
                 return;
             }
 
-            _handRef = FirebaseDatabase.DefaultInstance
-                .GetReference("sessions")
-                .Child(_roomCode)
-                .Child("participants")
-                .Child(_userId)
-                .Child("raisedHand");
-
-            _attendanceRef = FirebaseDatabase.DefaultInstance
-                .GetReference("attendance")
-                .Child(_roomCode)
-                .Child(_userId);
-
-            // Listen to remote hand state so UI stays in sync
-            _handRef.ValueChanged += OnHandStateChanged;
+            _handPath = $"sessions/{_roomCode}/participants/{_userId}/raisedHand";
+            _attendancePath = $"attendance/{_roomCode}/{_userId}";
+            if (FirebaseRestDatabase.Instance != null)
+                _handWatch = FirebaseRestDatabase.Instance.Watch(_handPath, 0.75f, value => ApplyHandState(value is bool b && b));
+            else
+            {
+                _handRef = FirebaseDatabase.DefaultInstance.GetReference(_handPath);
+                _attendanceRef = FirebaseDatabase.DefaultInstance.GetReference(_attendancePath);
+                _handRef.ValueChanged += OnHandStateChanged;
+            }
 
             // Log attendance (only once per app launch to avoid duplicates)
             if (!_attendanceWritten)
@@ -88,6 +87,7 @@ namespace ImmersiveVREnvironment.Classroom
 
         private void OnDestroy()
         {
+            if (FirebaseRestDatabase.Instance != null) FirebaseRestDatabase.Instance.StopWatch(_handWatch);
             if (_handRef != null)
                 _handRef.ValueChanged -= OnHandStateChanged;
 
@@ -113,31 +113,24 @@ namespace ImmersiveVREnvironment.Classroom
 
         public void ToggleHand()
         {
-            if (_handRef == null) return;
-
+            if (string.IsNullOrEmpty(_handPath)) return;
             _handRaised = !_handRaised;
-            _handRef.SetValueAsync(_handRaised)
-                .ContinueWith(task =>
-                {
-                    if (task.IsFaulted)
-                        Debug.LogError($"[RaiseHand] Firebase write failed: {task.Exception}");
-                    else
-                        Debug.Log($"[RaiseHand] Hand state → {_handRaised}");
-                });
-
+            if (FirebaseRestDatabase.Instance != null)
+                FirebaseRestDatabase.Instance.Put(_handPath, _handRaised, error => { if (!string.IsNullOrEmpty(error)) Debug.LogError("[RaiseHand] REST write failed: " + error); });
+            else
+                _handRef.SetValueAsync(_handRaised);
             UpdateHandLabel();
         }
 
-        // Called when Firebase confirms the new value (or another device changes it)
         private void OnHandStateChanged(object sender, ValueChangedEventArgs args)
         {
-            if (args.DatabaseError != null) return;
-            if (args.Snapshot.Exists && args.Snapshot.Value is bool val)
-            {
-                _handRaised = val;
-                // UI updates must happen on main thread
-                UnityMainThreadDispatcher.Instance().Enqueue(UpdateHandLabel);
-            }
+            if (args.DatabaseError == null && args.Snapshot.Exists && args.Snapshot.Value is bool value) ApplyHandState(value);
+        }
+
+        private void ApplyHandState(bool raised)
+        {
+            _handRaised = raised;
+            UpdateHandLabel();
         }
 
         private void UpdateHandLabel()
@@ -151,44 +144,23 @@ namespace ImmersiveVREnvironment.Classroom
 
         private void WriteAttendanceJoin()
         {
-            if (_attendanceRef == null) return;
-
-            // Get display name from SharedConnectedTeacher if teacher, else "Student"
-            string displayName = _isTeacher
-                ? ("Teacher-" + _userId.Substring(0, Math.Min(6, _userId.Length)))
-                : ("Student-" + _userId.Substring(0, Math.Min(6, _userId.Length)));
-
+            if (string.IsNullOrEmpty(_attendancePath)) return;
+            string displayName = (_isTeacher ? "Teacher-" : "Student-") + _userId.Substring(0, Math.Min(6, _userId.Length));
             var data = new System.Collections.Generic.Dictionary<string, object>
             {
-                { "displayName", displayName },
-                { "userId",      _userId },
-                { "joinedAt",    DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() },
-                { "isTeacher",   _isTeacher }
+                { "displayName", displayName }, { "userId", _userId },
+                { "joinedAt", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }, { "isTeacher", _isTeacher }
             };
-
-            _attendanceRef.SetValueAsync(data)
-                .ContinueWith(task =>
-                {
-                    if (task.IsFaulted)
-                        Debug.LogError($"[Attendance] Join write failed: {task.Exception}");
-                    else
-                        Debug.Log("[Attendance] Join logged.");
-                });
+            if (FirebaseRestDatabase.Instance != null) FirebaseRestDatabase.Instance.Put(_attendancePath, data);
+            else _attendanceRef.SetValueAsync(data);
         }
 
         private void WriteAttendanceLeave()
         {
-            if (_attendanceRef == null) return;
-
-            _attendanceRef.Child("leftAt")
-                .SetValueAsync(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
-                .ContinueWith(task =>
-                {
-                    if (task.IsFaulted)
-                        Debug.LogError($"[Attendance] Leave write failed: {task.Exception}");
-                    else
-                        Debug.Log("[Attendance] Leave logged.");
-                });
+            if (string.IsNullOrEmpty(_attendancePath)) return;
+            long leftAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (FirebaseRestDatabase.Instance != null) FirebaseRestDatabase.Instance.Put(_attendancePath + "/leftAt", leftAt);
+            else _attendanceRef.Child("leftAt").SetValueAsync(leftAt);
         }
     }
 }

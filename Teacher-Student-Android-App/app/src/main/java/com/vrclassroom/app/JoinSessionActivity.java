@@ -71,6 +71,17 @@ public class JoinSessionActivity extends AppCompatActivity {
                     return;
                 }
 
+                FirebaseUser currentUserForKick = mAuth.getCurrentUser();
+                if (currentUserForKick != null) {
+                    DataSnapshot participant = snapshot.child("participants").child(currentUserForKick.getUid());
+                    Boolean kicked = participant.child("kicked").getValue(Boolean.class);
+                    Long kickedAt = participant.child("kickedAt").getValue(Long.class);
+                    if (Boolean.TRUE.equals(kicked) && (kickedAt == null || System.currentTimeMillis() - kickedAt < 300000L)) {
+                        Toast.makeText(JoinSessionActivity.this, "You were temporarily removed from this class.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                }
+
                 String status = snapshot.child("status").getValue(String.class);
                 if (!isSessionActive(status)) {
                     Toast.makeText(JoinSessionActivity.this, R.string.error_room_expired, Toast.LENGTH_SHORT).show();
@@ -125,6 +136,8 @@ public class JoinSessionActivity extends AppCompatActivity {
                                 participantData);
                         attendanceUpdates.put("sessions/" + code + "/participantHistory/" + uid,
                                 new HashMap<>(participantData));
+                        attendanceUpdates.put("attendance/" + code + "/" + uid,
+                                new HashMap<>(participantData));
 
                         mDatabase.updateChildren(attendanceUpdates)
                                 .addOnCompleteListener(task -> {
@@ -135,6 +148,7 @@ public class JoinSessionActivity extends AppCompatActivity {
                                                 .apply();
 
                                         sessionRef = mDatabase.child("sessions").child(code);
+                                        sessionRef.child("participants").child(uid).onDisconnect().removeValue();
                                         isMutedListener = new ValueEventListener() {
                                             @Override
                                             public void onDataChange(@NonNull DataSnapshot s) {

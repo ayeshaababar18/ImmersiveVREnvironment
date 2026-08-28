@@ -229,7 +229,18 @@ public class StudentHomeActivity extends AppCompatActivity {
                             return;
                         }
 
-                        String status = snapshot.child("status").getValue(String.class);
+                        FirebaseUser currentUserForKick = mAuth.getCurrentUser();
+                if (currentUserForKick != null) {
+                    DataSnapshot participant = snapshot.child("participants").child(currentUserForKick.getUid());
+                    Boolean kicked = participant.child("kicked").getValue(Boolean.class);
+                    Long kickedAt = participant.child("kickedAt").getValue(Long.class);
+                    if (Boolean.TRUE.equals(kicked) && (kickedAt == null || System.currentTimeMillis() - kickedAt < 300000L)) {
+                        Toast.makeText(StudentHomeActivity.this, "You were temporarily removed from this class.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                }
+
+                String status = snapshot.child("status").getValue(String.class);
                         if (!isSessionActive(status)) {
                             showLoading(false);
                             clearVerifiedRoomUi();
@@ -368,12 +379,15 @@ public class StudentHomeActivity extends AppCompatActivity {
                 attendanceUpdates.put("sessions/" + roomCode + "/participants/" + currentUser.getUid(), participantData);
                 attendanceUpdates.put("sessions/" + roomCode + "/participantHistory/" + currentUser.getUid(),
                         new HashMap<>(participantData));
+                attendanceUpdates.put("attendance/" + roomCode + "/" + currentUser.getUid(),
+                        new HashMap<>(participantData));
 
                 mDatabase.updateChildren(attendanceUpdates)
                         .addOnCompleteListener(task -> {
                             showLoading(false);
                             if (task.isSuccessful()) {
                                 hasJoinedSession = true;
+                                mDatabase.child("sessions").child(roomCode).child("participants").child(currentUser.getUid()).onDisconnect().removeValue();
                                 Intent intent = new Intent(StudentHomeActivity.this, StudentSessionActivity.class);
                                 intent.putExtra("roomCode", roomCode);
                                 intent.putExtra("teacherName", currentTeacherName);
@@ -444,6 +458,7 @@ public class StudentHomeActivity extends AppCompatActivity {
                             .addOnCompleteListener(task -> {
                                 if (task.isSuccessful()) {
                                     hasJoinedSession = true;
+                                    mDatabase.child("sessions").child(currentRoomCode).child("participants").child(currentUser.getUid()).onDisconnect().removeValue();
                                     btnRaiseHand.setEnabled(true);
                                     launchUnity(currentUser);
                                 } else {
@@ -484,7 +499,11 @@ public class StudentHomeActivity extends AppCompatActivity {
                         StudentHomeActivity.this, currentRoomCode, uid, false,
                         currentTeacherName, avatarId, customToken);
                 if (launchIntent != null) {
-                    startActivity(launchIntent);
+                    try {
+                        startActivity(launchIntent);
+                    } catch (android.content.ActivityNotFoundException | SecurityException launchError) {
+                        Toast.makeText(StudentHomeActivity.this, R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
+                    }
                 } else {
                     Toast.makeText(StudentHomeActivity.this,
                             R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
@@ -808,7 +827,17 @@ public class StudentHomeActivity extends AppCompatActivity {
     }
 
     private boolean isSessionActive(String status) {
-        return TextUtils.isEmpty(status) || "active".equals(status) || "waiting".equals(status);
+        if (TextUtils.isEmpty(status)) return false;
+        String normalized = status.trim().toLowerCase(java.util.Locale.US);
+        return "active".equals(normalized) || "waiting".equals(normalized)
+                || "live".equals(normalized) || "in_session".equals(normalized);
+    }
+
+    private boolean isLiveClassStatus(String status) {
+        if (TextUtils.isEmpty(status)) return false;
+        String normalized = status.trim().toLowerCase(java.util.Locale.US);
+        return "live".equals(normalized) || "in_session".equals(normalized)
+                || "active".equals(normalized);
     }
 
     @Override
@@ -866,7 +895,7 @@ public class StudentHomeActivity extends AppCompatActivity {
                 String status = snap.child("status").getValue(String.class);
                 String teacherId = snap.child("teacherId").getValue(String.class);
                 String sessionCode = snap.child("activeSessionCode").getValue(String.class);
-                boolean isLive = "in_session".equals(status);
+                boolean isLive = isLiveClassStatus(status) && !TextUtils.isEmpty(sessionCode);
 
                 View card = getLayoutInflater().inflate(R.layout.item_enrolled_class, llMyClasses, false);
                 card.setTag(classId);
@@ -899,7 +928,12 @@ public class StudentHomeActivity extends AppCompatActivity {
                     llClassDetails.setVisibility(!currentlyExpanded ? View.VISIBLE : View.GONE);
                 };
                 tvName.setOnClickListener(toggleListener);
-                card.setOnClickListener(toggleListener);
+                card.setClickable(true);
+                card.setFocusable(true);
+                card.setOnClickListener(v -> {
+                    if (isLive && !TextUtils.isEmpty(sessionCode)) joinFromClass(sessionCode);
+                    else toggleListener.onClick(v);
+                });
 
                 tvName.setText(name != null ? name : classId);
                 String subject = snap.child("subject").getValue(String.class);
