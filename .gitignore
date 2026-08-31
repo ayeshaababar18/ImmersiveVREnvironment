@@ -110,3 +110,8 @@ _Recovery.meta
 # Built zip archives
 unityapp.zip
 .claude/
+
+# Local build diagnostics and recovery metadata
+*.log
+**/.git.backup/
+DisabledPackages/
