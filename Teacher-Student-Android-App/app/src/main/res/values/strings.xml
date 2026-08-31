@@ -242,7 +242,7 @@
     <string name="teacher_broadcast_mic_muted">Class microphone muted</string>
     <string name="teacher_broadcast_screen_live">Screen and microphone live on the VR projector</string>
     <string name="teacher_broadcast_permission_needed">Microphone permission is required to teach this class.</string>
-    <string name="teacher_broadcast_error">Broadcast connection failed. Check internet access and restart the class console.</string>
+    <string name="teacher_broadcast_error">Broadcast unavailable: Agora requires a valid token (error 110). Disable App Certificate for testing, or configure an Agora token server.</string>
     <string name="teacher_microphone_permission_required">Allow microphone access so VR students can hear the teacher.</string>
     <string name="teacher_mic_on">Mic On</string>
     <string name="teacher_mic_off">Mic Off</string>

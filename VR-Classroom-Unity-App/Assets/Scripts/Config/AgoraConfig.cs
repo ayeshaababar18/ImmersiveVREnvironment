@@ -17,10 +17,13 @@ namespace ImmersiveVREnvironment.Config
     public static class AgoraConfig
     {
         // ─── Replace this with your real Agora App ID from console.agora.io ───
-        public const string AppId = "e7f456dfef764cab9c2af9e918adb6fe";
+        public const string AppId = "4c1115e9ae774391b2b8f2472e10446c";
 
         // Token: leave empty string for no-token (App-ID-only) mode
         public const string Token = "";
+
+        // Replace with the public HTTPS URL of AgoraTokenServer.
+        public const string TokenServerUrl = "https://YOUR-TOKEN-SERVER-DOMAIN/issueAgoraToken";
 
         // Audio scenario: AUDIO_SCENARIO_GAME_STREAMING = 3
         // Provides echo cancellation and noise suppression for real-time voice.

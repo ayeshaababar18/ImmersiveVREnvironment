@@ -139,9 +139,11 @@ public class JoinSessionActivity extends AppCompatActivity {
                         attendanceUpdates.put("attendance/" + code + "/" + uid,
                                 new HashMap<>(participantData));
 
-                        mDatabase.updateChildren(attendanceUpdates)
+                        mDatabase.child("sessions").child(code).child("participants").child(uid).setValue(participantData)
                                 .addOnCompleteListener(task -> {
                                     if (task.isSuccessful()) {
+                                            // Admission succeeded; persist history/attendance without blocking entry.
+                                            mDatabase.updateChildren(attendanceUpdates);
                                         getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                                                 .edit()
                                                 .putString(PREF_ROOM_CODE, code)

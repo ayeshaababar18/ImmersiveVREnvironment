@@ -1,6 +1,5 @@
 {
   "dependencies": {
-    "com.google.xr.cardboard": "file:com.google.xr.cardboard",
     "com.unity.collab-proxy": "2.12.4",
     "com.unity.ide.rider": "3.0.28",
     "com.unity.inputsystem": "1.7.0",

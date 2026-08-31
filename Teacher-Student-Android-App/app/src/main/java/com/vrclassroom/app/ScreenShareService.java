@@ -40,18 +40,21 @@ public class ScreenShareService extends Service {
     public static final String ACTION_STOP_BROADCAST = "com.vrclassroom.action.STOP_BROADCAST";
     public static final String EXTRA_ROOM_CODE = "roomCode";
     public static final String EXTRA_MUTED = "muted";
+    public static final String EXTRA_AGORA_TOKEN = "agoraToken";
 
     private static final String TAG = "TeacherBroadcast";
     private static final String CHANNEL_ID = "TeacherClassroomBroadcast";
     private static final int NOTIFICATION_ID = 1001;
-    private static final String APP_ID = "e7f456dfef764cab9c2af9e918adb6fe";
+    private static final String APP_ID = "4c1115e9ae774391b2b8f2472e10446c";
 
     private RtcEngine rtcEngine;
     private DatabaseReference sessionRef;
     private String roomCode;
+    private String agoraToken;
     private boolean microphoneMuted;
     private boolean screenSharing;
     private boolean screenShareStarting;
+    private boolean broadcastStopped;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Runnable screenShareTimeout = () -> {
         if (!screenShareStarting) return;
@@ -83,6 +86,9 @@ public class ScreenShareService extends Service {
             sessionRef = FirebaseDatabase.getInstance().getReference()
                     .child("sessions").child(roomCode);
         }
+
+        String requestedToken = intent.getStringExtra(EXTRA_AGORA_TOKEN);
+        if (!TextUtils.isEmpty(requestedToken)) agoraToken = requestedToken;
 
         String action = intent.getAction();
         if (ACTION_STOP_BROADCAST.equals(action)) {
@@ -190,7 +196,7 @@ public class ScreenShareService extends Service {
             options.autoSubscribeAudio = true;
             options.autoSubscribeVideo = false;
 
-            int result = rtcEngine.joinChannel("", roomCode, 0, options);
+            int result = rtcEngine.joinChannel(agoraToken, roomCode, 0, options);
             if (result != 0) {
                 Log.e(TAG, "Agora joinChannel failed: " + result);
                 setBroadcastField("lastError", String.valueOf(result));
@@ -218,6 +224,11 @@ public class ScreenShareService extends Service {
             screenShareStarting = true;
             ScreenCaptureParameters parameters = new ScreenCaptureParameters();
             parameters.captureVideo = true;
+            parameters.videoCaptureParameters = new ScreenCaptureParameters.VideoCaptureParameters();
+            parameters.videoCaptureParameters.width = 1280;
+            parameters.videoCaptureParameters.height = 720;
+            parameters.videoCaptureParameters.framerate = 15;
+            parameters.videoCaptureParameters.bitrate = 1200;
             // Keep classroom microphone audio live. Device playback capture is
             // not supported consistently across Android vendors and caused the
             // old screen-share path to terminate on some phones.
@@ -238,7 +249,16 @@ public class ScreenShareService extends Service {
             options.publishScreenCaptureAudio = false;
             options.clientRoleType = Constants.CLIENT_ROLE_BROADCASTER;
             options.autoSubscribeAudio = true;
-            rtcEngine.updateChannelMediaOptions(options);
+            int publishResult = rtcEngine.updateChannelMediaOptions(options);
+            if (publishResult != 0) {
+                Log.e(TAG, "Publishing screen track failed: " + publishResult);
+                rtcEngine.stopScreenCapture();
+                screenShareStarting = false;
+                setBroadcastField("screenShareStarting", false);
+                setBroadcastField("lastError", "publish_screen_" + publishResult);
+                setBroadcastField("updatedAt", System.currentTimeMillis());
+                return;
+            }
 
             // Agora's full-screen-sharing extension owns MediaProjection and
             // its required foreground service. This service remains the
@@ -287,6 +307,8 @@ public class ScreenShareService extends Service {
     }
 
     private void stopBroadcast() {
+        if (broadcastStopped) return;
+        broadcastStopped = true;
         mainHandler.removeCallbacks(screenShareTimeout);
         RtcEngine engine = rtcEngine;
         rtcEngine = null;
@@ -301,13 +323,9 @@ public class ScreenShareService extends Service {
         }
         screenShareStarting = false;
         screenSharing = false;
-        if (sessionRef != null) {
-            sessionRef.child("teacherAgoraUid").removeValue();
-            setBroadcastField("online", false);
-            setBroadcastField("screenShareStarting", false);
-            setBroadcastField("screenSharing", false);
-            setBroadcastField("updatedAt", System.currentTimeMillis());
-        }
+        // The activity closes the session in one Firebase transaction. Do not
+        // write broadcast state again during service destruction; that second
+        // write used to race the close and show a misleading permission error.
     }
 
     private void setBroadcastField(String field, Object value) {

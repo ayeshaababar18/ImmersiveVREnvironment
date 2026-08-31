@@ -382,10 +382,12 @@ public class StudentHomeActivity extends AppCompatActivity {
                 attendanceUpdates.put("attendance/" + roomCode + "/" + currentUser.getUid(),
                         new HashMap<>(participantData));
 
-                mDatabase.updateChildren(attendanceUpdates)
+                mDatabase.child("sessions").child(roomCode).child("participants").child(currentUser.getUid()).setValue(participantData)
                         .addOnCompleteListener(task -> {
                             showLoading(false);
                             if (task.isSuccessful()) {
+                                    // Admission succeeded; persist history/attendance without blocking entry.
+                                    mDatabase.updateChildren(attendanceUpdates);
                                 hasJoinedSession = true;
                                 mDatabase.child("sessions").child(roomCode).child("participants").child(currentUser.getUid()).onDisconnect().removeValue();
                                 Intent intent = new Intent(StudentHomeActivity.this, StudentSessionActivity.class);
@@ -454,9 +456,11 @@ public class StudentHomeActivity extends AppCompatActivity {
                     attendanceUpdates.put("sessions/" + currentRoomCode + "/participantHistory/" + currentUser.getUid(),
                             new HashMap<>(participantData));
 
-                    mDatabase.updateChildren(attendanceUpdates)
+                    mDatabase.child("sessions").child(currentRoomCode).child("participants").child(currentUser.getUid()).setValue(participantData)
                             .addOnCompleteListener(task -> {
                                 if (task.isSuccessful()) {
+                                        // Admission succeeded; persist history/attendance without blocking entry.
+                                        mDatabase.updateChildren(attendanceUpdates);
                                     hasJoinedSession = true;
                                     mDatabase.child("sessions").child(currentRoomCode).child("participants").child(currentUser.getUid()).onDisconnect().removeValue();
                                     btnRaiseHand.setEnabled(true);
@@ -836,8 +840,9 @@ public class StudentHomeActivity extends AppCompatActivity {
     private boolean isLiveClassStatus(String status) {
         if (TextUtils.isEmpty(status)) return false;
         String normalized = status.trim().toLowerCase(java.util.Locale.US);
-        return "live".equals(normalized) || "in_session".equals(normalized)
-                || "active".equals(normalized);
+        // Generic "active" is not enough for a class card: it may describe
+        // enrollment metadata without a currently running meeting.
+        return "live".equals(normalized) || "in_session".equals(normalized);
     }
 
     @Override

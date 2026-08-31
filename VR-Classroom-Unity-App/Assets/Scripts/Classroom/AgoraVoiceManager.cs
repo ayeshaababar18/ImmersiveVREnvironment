@@ -27,11 +27,14 @@
 // =============================================================================
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using Agora.Rtc;
 using Firebase.Database;
 using ImmersiveVREnvironment.Config;
 using UnityEngine;
+using UnityEngine.Networking;
+using Google.MiniJSON;
 
 namespace ImmersiveVREnvironment.Classroom
 {
@@ -101,9 +104,46 @@ namespace ImmersiveVREnvironment.Classroom
             }
 
             InitializeAgora();
-            JoinVoiceChannel(roomCode, true);
+            StartCoroutine(JoinWithSecureToken(roomCode, true));
         }
 
+        private IEnumerator JoinWithSecureToken(string roomCode, bool publishMicrophone)
+        {
+            string firebaseToken = AndroidIntentReceiver.SharedFirebaseIdToken;
+            if (string.IsNullOrEmpty(firebaseToken))
+            {
+                Debug.LogError("[Agora] Firebase authentication token is missing; refusing unauthenticated Agora join.");
+                yield break;
+            }
+
+            string endpoint = AgoraConfig.TokenServerUrl;
+            var payload = new Dictionary<string, object> { { "data", new Dictionary<string, object> {
+                { "roomCode", roomCode }, { "uid", 0 }, { "role", "publisher" }
+            } } };
+            using (var request = new UnityWebRequest(endpoint, "POST"))
+            {
+                request.uploadHandler = new UploadHandlerRaw(System.Text.Encoding.UTF8.GetBytes(Json.Serialize(payload)));
+                request.downloadHandler = new DownloadHandlerBuffer();
+                request.SetRequestHeader("Content-Type", "application/json");
+                request.SetRequestHeader("Authorization", "Bearer " + firebaseToken);
+                yield return request.SendWebRequest();
+                if (request.result != UnityWebRequest.Result.Success)
+                {
+                    Debug.LogError("[Agora] Secure token request failed: " + request.error);
+                    yield break;
+                }
+
+                var envelope = Json.Deserialize(request.downloadHandler.text) as IDictionary;
+                var result = envelope?["result"] as IDictionary ?? envelope?["data"] as IDictionary;
+                string token = result?["token"] as string;
+                if (string.IsNullOrEmpty(token))
+                {
+                    Debug.LogError("[Agora] Token service returned no token.");
+                    yield break;
+                }
+                JoinVoiceChannel(roomCode, publishMicrophone, token);
+            }
+        }
         private System.Collections.IEnumerator JoinAfterMicrophonePermission(string roomCode)
         {
             yield return new WaitForSeconds(0.5f);
@@ -112,11 +152,11 @@ namespace ImmersiveVREnvironment.Classroom
             {
                 Debug.LogWarning("[Agora] Microphone permission was denied; joining listen-only mode.");
                 InitializeAgora();
-                JoinVoiceChannel(roomCode, false);
+                StartCoroutine(JoinWithSecureToken(roomCode, false));
                 yield break;
             }
             InitializeAgora();
-            JoinVoiceChannel(roomCode, true);
+            StartCoroutine(JoinWithSecureToken(roomCode, true));
         }
 
         private void OnDestroy()
@@ -167,7 +207,7 @@ namespace ImmersiveVREnvironment.Classroom
 
         // ─── Channel Join / Leave ────────────────────────────────────────────
 
-        private void JoinVoiceChannel(string channelName, bool publishMicrophone = true)
+        private void JoinVoiceChannel(string channelName, bool publishMicrophone = true, string token = null)
         {
             if (_rtcEngine == null)
             {
@@ -193,7 +233,7 @@ namespace ImmersiveVREnvironment.Classroom
             options.channelProfile.SetValue(CHANNEL_PROFILE_TYPE.CHANNEL_PROFILE_LIVE_BROADCASTING);
 
             // uid = 0 lets Agora auto-assign a unique ID
-            int joinResult = _rtcEngine.JoinChannel(AgoraConfig.Token, channelName, 0, options);
+            int joinResult = _rtcEngine.JoinChannel(token ?? AgoraConfig.Token, channelName, 0, options);
 
             if (joinResult != 0)
             {

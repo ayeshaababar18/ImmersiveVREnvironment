@@ -101,8 +101,8 @@ namespace ImmersiveVREnvironment.Classroom
             // Teachers don't raise hands
             if (_isTeacher) return;
 
-            // Cardboard button = screen tap on Android; Space bar in Editor
-            bool tapped = Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space);
+            // The visible side-panel button is the only mobile trigger. Keep a keyboard shortcut for Editor QA.
+            bool tapped = Application.isEditor && Input.GetKeyDown(KeyCode.Space);
             if (tapped)
             {
                 ToggleHand();

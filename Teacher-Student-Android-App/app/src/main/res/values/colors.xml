@@ -7,43 +7,43 @@
 
 <resources>
     <!-- Primary: Vibrant Indigo/Purple (Teams inspired) -->
-    <color name="primary">#5B5FC7</color>
-    <color name="primary_variant">#464EB8</color>
+    <color name="primary">#3949AB</color>
+    <color name="primary_variant">#283593</color>
     <color name="on_primary">#FFFFFF</color>
 
     <!-- Secondary: Bright Blue (Zoom inspired) -->
-    <color name="secondary">#0E71EB</color>
-    <color name="secondary_variant">#0B5CBE</color>
+    <color name="secondary">#007C91</color>
+    <color name="secondary_variant">#006172</color>
     <color name="on_secondary">#FFFFFF</color>
 
     <!-- Tertiary: Accent -->
-    <color name="tertiary">#00B8D9</color>
+    <color name="tertiary">#D97706</color>
     <color name="on_tertiary">#FFFFFF</color>
 
     <!-- Background and surface -->
-    <color name="background">#F3F4F6</color> <!-- Soft light gray background -->
-    <color name="surface">#FFFFFF</color> <!-- Pure white cards -->
-    <color name="surface_variant">#FFFFFF</color>
-    <color name="on_background">#111827</color> <!-- Near black text -->
-    <color name="on_surface">#1F2937</color>
-    <color name="on_surface_variant">#4B5563</color>
+    <color name="background">#F6F8FC</color> <!-- Soft light gray background -->
+    <color name="surface">#FFFFFF</color> <!-- White cards -->
+    <color name="surface_variant">#F1F4FA</color>
+    <color name="on_background">#172033</color> <!-- Near black text -->
+    <color name="on_surface">#202B3C</color>
+    <color name="on_surface_variant">#526176</color>
 
     <!-- Error state -->
     <color name="error">#EF4444</color>
     <color name="on_error">#FFFFFF</color>
 
     <!-- Utility colors -->
-    <color name="text_hint">#6B7280</color>
-    <color name="divider">#E5E7EB</color>
-    <color name="link_text">#0E71EB</color>
+    <color name="text_hint">#667085</color>
+    <color name="divider">#E2E7F0</color>
+    <color name="link_text">#3949AB</color>
 
     <!-- Class status colors -->
     <color name="color_live">#10B981</color> <!-- Vibrant green -->
     <color name="color_idle">#9CA3AF</color>
 
     <!-- Legacy named neon aliases mapped to clean colors to prevent crash -->
-    <color name="neon_primary">#5B5FC7</color>
-    <color name="neon_secondary">#0E71EB</color>
+    <color name="neon_primary">#3949AB</color>
+    <color name="neon_secondary">#007C91</color>
     <color name="neon_pink">#EF4444</color>
     
     <!-- Action Colors -->
@@ -54,10 +54,10 @@
     <!-- Legacy glow colors (made solid to remove glow effect) -->
     <color name="neon_glow_start">#00000000</color>
     <color name="neon_glow_end">#00000000</color>
-    <color name="card_stroke">#E5E7EB</color>
+    <color name="card_stroke">#E2E7F0</color>
     <color name="nav_bar_bg">#FFFFFF</color>
-    <color name="nav_indicator">#5B5FC7</color>
+    <color name="nav_indicator">#3949AB</color>
 
     <!-- Outline -->
-    <color name="outline">#D1D5DB</color>
+    <color name="outline">#C9D2E2</color>
 </resources>

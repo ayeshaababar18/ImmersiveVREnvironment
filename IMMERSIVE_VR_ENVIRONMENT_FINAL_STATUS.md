@@ -105,7 +105,7 @@ SHA-256: `3650EBE2D667EF9CBB8700F9858DA60FD565439039186A106CBCC550994BF9A0`
 ### Signed Android release APK
 
 Path: `Teacher-Student-Android-App/app/build/outputs/apk/release/app-release.apk`  
-SHA-256: `A0E9FB9B08FFC36E02262C837ABA199DE088138178DC22928523FC8A420FD096`
+SHA-256: `ABED2B40D0A1E0B23ED34B0EF108030952715248E4883EF061FDD222B3B33823`
 
 ## 5. Remaining acceptance work
 
@@ -127,3 +127,4 @@ The project source and verified build paths are complete for the implemented sco
 ## Rebuild verification — 28 August 2026
 
 Both APKs were rebuilt successfully from the current source. Unity log: `unity-rebuild-2026-08-28.log`; Android log: `Teacher-Student-Android-App/gradle-rebuild-2026-08-28.log`.
+

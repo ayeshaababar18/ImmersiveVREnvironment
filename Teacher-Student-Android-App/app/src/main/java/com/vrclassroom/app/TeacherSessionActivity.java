@@ -63,6 +63,9 @@ public class TeacherSessionActivity extends AppCompatActivity {
     private boolean isBroadcastOnline = false;
     private boolean hasBroadcastError = false;
     private boolean pendingScreenShare = false;
+    private boolean endingSession = false;
+    private String agoraToken;
+    private boolean agoraTokenRequestInFlight = false;
     private boolean syncingMuteAllSwitch = false;
     private long sessionStartedAt;
     private final android.os.Handler durationHandler = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -339,7 +342,7 @@ public class TeacherSessionActivity extends AppCompatActivity {
                     }
                     Toast.makeText(this, R.string.mute_status_updated, Toast.LENGTH_SHORT).show();
                 })
-                .addOnFailureListener(e -> Toast.makeText(this, R.string.mute_status_failed, Toast.LENGTH_SHORT).show());
+                    .addOnFailureListener(e -> Toast.makeText(this, R.string.mute_status_failed, Toast.LENGTH_SHORT).show());
     }
 
     private void setParticipantMuted(String participantId, boolean muted) {
@@ -353,7 +356,7 @@ public class TeacherSessionActivity extends AppCompatActivity {
         mDatabase.child("sessions").child(roomCode).child("participants").child(participantId)
                 .updateChildren(updates)
                 .addOnSuccessListener(unused -> Toast.makeText(this, R.string.participant_mute_updated, Toast.LENGTH_SHORT).show())
-                .addOnFailureListener(e -> Toast.makeText(this, R.string.mute_status_failed, Toast.LENGTH_SHORT).show());
+                    .addOnFailureListener(e -> Toast.makeText(this, R.string.mute_status_failed, Toast.LENGTH_SHORT).show());
     }
 
     private void kickParticipant(String participantId, String displayName) {
@@ -389,7 +392,7 @@ public class TeacherSessionActivity extends AppCompatActivity {
     private void ensureTeacherBroadcastStarted() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                 == PackageManager.PERMISSION_GRANTED) {
-            sendBroadcastServiceAction(ScreenShareService.ACTION_START_BROADCAST, false);
+            requestAgoraTokenAndStartBroadcast();
             return;
         }
         ActivityCompat.requestPermissions(
@@ -398,6 +401,34 @@ public class TeacherSessionActivity extends AppCompatActivity {
                 REQUEST_MICROPHONE_PERMISSION);
     }
 
+    private void requestAgoraTokenAndStartBroadcast() {
+        if (!android.text.TextUtils.isEmpty(agoraToken)) {
+            sendBroadcastServiceAction(ScreenShareService.ACTION_START_BROADCAST, false);
+            return;
+        }
+        if (agoraTokenRequestInFlight) return;
+        agoraTokenRequestInFlight = true;
+        AgoraTokenProvider.fetch(roomCode, new AgoraTokenProvider.Callback() {
+            @Override public void onSuccess(@NonNull String token) {
+                agoraTokenRequestInFlight = false;
+                agoraToken = token;
+                if (pendingScreenShare) {
+                    pendingScreenShare = false;
+                    sendBroadcastServiceAction(ScreenShareService.ACTION_START_SCREEN_SHARE, false);
+                }
+                sendBroadcastServiceAction(ScreenShareService.ACTION_START_BROADCAST, false);
+            }
+
+            @Override public void onFailure(@NonNull Exception error) {
+                agoraTokenRequestInFlight = false;
+                hasBroadcastError = true;
+                updateBroadcastUi();
+                Toast.makeText(TeacherSessionActivity.this,
+                        "Secure classroom audio is unavailable. Deploy the Agora token function.",
+                        Toast.LENGTH_LONG).show();
+            }
+        });
+    }
     private void toggleScreenShare() {
         if (isScreenShareStarting) return;
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
@@ -423,6 +454,9 @@ public class TeacherSessionActivity extends AppCompatActivity {
                 .setAction(action)
                 .putExtra(ScreenShareService.EXTRA_ROOM_CODE, roomCode)
                 .putExtra(ScreenShareService.EXTRA_MUTED, muted);
+        if (!android.text.TextUtils.isEmpty(agoraToken)) {
+            serviceIntent.putExtra(ScreenShareService.EXTRA_AGORA_TOKEN, agoraToken);
+        }
         try {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                 startForegroundService(serviceIntent);
@@ -474,11 +508,7 @@ public class TeacherSessionActivity extends AppCompatActivity {
         if (requestCode != REQUEST_MICROPHONE_PERMISSION) return;
 
         if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            sendBroadcastServiceAction(ScreenShareService.ACTION_START_BROADCAST, false);
-            if (pendingScreenShare) {
-                pendingScreenShare = false;
-                sendBroadcastServiceAction(ScreenShareService.ACTION_START_SCREEN_SHARE, false);
-            }
+            requestAgoraTokenAndStartBroadcast();
         } else {
             pendingScreenShare = false;
             Toast.makeText(this, R.string.teacher_microphone_permission_required, Toast.LENGTH_LONG).show();
@@ -496,13 +526,15 @@ public class TeacherSessionActivity extends AppCompatActivity {
     }
 
     private void endCurrentSession() {
+        if (endingSession) return;
+        endingSession = true;
+        if (btnEndSession != null) btnEndSession.setEnabled(false);
         Map<String, Object> updates = new HashMap<>();
         updates.put("sessions/" + roomCode + "/status", "closed");
         updates.put("sessions/" + roomCode + "/closedAt", System.currentTimeMillis());
         if (sessionStartedAt > 0) {
             long durationSeconds = Math.max(0L, (System.currentTimeMillis() - sessionStartedAt) / 1000L);
             updates.put("sessions/" + roomCode + "/durationSeconds", durationSeconds);
-            updates.put("attendance/" + roomCode + "/sessionDurationSeconds", durationSeconds);
         }
         updates.put("sessions/" + roomCode + "/updatedAt", System.currentTimeMillis());
 
@@ -519,6 +551,8 @@ public class TeacherSessionActivity extends AppCompatActivity {
                     finish();
                 })
                 .addOnFailureListener(e -> {
+                    endingSession = false;
+                    if (btnEndSession != null) btnEndSession.setEnabled(true);
                     Toast.makeText(this, "Failed to end session: " + e.getMessage(), Toast.LENGTH_SHORT).show();
                 });
     }

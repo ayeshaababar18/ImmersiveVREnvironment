@@ -74,7 +74,7 @@ public sealed class FirebaseUnityBootstrap : MonoBehaviour
                     Fail("The classroom could not be opened: " + error);
                     return;
                 }
-                AndroidIntentReceiver.ClearFirebaseIdToken();
+
                 MarkReady();
             });
     }

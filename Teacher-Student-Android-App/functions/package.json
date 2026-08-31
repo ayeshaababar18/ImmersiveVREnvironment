@@ -6,9 +6,10 @@
     "node": "22"
   },
   "scripts": {
-    "deploy": "firebase deploy --only functions:createUnityToken"
+    "deploy": "firebase deploy --only functions:createUnityToken,functions:issueAgoraToken"
   },
   "dependencies": {
+    "agora-token": "^2.0.5",
     "firebase-admin": "^13.4.0",
     "firebase-functions": "^6.4.0"
   }

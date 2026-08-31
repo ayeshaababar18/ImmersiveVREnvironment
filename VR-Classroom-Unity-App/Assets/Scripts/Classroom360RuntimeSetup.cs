@@ -1,10 +1,8 @@
 using System.Collections.Generic;
-using Google.XR.Cardboard;
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
-using UnityEngine.SpatialTracking;
 using UnityEngine.XR;
 
 [DefaultExecutionOrder(10000)]
@@ -13,7 +11,6 @@ public sealed class Classroom360RuntimeSetup : MonoBehaviour
     private static bool _created;
     private Camera _camera;
     private Transform _cameraRig;
-    private TrackedPoseDriver _trackedPoseDriver;
     private NativeAndroidRotationProvider _nativeRotationProvider;
     private bool _hasNativeStartRotation;
     private float _nextFullscreenRefreshTime;
@@ -90,10 +87,6 @@ public sealed class Classroom360RuntimeSetup : MonoBehaviour
             ForceImmersiveFullscreen();
         }
 
-        if (IsXRInitialized())
-        {
-            Api.UpdateScreenParams();
-        }
     }
 
     private void LateUpdate()
@@ -128,7 +121,6 @@ public sealed class Classroom360RuntimeSetup : MonoBehaviour
         _camera.rect = new Rect(0f, 0f, 1f, 1f);
         _camera.stereoTargetEye = StereoTargetEyeMask.Both;
 
-        EnsureTrackedPoseDriver();
     }
 
     private void EnsureCameraRig()
@@ -148,31 +140,6 @@ public sealed class Classroom360RuntimeSetup : MonoBehaviour
         _camera.transform.localRotation = Quaternion.identity;
 
         Debug.Log("[Classroom360] Camera rig created. Rotation is applied to rig, not directly to XR camera.");
-    }
-
-    private void EnsureTrackedPoseDriver()
-    {
-        if (_camera == null)
-        {
-            return;
-        }
-
-        if (_trackedPoseDriver == null)
-        {
-            _trackedPoseDriver = _camera.GetComponent<TrackedPoseDriver>();
-            if (_trackedPoseDriver == null)
-            {
-                _trackedPoseDriver = _camera.gameObject.AddComponent<TrackedPoseDriver>();
-            }
-        }
-
-        _trackedPoseDriver.enabled = false;
-        _trackedPoseDriver.SetPoseSource(
-            TrackedPoseDriver.DeviceType.GenericXRDevice,
-            TrackedPoseDriver.TrackedPose.Center);
-        _trackedPoseDriver.trackingType = TrackedPoseDriver.TrackingType.RotationOnly;
-        _trackedPoseDriver.updateType = TrackedPoseDriver.UpdateType.UpdateAndBeforeRender;
-        _trackedPoseDriver.UseRelativeTransform = false;
     }
 
     private void EnsureSkybox()
