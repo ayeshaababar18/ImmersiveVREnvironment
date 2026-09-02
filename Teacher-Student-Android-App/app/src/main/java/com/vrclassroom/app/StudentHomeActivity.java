@@ -93,6 +93,10 @@ public class StudentHomeActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_student_home);
 
+        UiMotion.animateEntrance(findViewById(R.id.cardJoinSession), 60L);
+        UiMotion.animateEntrance(findViewById(R.id.llMyClasses), 140L);
+        UiMotion.addPressFeedback(findViewById(android.R.id.content));
+
         mAuth = FirebaseAuth.getInstance();
         mDatabase = FirebaseDatabase.getInstance().getReference();
 

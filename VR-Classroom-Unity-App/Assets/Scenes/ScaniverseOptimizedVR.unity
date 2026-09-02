@@ -484,16 +484,13 @@ PrefabInstance:
       value: Optimized Scaniverse Environment
       objectReference: {fileID: 0}
     - target: {fileID: 4, guid: ffc67106e4c70a144bb4f01cd84929c7, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.31
+      $11
       objectReference: {fileID: 0}
     - target: {fileID: 4, guid: ffc67106e4c70a144bb4f01cd84929c7, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 0.31
+      $11
       objectReference: {fileID: 0}
     - target: {fileID: 4, guid: ffc67106e4c70a144bb4f01cd84929c7, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 0.31
+      $11
       objectReference: {fileID: 0}
     - target: {fileID: 4, guid: ffc67106e4c70a144bb4f01cd84929c7, type: 3}
       propertyPath: m_LocalPosition.x
