@@ -115,7 +115,7 @@ public sealed class Classroom360RuntimeSetup : MonoBehaviour
         }
 
         EnsureCameraRig();
-        _camera.clearFlags = CameraClearFlags.SolidColor;
+        _camera.clearFlags = RenderSettings.skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
         _camera.backgroundColor = new Color(0.035f, 0.055f, 0.09f, 1f);
         _camera.nearClipPlane = 0.03f;
         _camera.farClipPlane = 1000f;
