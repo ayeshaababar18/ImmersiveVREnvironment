@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
+    <!-- Shared motion and type foundation for consistent teacher/student navigation -->
+    <style name="VRClassroomWindowAnimations">
+        <item name="android:activityOpenEnterAnimation">@anim/slide_up</item>
+        <item name="android:activityOpenExitAnimation">@anim/fade_in</item>
+        <item name="android:activityCloseEnterAnimation">@anim/fade_in</item>
+        <item name="android:activityCloseExitAnimation">@anim/slide_up</item>
+    </style>
+
     <!-- Outlined TextInputLayout with Professional Styling -->
     <style name="NeonTextInputLayout" parent="Widget.Material3.TextInputLayout.OutlinedBox">
         <item name="boxStrokeColor">@color/primary</item>
@@ -84,12 +92,16 @@
 
     <!-- Typography Styles -->
     <style name="NeonTitle">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:includeFontPadding">false</item>
         <item name="android:textSize">28sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:textColor">@color/on_background</item>
     </style>
 
     <style name="NeonSubtitle">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:includeFontPadding">false</item>
         <item name="android:textSize">15sp</item>
         <item name="android:textColor">@color/text_hint</item>
     </style>

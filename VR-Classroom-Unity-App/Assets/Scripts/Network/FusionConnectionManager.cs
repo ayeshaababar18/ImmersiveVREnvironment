@@ -140,7 +140,8 @@ namespace ImmersiveVREnvironment.Network
                 try
                 {
                     // Create a unique position for the player.
-                    Vector3 spawnPosition = new Vector3((player.RawEncoded % runner.Config.Simulation.PlayerCount) * 3, 1, 0);
+                    Vector3[] seats = { new Vector3(-5.5f, 1f, -3.5f), new Vector3(-2.8f, 1f, -3.5f), new Vector3(0f, 1f, -3.5f), new Vector3(2.8f, 1f, -3.5f), new Vector3(5.2f, 1f, -3.5f), new Vector3(-5.5f, 1f, -1f), new Vector3(-2.8f, 1f, -1f), new Vector3(0f, 1f, -1f), new Vector3(2.8f, 1f, -1f), new Vector3(5.2f, 1f, -1f) };
+                    Vector3 spawnPosition = seats[player.RawEncoded % seats.Length];
                     NetworkObject networkPlayerObject = runner.Spawn(PlayerPrefab, spawnPosition, Quaternion.identity, player);
                     
                     if (networkPlayerObject != null)

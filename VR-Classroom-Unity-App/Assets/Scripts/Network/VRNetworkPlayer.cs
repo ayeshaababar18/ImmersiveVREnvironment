@@ -91,6 +91,7 @@ namespace ImmersiveVREnvironment.Network
 
         public override void FixedUpdateNetwork()
         {
+            if (Static360ClassroomSetup.IsStaticScene) return;
             if (!HasStateAuthority) return;
             float horizontal = Input.GetAxisRaw("Horizontal");
             float vertical = Input.GetAxisRaw("Vertical");
@@ -134,8 +135,7 @@ namespace ImmersiveVREnvironment.Network
             var indicator = GetComponentInChildren<ImmersiveVREnvironment.Classroom.RaiseHandIndicator>(true);
             if (indicator != null) indicator.Initialize(userId);
         }
-
-        private void UpdateVisualIdentity()
+private void UpdateVisualIdentity()
         {
             string label = string.IsNullOrEmpty(DisplayName.ToString()) ? FirebaseUserId.ToString() : DisplayName.ToString();
             gameObject.name = "VRPlayer-" + label;

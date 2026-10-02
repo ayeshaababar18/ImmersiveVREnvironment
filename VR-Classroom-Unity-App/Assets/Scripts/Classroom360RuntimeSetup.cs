@@ -92,6 +92,7 @@ public sealed class Classroom360RuntimeSetup : MonoBehaviour
     private void LateUpdate()
     {
         EnsureCamera();
+        EnsureSceneGeometry();
         EnsureSkybox();
 
         ApplyPhoneRotation();
@@ -114,7 +115,8 @@ public sealed class Classroom360RuntimeSetup : MonoBehaviour
         }
 
         EnsureCameraRig();
-        _camera.clearFlags = CameraClearFlags.Skybox;
+        _camera.clearFlags = RenderSettings.skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
+        _camera.backgroundColor = new Color(0.035f, 0.055f, 0.09f, 1f);
         _camera.nearClipPlane = 0.03f;
         _camera.farClipPlane = 1000f;
         _camera.fieldOfView = 75f;
@@ -132,7 +134,8 @@ public sealed class Classroom360RuntimeSetup : MonoBehaviour
 
         var rig = new GameObject("Classroom360CameraRig");
         _cameraRig = rig.transform;
-        _cameraRig.position = Vector3.zero;
+        // The imported scan bounds are centered near (-0.93, 1.54, -0.07).
+        _cameraRig.position = new Vector3(-0.93f, 1.54f, -0.07f);
         _cameraRig.rotation = Quaternion.identity;
 
         _camera.transform.SetParent(_cameraRig, false);
@@ -142,6 +145,30 @@ public sealed class Classroom360RuntimeSetup : MonoBehaviour
         Debug.Log("[Classroom360] Camera rig created. Rotation is applied to rig, not directly to XR camera.");
     }
 
+    private bool _geometryConfigured;
+
+    private void EnsureSceneGeometry()
+    {
+        if (_geometryConfigured) return;
+        var environment = GameObject.Find("Optimized Scaniverse Environment");
+        if (environment == null) return;
+
+        int rendererCount = 0;
+        foreach (var renderer in environment.GetComponentsInChildren<Renderer>(true))
+        {
+            renderer.enabled = true;
+            rendererCount++;
+            foreach (var material in renderer.materials)
+            {
+                // The scan is viewed from inside. Double-sided rendering keeps
+                // the classroom walls/furniture visible on mobile GPUs.
+                if (material != null && material.HasProperty("_Cull")) material.SetInt("_Cull", 0);
+            }
+        }
+
+        _geometryConfigured = rendererCount > 0;
+        if (_geometryConfigured) Debug.Log("[Classroom360] Classroom scan geometry enabled with double-sided materials.");
+    }
     private void EnsureSkybox()
     {
         if (RenderSettings.skybox == null)

@@ -28,6 +28,17 @@ public sealed class PhoneStereoRig : MonoBehaviour
         {
             ConfigureWhenCameraRigIsReady();
         }
+        else
+        {
+            // Classroom360RuntimeSetup normalizes the main camera rect in LateUpdate.
+            // Reassert both eye viewports so the images cannot overlap.
+            ApplyEyeViewports(Camera.main);
+        }
+    }
+
+    private void LateUpdate()
+    {
+        if (_configured) ApplyEyeViewports(Camera.main);
     }
 
     private void ConfigureWhenCameraRigIsReady()
@@ -53,6 +64,13 @@ public sealed class PhoneStereoRig : MonoBehaviour
 
         _configured = true;
         Debug.Log("[PhoneStereoRig] Side-by-side stereoscopic view enabled after camera-rig initialization.");
+    }
+
+    private void ApplyEyeViewports(Camera leftEye)
+    {
+        if (leftEye == null || _rightEye == null) return;
+        leftEye.rect = new Rect(0f, 0f, 0.5f, 1f);
+        _rightEye.rect = new Rect(0.5f, 0f, 0.5f, 1f);
     }
 
     private void OnDestroy()

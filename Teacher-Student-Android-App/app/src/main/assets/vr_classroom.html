@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Immersive VR Classroom</title>
+    <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
+    <script src="https://meet.jit.si/external_api.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+      body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', sans-serif; background: #000; }
+      
+      /* --- PREMIUM FUTURISTIC HUD --- */
+      .hud-bottom-bar {
+        position: absolute;
+        bottom: 40px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 1000;
+        background: rgba(15, 23, 42, 0.6);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        padding: 16px 32px;
+        border-radius: 99px;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        box-shadow: 0 20px 50px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.05);
+        pointer-events: auto;
+      }
+      
+      .hud-btn {
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.05);
+        color: white;
+        font-size: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        outline: none;
+      }
+      .hud-btn:hover { background: rgba(255, 255, 255, 0.2); transform: translateY(-4px) scale(1.05); border-color: rgba(255,255,255,0.3); }
+      .hud-btn:active { transform: translateY(0) scale(0.95); }
+      .hud-btn.active { background: #3b82f6; color: white; border-color: #60a5fa; box-shadow: 0 8px 20px rgba(59, 130, 246, 0.5); }
+      .hud-btn.danger { background: #ef4444; border-color: #f87171; box-shadow: 0 8px 20px rgba(239, 68, 68, 0.4); }
+      .hud-btn.danger:hover { background: #dc2626; }
+      .hud-btn.danger-call { width: 80px; border-radius: 40px; background: #ef4444; }
+      
+      .info-panel {
+        position: absolute;
+        top: 40px;
+        left: 40px;
+        z-index: 1000;
+        background: rgba(15, 23, 42, 0.6);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        padding: 24px 28px;
+        border-radius: 24px;
+        color: white;
+        pointer-events: auto;
+        box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+      }
+      .info-panel h2 { margin: 0 0 16px 0; font-size: 22px; font-weight: 700; letter-spacing: -0.5px; display: flex; align-items: center; gap: 12px; }
+      .info-panel .dot { width: 10px; height: 10px; background: #22c55e; border-radius: 50%; box-shadow: 0 0 12px #22c55e; animation: pulse 2s infinite; }
+      .info-panel p { margin: 8px 0; font-size: 15px; color: #cbd5e1; font-weight: 500; }
+      #status { color: #4ade80; font-weight: 600; text-transform: uppercase; font-size: 13px; letter-spacing: 1px; }
+      #participants { background: rgba(255,255,255,0.1); padding: 6px 12px; border-radius: 99px; display: inline-block; margin-top: 12px; font-size: 13px; }
+
+      @keyframes pulse {
+          0% { opacity: 1; transform: scale(1); }
+          50% { opacity: 0.5; transform: scale(1.5); }
+          100% { opacity: 1; transform: scale(1); }
+      }
+
+      /* Screenshare floating container */
+      #meet-container {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        top: -9999px;
+        left: -9999px;
+        z-index: -100;
+      }
+      #meet-container.visible {
+        width: 360px;
+        height: 270px;
+        top: 40px;
+        left: auto;
+        right: 40px;
+        opacity: 1;
+        pointer-events: auto;
+        z-index: 998;
+        border-radius: 24px;
+        box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+        border: 2px solid rgba(255,255,255,0.2);
+        overflow: hidden;
+      }
+
+      @media (max-width: 768px) {
+        .info-panel { top: 20px; left: 20px; padding: 16px 20px; border-radius: 16px; }
+        .info-panel h2 { font-size: 18px; }
+        .hud-bottom-bar { bottom: 20px; padding: 12px 20px; gap: 12px; }
+        .hud-btn { width: 48px; height: 48px; font-size: 20px; }
+        .hud-btn.danger-call { width: 64px; }
+        #meet-container.visible { width: 240px; height: 180px; top: 20px; right: 20px; }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Top Info Panel -->
+    <div class="info-panel">
+      <h2><div class="dot"></div> Immersive Class</h2>
+      <p id="room-code">Room: Loading...</p>
+      <p id="status">CONNECTING...</p>
+      <p id="participants">👥 Users: 0</p>
+    </div>
+
+    <!-- Bottom HUD Bar -->
+    <div class="hud-bottom-bar">
+      <button class="hud-btn" id="btn-mic" onclick="toggleMute()" title="Microphone">🎤</button>
+      <button class="hud-btn" onclick="raiseHand()" title="Raise Hand">✋</button>
+      <button class="hud-btn" onclick="document.querySelector('a-scene').enterVR()" title="Enter VR">🥽</button>
+      <button class="hud-btn danger-call" onclick="endClass()" title="Leave">☎️</button>
+    </div>
+
+    <div id="meet-container"></div>
+
+    <!-- VR Scene -->
+    <a-scene antialias="true" background="color: #020617" renderer="antialias: true; colorManagement: true; physicallyCorrectLights: true;">
+      <a-assets>
+        <a-asset-item id="classroom-model" src="Scaniverse.glb"></a-asset-item>
+      </a-assets>
+
+      <!-- Holographic Abstract Avatars -->
+      <a-entity id="avatars-container">
+        <!-- Student 1 -->
+        <a-entity position="-2 0.5 -3" rotation="0 45 0" animation="property: position; dir: alternate; dur: 3000; to: -2 0.65 -3; loop: true; easing: easeInOutSine">
+          <a-ring radius-inner="0.3" radius-outer="0.35" color="#3b82f6" rotation="-90 0 0" opacity="0.6" animation="property: rotation; to: -90 360 0; dur: 8000; loop: true; easing: linear"></a-ring>
+          <a-sphere radius="0.15" position="0 0.8 0" color="#60a5fa" opacity="0.8" material="emissive: #3b82f6; emissiveIntensity: 0.6; transparent: true"></a-sphere>
+          <a-light type="point" color="#3b82f6" intensity="0.5" distance="2" position="0 0.8 0"></a-light>
+        </a-entity>
+        
+        <!-- Student 2 -->
+        <a-entity position="0 0.5 -4" rotation="0 0 0" animation="property: position; dir: alternate; dur: 3500; to: 0 0.7 -4; loop: true; easing: easeInOutSine">
+          <a-ring radius-inner="0.3" radius-outer="0.35" color="#10b981" rotation="-90 0 0" opacity="0.6" animation="property: rotation; to: -90 -360 0; dur: 7000; loop: true; easing: linear"></a-ring>
+          <a-sphere radius="0.15" position="0 0.8 0" color="#34d399" opacity="0.8" material="emissive: #10b981; emissiveIntensity: 0.6; transparent: true"></a-sphere>
+          <a-light type="point" color="#10b981" intensity="0.5" distance="2" position="0 0.8 0"></a-light>
+        </a-entity>
+        
+        <!-- Student 3 -->
+        <a-entity position="2 0.5 -3" rotation="0 -45 0" animation="property: position; dir: alternate; dur: 2800; to: 2 0.6 -3; loop: true; easing: easeInOutSine">
+          <a-ring radius-inner="0.3" radius-outer="0.35" color="#f59e0b" rotation="-90 0 0" opacity="0.6" animation="property: rotation; to: -90 360 0; dur: 9000; loop: true; easing: linear"></a-ring>
+          <a-sphere radius="0.15" position="0 0.8 0" color="#fbbf24" opacity="0.8" material="emissive: #f59e0b; emissiveIntensity: 0.6; transparent: true"></a-sphere>
+          <a-light type="point" color="#f59e0b" intensity="0.5" distance="2" position="0 0.8 0"></a-light>
+        </a-entity>
+      </a-entity>
+
+      <!-- Advanced Lighting -->
+      <a-light type="ambient" color="#ffffff" intensity="0.6"></a-light>
+      <a-light type="directional" position="2 4 3" color="#e2e8f0" intensity="0.8" castShadow="true"></a-light>
+      <a-light type="directional" position="-2 3 -2" color="#3b82f6" intensity="0.3"></a-light>
+
+      <!-- Display the 3D Model -->
+      <a-entity gltf-model="#classroom-model" scale="1 1 1" position="0 0 0" rotation="0 0 0" shadow="receive: true"></a-entity>
+
+      <!-- Camera Setup with Look and Movement Controls -->
+      <a-entity camera look-controls wasd-controls position="0 1.6 0">
+        <a-cursor color="#ffffff" raycaster="objects: .clickable" animation__click="property: scale; startEvents: click; easing: easeInCubic; dur: 150; from: 0.1 0.1 0.1; to: 1 1 1" animation__fusing="property: scale; startEvents: fusing; easing: easeInCubic; dur: 1500; from: 1 1 1; to: 0.1 0.1 0.1" animation__mouseleave="property: scale; startEvents: mouseleave; easing: easeInCubic; dur: 500; to: 1 1 1"></a-cursor>
+      </a-entity>
+    </a-scene>
+
+    <script>
+      var jitsiApi = null;
+      var isMuted = false;
+
+      function updateStatus(message) {
+        document.getElementById('status').innerText = message.toUpperCase();
+      }
+
+      function updateRoomCode(code) {
+        document.getElementById('room-code').innerText = "Room ID: " + code;
+        
+        const domain = 'meet.jit.si';
+        const options = {
+            roomName: 'VRClassroom_' + code,
+            width: '100%',
+            height: '100%',
+            parentNode: document.querySelector('#meet-container'),
+            userInfo: { displayName: 'Student' },
+            configOverwrite: { 
+                startWithAudioMuted: false, 
+                startWithVideoMuted: true,
+                prejoinConfig: { enabled: false },
+                disableDeepLinking: true
+            },
+            interfaceConfigOverwrite: { 
+                TOOLBAR_BUTTONS: [], 
+                SHOW_JITSI_WATERMARK: false,
+                SHOW_WATERMARK_FOR_GUESTS: false,
+                SHOW_BRAND_WATERMARK: false,
+                SHOW_POWERED_BY: false,
+                DEFAULT_BACKGROUND: '#000000',
+                DISABLE_VIDEO_BACKGROUND: true
+            }
+        };
+        jitsiApi = new JitsiMeetExternalAPI(domain, options);
+        
+        jitsiApi.addEventListener('videoConferenceJoined', () => {
+            updateStatus('CONNECTED');
+            updateParticipantCount(jitsiApi.getParticipantsInfo().length + 1);
+        });
+        
+        jitsiApi.addEventListener('participantJoined', () => {
+            updateParticipantCount(jitsiApi.getParticipantsInfo().length + 1);
+        });
+        
+        jitsiApi.addEventListener('participantLeft', () => {
+            updateParticipantCount(jitsiApi.getParticipantsInfo().length + 1);
+        });
+      }
+
+      function updateParticipantCount(count) {
+        document.getElementById('participants').innerText = "👥 Users: " + count;
+      }
+
+      function updateMuteState(muted) {
+        isMuted = muted;
+        if (jitsiApi) {
+            jitsiApi.isAudioMuted().then(mutedState => {
+                if (mutedState !== isMuted) jitsiApi.executeCommand('toggleAudio');
+            });
+        }
+      }
+
+      function raiseHand() {
+        let btn = document.querySelector('button[onclick="raiseHand()"]');
+        btn.classList.toggle('active');
+        if (window.AndroidBridge) window.AndroidBridge.raiseHand();
+        if (jitsiApi) jitsiApi.executeCommand('toggleRaiseHand');
+      }
+
+      function toggleMute() {
+        let btn = document.getElementById('btn-mic');
+        btn.classList.toggle('danger');
+        if (window.AndroidBridge) window.AndroidBridge.toggleMute();
+        if (jitsiApi) jitsiApi.executeCommand('toggleAudio');
+      }
+
+      function endClass() {
+        if (window.AndroidBridge) window.AndroidBridge.endClass();
+        if (jitsiApi) jitsiApi.dispose();
+      }
+    </script>
+  </body>
+</html>

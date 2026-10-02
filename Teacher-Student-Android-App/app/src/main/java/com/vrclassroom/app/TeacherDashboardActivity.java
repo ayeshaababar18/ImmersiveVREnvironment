@@ -71,6 +71,10 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_teacher_dashboard);
 
+        UiMotion.animateEntrance(findViewById(R.id.llClassesContainer), 60L);
+        UiMotion.animateEntrance(findViewById(R.id.cardSessionCode), 140L);
+        UiMotion.addPressFeedback(findViewById(android.R.id.content));
+
         mAuth = FirebaseAuth.getInstance();
         mDatabase = FirebaseDatabase.getInstance().getReference();
 
