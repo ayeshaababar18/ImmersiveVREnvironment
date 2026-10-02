@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Immersive VR Classroom</title>
     <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
-    <script src="https://meet.ffmuc.net/external_api.js"></script>
+    <script src="https://meet.jit.si/external_api.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
       body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', sans-serif; background: #000; }
@@ -57,21 +57,23 @@
         top: 40px;
         left: 40px;
         z-index: 1000;
-        background: rgba(15, 23, 42, 0.6);
-        backdrop-filter: blur(20px);
-        -webkit-backdrop-filter: blur(20px);
-        border: 1px solid rgba(255, 255, 255, 0.15);
+        background: rgba(15, 23, 42, 0.7);
+        backdrop-filter: blur(24px);
+        -webkit-backdrop-filter: blur(24px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-top: 1px solid rgba(255, 255, 255, 0.2);
+        border-left: 1px solid rgba(255, 255, 255, 0.2);
         padding: 24px 28px;
         border-radius: 24px;
         color: white;
         pointer-events: auto;
-        box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        box-shadow: 0 30px 60px rgba(0,0,0,0.6), inset 0 0 40px rgba(255,255,255,0.02);
       }
-      .info-panel h2 { margin: 0 0 16px 0; font-size: 22px; font-weight: 700; letter-spacing: -0.5px; display: flex; align-items: center; gap: 12px; }
+      .info-panel h2 { margin: 0 0 20px 0; font-size: 20px; font-weight: 700; letter-spacing: -0.5px; display: flex; align-items: center; gap: 12px; }
       .info-panel .dot { width: 10px; height: 10px; background: #22c55e; border-radius: 50%; box-shadow: 0 0 12px #22c55e; animation: pulse 2s infinite; }
-      .info-panel p { margin: 8px 0; font-size: 15px; color: #cbd5e1; font-weight: 500; }
-      #status { color: #4ade80; font-weight: 600; text-transform: uppercase; font-size: 13px; letter-spacing: 1px; }
-      #participants { background: rgba(255,255,255,0.1); padding: 6px 12px; border-radius: 99px; display: inline-block; margin-top: 12px; font-size: 13px; }
+      .info-row { display: flex; align-items: center; gap: 10px; margin: 12px 0; font-size: 14px; color: #cbd5e1; font-weight: 500; }
+      .info-row.highlight { background: rgba(59, 130, 246, 0.15); padding: 8px 12px; border-radius: 12px; color: #60a5fa; margin-top: 16px; border: 1px solid rgba(59, 130, 246, 0.3); }
+      #status { color: #4ade80; font-weight: 600; text-transform: uppercase; font-size: 12px; letter-spacing: 1px; }
 
       @keyframes pulse {
           0% { opacity: 1; transform: scale(1); }
@@ -117,17 +119,34 @@
     <!-- Top Info Panel -->
     <div class="info-panel">
       <h2><div class="dot"></div> Immersive Class</h2>
-      <p id="room-code">Room: Loading...</p>
-      <p id="status">CONNECTING...</p>
-      <p id="participants">👥 Users: 0</p>
+      <div class="info-row">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+        <span id="room-code">Room: Loading...</span>
+      </div>
+      <div class="info-row">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+        <span id="status">CONNECTING...</span>
+      </div>
+      <div class="info-row highlight">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+        <span id="participants">Users: 0</span>
+      </div>
     </div>
 
     <!-- Bottom HUD Bar -->
     <div class="hud-bottom-bar">
-      <button class="hud-btn" id="btn-mic" onclick="toggleMute()" title="Microphone">🎤</button>
-      <button class="hud-btn" onclick="raiseHand()" title="Raise Hand">✋</button>
-      <button class="hud-btn" onclick="document.querySelector('a-scene').enterVR()" title="Enter VR">🥽</button>
-      <button class="hud-btn danger-call" onclick="endClass()" title="Leave">☎️</button>
+      <button class="hud-btn" id="btn-mic" onclick="toggleMute()" title="Microphone">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>
+      </button>
+      <button class="hud-btn" onclick="raiseHand()" title="Raise Hand">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v1.5"></path><path d="M14 7.5V5a2 2 0 0 0-4 0v2"></path><path d="M10 7V3a2 2 0 0 0-4 0v8.5"></path><path d="M6 11.5V10a2 2 0 0 0-4 0v6.2A7 7 0 0 0 9 23h2.3a7 7 0 0 0 5-2.2L20 17l-2-2-4 2"></path></svg>
+      </button>
+      <button class="hud-btn" onclick="document.querySelector('a-scene').enterVR()" title="Enter VR">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 13.5v-3C22 7.46 17.52 3 12 3S2 7.46 2 10.5v3c0 2.21 1.79 4 4 4h1.5c1.1 0 2-.9 2-2v-1c0-1.1.9-2 2-2h1c1.1 0 2 .9 2 2v1c0 1.1.9 2 2 2H18c2.21 0 4-1.79 4-4Z"></path></svg>
+      </button>
+      <button class="hud-btn danger-call" onclick="endClass()" title="Leave">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"></path><line x1="22" y1="2" x2="2" y2="22"></line></svg>
+      </button>
     </div>
 
     <div id="meet-container"></div>
@@ -187,7 +206,7 @@
       function updateRoomCode(code) {
         document.getElementById('room-code').innerText = "Room ID: " + code;
         
-        const domain = 'meet.ffmuc.net';
+        const domain = 'meet.jit.si';
         const options = {
             roomName: 'VRClassroom_' + code,
             width: '100%',
@@ -227,7 +246,7 @@
       }
 
       function updateParticipantCount(count) {
-        document.getElementById('participants').innerText = "👥 Users: " + count;
+        document.getElementById('participants').innerText = "Users: " + count;
       }
 
       function updateMuteState(muted) {
