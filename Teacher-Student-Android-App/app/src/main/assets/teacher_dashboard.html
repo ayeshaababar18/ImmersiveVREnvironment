@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Teacher Dashboard</title>
-    <script src="https://meet.jit.si/external_api.js"></script>
+    <script src="https://meet.ffmuc.net/external_api.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -286,7 +286,7 @@
         function updateRoomCode(code) {
             document.getElementById('room-badge').innerText = "Room ID: " + code;
             
-            const domain = 'meet.jit.si';
+            const domain = 'meet.ffmuc.net';
             const options = {
                 roomName: 'VRClassroom_' + code,
                 width: '100%',
@@ -394,10 +394,22 @@
 
         function toggleMute() {
             if (jitsiApi) jitsiApi.executeCommand('toggleAudio');
+            let btn = document.getElementById('btn-mic');
+            btn.classList.toggle('danger');
+            btn.classList.toggle('primary');
+            if (btn.classList.contains('primary')) {
+                btn.style.fontWeight = 'bold';
+                btn.style.transform = 'scale(1.1)';
+            } else {
+                btn.style.fontWeight = 'normal';
+                btn.style.transform = 'scale(1)';
+            }
         }
         
         function toggleVideo() {
             if (jitsiApi) jitsiApi.executeCommand('toggleVideo');
+            let btn = document.getElementById('btn-video');
+            // Note: videoMuteStatusChanged listener also updates this.
         }
 
         function toggleScreenShare() {
@@ -413,8 +425,10 @@
         }
 
         function endClass() {
-            if (window.AndroidBridge) window.AndroidBridge.endClass();
-            if (jitsiApi) jitsiApi.dispose();
+            if (confirm("Are you sure you want to end the session for everyone?")) {
+                if (window.AndroidBridge) window.AndroidBridge.endClass();
+                if (jitsiApi) jitsiApi.dispose();
+            }
         }
     </script>
 </body>

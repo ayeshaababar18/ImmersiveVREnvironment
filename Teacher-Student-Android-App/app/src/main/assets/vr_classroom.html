@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Immersive VR Classroom</title>
     <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
-    <script src="https://meet.jit.si/external_api.js"></script>
+    <script src="https://meet.ffmuc.net/external_api.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
       body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', sans-serif; background: #000; }
@@ -187,7 +187,7 @@
       function updateRoomCode(code) {
         document.getElementById('room-code').innerText = "Room ID: " + code;
         
-        const domain = 'meet.jit.si';
+        const domain = 'meet.ffmuc.net';
         const options = {
             roomName: 'VRClassroom_' + code,
             width: '100%',
@@ -242,6 +242,13 @@
       function raiseHand() {
         let btn = document.querySelector('button[onclick="raiseHand()"]');
         btn.classList.toggle('active');
+        if (btn.classList.contains('active')) {
+            btn.style.fontWeight = 'bold';
+            btn.style.transform = 'scale(1.1)';
+        } else {
+            btn.style.fontWeight = 'normal';
+            btn.style.transform = 'scale(1)';
+        }
         if (window.AndroidBridge) window.AndroidBridge.raiseHand();
         if (jitsiApi) jitsiApi.executeCommand('toggleRaiseHand');
       }
@@ -249,13 +256,23 @@
       function toggleMute() {
         let btn = document.getElementById('btn-mic');
         btn.classList.toggle('danger');
+        btn.classList.toggle('active');
+        if (btn.classList.contains('active')) {
+            btn.style.fontWeight = 'bold';
+            btn.style.transform = 'scale(1.1)';
+        } else {
+            btn.style.fontWeight = 'normal';
+            btn.style.transform = 'scale(1)';
+        }
         if (window.AndroidBridge) window.AndroidBridge.toggleMute();
         if (jitsiApi) jitsiApi.executeCommand('toggleAudio');
       }
 
       function endClass() {
-        if (window.AndroidBridge) window.AndroidBridge.endClass();
-        if (jitsiApi) jitsiApi.dispose();
+        if (confirm("Are you sure you want to leave the classroom?")) {
+            if (window.AndroidBridge) window.AndroidBridge.endClass();
+            if (jitsiApi) jitsiApi.dispose();
+        }
       }
     </script>
   </body>
