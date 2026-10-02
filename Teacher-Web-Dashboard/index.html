@@ -317,8 +317,15 @@
         let participantsVisible = true;
         let isVideoMuted = true;
 
-        function initializeWebDashboard() {
-            const codeInput = document.getElementById('input-room-code').value.trim().toUpperCase();
+        function initializeWebDashboard(autoCode = null) {
+            let codeInput;
+            
+            if (autoCode) {
+                codeInput = autoCode.trim().toUpperCase();
+            } else {
+                codeInput = document.getElementById('input-room-code').value.trim().toUpperCase();
+            }
+
             if (codeInput.length !== 6) {
                 alert("Please enter a valid 6-character room code.");
                 return;
@@ -331,6 +338,15 @@
             updateRoomCode(currentRoomCode);
             setupFirebaseListeners();
         }
+
+        // Check for Magic Link URL Parameter on load
+        window.onload = function() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const roomParam = urlParams.get('room');
+            if (roomParam && roomParam.length === 6) {
+                initializeWebDashboard(roomParam);
+            }
+        };
 
         function setupFirebaseListeners() {
             const participantsRef = db.ref('sessions/' + currentRoomCode + '/participants');
