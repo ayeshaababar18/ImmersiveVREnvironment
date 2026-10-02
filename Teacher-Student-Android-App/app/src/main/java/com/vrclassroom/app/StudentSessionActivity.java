@@ -142,4 +142,65 @@ public class StudentSessionActivity extends AppCompatActivity {
             runOnUiThread(() -> finish());
         }
     }
+
+    private void attachModerationListeners() {
+        FirebaseUser user = mAuth.getCurrentUser();
+        if (user == null || roomCode == null) return;
+
+        // Listen for Global Mute and End Class
+        mDatabase.child("sessions").child(roomCode).addValueEventListener(new com.google.firebase.database.ValueEventListener() {
+            @Override
+            public void onDataChange(com.google.firebase.database.DataSnapshot snapshot) {
+                if (!snapshot.exists()) return;
+                
+                Boolean globalMute = snapshot.child("globalMute").getValue(Boolean.class);
+                if (globalMute != null && globalMute) {
+                    runOnUiThread(() -> {
+                        if (webView != null) webView.evaluateJavascript("forceMute();", null);
+                        Toast.makeText(StudentSessionActivity.this, "The teacher has muted the class", Toast.LENGTH_SHORT).show();
+                    });
+                }
+                
+                String status = snapshot.child("status").getValue(String.class);
+                if ("closed".equalsIgnoreCase(status) || "ended".equalsIgnoreCase(status)) {
+                    runOnUiThread(() -> {
+                        Toast.makeText(StudentSessionActivity.this, "The session has been ended by the teacher", Toast.LENGTH_LONG).show();
+                        finish();
+                    });
+                }
+            }
+
+            @Override
+            public void onCancelled(com.google.firebase.database.DatabaseError error) {}
+        });
+
+        // Listen for specific student kicks or targeted mutes
+        mDatabase.child("sessions").child(roomCode).child("participants").child(user.getUid())
+            .addValueEventListener(new com.google.firebase.database.ValueEventListener() {
+                @Override
+                public void onDataChange(com.google.firebase.database.DataSnapshot snapshot) {
+                    if (!snapshot.exists()) return;
+
+                    Boolean kicked = snapshot.child("kicked").getValue(Boolean.class);
+                    if (kicked != null && kicked) {
+                        runOnUiThread(() -> {
+                            Toast.makeText(StudentSessionActivity.this, "You have been removed from the session", Toast.LENGTH_LONG).show();
+                            finish();
+                        });
+                    }
+
+                    Boolean mutedByTeacher = snapshot.child("mutedByTeacher").getValue(Boolean.class);
+                    if (mutedByTeacher != null && mutedByTeacher) {
+                        runOnUiThread(() -> {
+                            if (webView != null) webView.evaluateJavascript("forceMute();", null);
+                            Toast.makeText(StudentSessionActivity.this, "You were muted by the teacher", Toast.LENGTH_SHORT).show();
+                            mDatabase.child("sessions").child(roomCode).child("participants").child(user.getUid()).child("mutedByTeacher").setValue(false);
+                        });
+                    }
+                }
+
+                @Override
+                public void onCancelled(com.google.firebase.database.DatabaseError error) {}
+            });
+    }
 }
