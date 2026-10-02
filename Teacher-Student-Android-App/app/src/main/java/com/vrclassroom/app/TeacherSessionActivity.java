@@ -115,7 +115,9 @@ public class TeacherSessionActivity extends AppCompatActivity {
                                                 
                                                 // Optional: fetch real name if you have it stored, or default
                                                 String name = "Student";
-                                                if (child.hasChild("name")) {
+                                                if (child.hasChild("displayName")) {
+                                                    name = child.child("displayName").getValue(String.class);
+                                                } else if (child.hasChild("name")) {
                                                     name = child.child("name").getValue(String.class);
                                                 } else if (child.hasChild("email")) {
                                                     String email = child.child("email").getValue(String.class);
@@ -198,6 +200,14 @@ public class TeacherSessionActivity extends AppCompatActivity {
                 mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("isMuted").setValue(true);
                 mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("mutedByTeacher").setValue(true);
                 mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("muteNoticeAt").setValue(System.currentTimeMillis());
+            }
+        }
+
+        @JavascriptInterface
+        public void kickStudent(String studentId) {
+            if (roomCode != null && studentId != null) {
+                mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("kicked").setValue(true);
+                mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("kickedAt").setValue(System.currentTimeMillis());
             }
         }
     }

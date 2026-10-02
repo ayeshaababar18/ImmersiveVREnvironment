@@ -7,43 +7,55 @@
     android:background="@android:color/white">
 
     <!-- Top Action Bar -->
-    <LinearLayout
+    <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/llTopBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:padding="16dp"
-        android:background="@color/background"
-        android:gravity="center_vertical"
+        android:background="@color/surface"
+        android:elevation="4dp"
         app:layout_constraintTop_toTopOf="parent">
 
-        <ImageButton
-            android:id="@+id/btnBack"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:src="@drawable/ic_arrow_back"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            app:tint="@color/on_background"
-            android:contentDescription="Back" />
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
 
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="16dp"
-            android:text="Live Whiteboard"
-            android:textColor="@color/on_background"
-            android:textSize="20sp"
-            android:textStyle="bold" />
+            <ImageButton
+                android:id="@+id/btnBack"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:src="@drawable/ic_arrow_back"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                app:tint="@color/on_background"
+                android:contentDescription="Back"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintBottom_toBottomOf="parent" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnClearBoard"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Clear All"
-            android:textColor="@color/error" />
-    </LinearLayout>
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Live Whiteboard"
+                android:textColor="@color/on_background"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                app:layout_constraintStart_toEndOf="@id/btnBack"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintBottom_toBottomOf="parent"
+                android:layout_marginStart="8dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnClearBoard"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Clear All"
+                android:textColor="@color/error"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintBottom_toBottomOf="parent"
+                android:layout_marginEnd="8dp" />
+        </androidx.constraintlayout.widget.ConstraintLayout>
+    </com.google.android.material.appbar.MaterialToolbar>
 
     <!-- The Canvas -->
 
@@ -59,65 +71,86 @@
         app:layout_constraintTop_toBottomOf="@id/llTopBar"
         app:layout_constraintVertical_bias="1.0" />
 
-    <LinearLayout
+    <com.google.android.material.card.MaterialCardView
         android:id="@+id/llBottomTools"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:padding="16dp"
-        android:background="@color/surface"
-        android:elevation="8dp"
-        android:gravity="center"
-        app:layout_constraintBottom_toBottomOf="parent">
+        app:cardCornerRadius="32dp"
+        app:cardElevation="12dp"
+        app:cardBackgroundColor="@color/surface"
+        android:layout_marginBottom="32dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
 
-        <!-- Colors -->
-        <ImageButton
-            android:id="@+id/btnColorBlack"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginEnd="16dp"
-            android:background="@drawable/bg_color_circle"
-            android:backgroundTint="#000000"
-            android:contentDescription="Black" />
-
-        <ImageButton
-            android:id="@+id/btnColorRed"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginEnd="16dp"
-            android:background="@drawable/bg_color_circle"
-            android:backgroundTint="#F44336"
-            android:contentDescription="Red" />
-
-        <ImageButton
-            android:id="@+id/btnColorBlue"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginEnd="16dp"
-            android:background="@drawable/bg_color_circle"
-            android:backgroundTint="#2196F3"
-            android:contentDescription="Blue" />
-
-        <ImageButton
-            android:id="@+id/btnColorGreen"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginEnd="24dp"
-            android:background="@drawable/bg_color_circle"
-            android:backgroundTint="#4CAF50"
-            android:contentDescription="Green" />
-
-        <!-- Eraser -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnEraser"
-            style="@style/Widget.Material3.Button.TextButton"
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Eraser"
-            app:icon="@drawable/ic_edit"
-            app:iconTint="@color/on_surface"
-            android:textColor="@color/on_surface" />
+            android:orientation="horizontal"
+            android:paddingHorizontal="24dp"
+            android:paddingVertical="12dp"
+            android:gravity="center">
 
-    </LinearLayout>
+            <!-- Colors -->
+            <ImageButton
+                android:id="@+id/btnColorBlack"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginEnd="12dp"
+                android:background="@drawable/bg_color_circle"
+                android:backgroundTint="#1E293B"
+                android:elevation="2dp"
+                android:contentDescription="Black" />
+
+            <ImageButton
+                android:id="@+id/btnColorRed"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginEnd="12dp"
+                android:background="@drawable/bg_color_circle"
+                android:backgroundTint="#EF4444"
+                android:elevation="2dp"
+                android:contentDescription="Red" />
+
+            <ImageButton
+                android:id="@+id/btnColorBlue"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginEnd="12dp"
+                android:background="@drawable/bg_color_circle"
+                android:backgroundTint="#3B82F6"
+                android:elevation="2dp"
+                android:contentDescription="Blue" />
+
+            <ImageButton
+                android:id="@+id/btnColorGreen"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginEnd="20dp"
+                android:background="@drawable/bg_color_circle"
+                android:backgroundTint="#10B981"
+                android:elevation="2dp"
+                android:contentDescription="Green" />
+
+            <View
+                android:layout_width="1dp"
+                android:layout_height="32dp"
+                android:background="#E2E8F0"
+                android:layout_marginEnd="12dp" />
+
+            <!-- Eraser -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnEraser"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Eraser"
+                app:icon="@drawable/ic_edit"
+                app:iconTint="#64748B"
+                android:textColor="#64748B"
+                app:rippleColor="#E2E8F0" />
+
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
