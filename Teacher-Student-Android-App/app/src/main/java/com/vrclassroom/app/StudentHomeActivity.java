@@ -379,19 +379,13 @@ public class StudentHomeActivity extends AppCompatActivity {
 
                 // Record the active participant and permanent attendance in one
                 // atomic write. Leaving only changes the active participant node.
-                Map<String, Object> attendanceUpdates = new HashMap<>();
-                attendanceUpdates.put("sessions/" + roomCode + "/participants/" + currentUser.getUid(), participantData);
-                attendanceUpdates.put("sessions/" + roomCode + "/participantHistory/" + currentUser.getUid(),
-                        new HashMap<>(participantData));
-                attendanceUpdates.put("attendance/" + roomCode + "/" + currentUser.getUid(),
-                        new HashMap<>(participantData));
-
                 mDatabase.child("sessions").child(roomCode).child("participants").child(currentUser.getUid()).setValue(participantData)
                         .addOnCompleteListener(task -> {
                             showLoading(false);
                             if (task.isSuccessful()) {
                                     // Admission succeeded; persist history/attendance without blocking entry.
-                                    mDatabase.updateChildren(attendanceUpdates);
+                                    mDatabase.child("sessions").child(roomCode).child("participantHistory").child(currentUser.getUid()).setValue(participantData);
+                                    mDatabase.child("attendance").child(roomCode).child(currentUser.getUid()).setValue(participantData);
                                 hasJoinedSession = true;
                                 mDatabase.child("sessions").child(roomCode).child("participants").child(currentUser.getUid()).onDisconnect().removeValue();
                                 Intent intent = new Intent(StudentHomeActivity.this, StudentSessionActivity.class);
@@ -454,17 +448,12 @@ public class StudentHomeActivity extends AppCompatActivity {
                     participantData.put("lastSeenAt", System.currentTimeMillis());
                     participantData.put("joinedAt", System.currentTimeMillis());
 
-                    Map<String, Object> attendanceUpdates = new HashMap<>();
-                    attendanceUpdates.put("sessions/" + currentRoomCode + "/participants/" + currentUser.getUid(),
-                            participantData);
-                    attendanceUpdates.put("sessions/" + currentRoomCode + "/participantHistory/" + currentUser.getUid(),
-                            new HashMap<>(participantData));
-
                     mDatabase.child("sessions").child(currentRoomCode).child("participants").child(currentUser.getUid()).setValue(participantData)
                             .addOnCompleteListener(task -> {
                                 if (task.isSuccessful()) {
                                         // Admission succeeded; persist history/attendance without blocking entry.
-                                        mDatabase.updateChildren(attendanceUpdates);
+                                        mDatabase.child("sessions").child(currentRoomCode).child("participantHistory").child(currentUser.getUid()).setValue(participantData);
+                                        mDatabase.child("attendance").child(currentRoomCode).child(currentUser.getUid()).setValue(participantData);
                                     hasJoinedSession = true;
                                     mDatabase.child("sessions").child(currentRoomCode).child("participants").child(currentUser.getUid()).onDisconnect().removeValue();
                                     btnRaiseHand.setEnabled(true);
@@ -496,36 +485,12 @@ public class StudentHomeActivity extends AppCompatActivity {
     }
 
     private void requestTokenAndLaunchUnity(String uid, String avatarId) {
-        btnEnterVrClassroom.setEnabled(false);
-        btnEnterVrClassroom.setText(R.string.preparing_vr_classroom);
-        UnityTokenProvider.requestToken(new UnityTokenProvider.Callback() {
-            @Override
-            public void onSuccess(@NonNull String customToken) {
-                btnEnterVrClassroom.setEnabled(true);
-                btnEnterVrClassroom.setText(R.string.btn_enter_vr_classroom);
-                Intent launchIntent = UnityBridge.createLaunchIntent(
-                        StudentHomeActivity.this, currentRoomCode, uid, false,
-                        currentTeacherName, avatarId, customToken);
-                if (launchIntent != null) {
-                    try {
-                        startActivity(launchIntent);
-                    } catch (android.content.ActivityNotFoundException | SecurityException launchError) {
-                        Toast.makeText(StudentHomeActivity.this, R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
-                    }
-                } else {
-                    Toast.makeText(StudentHomeActivity.this,
-                            R.string.error_unity_app_not_installed, Toast.LENGTH_LONG).show();
-                }
-            }
-
-            @Override
-            public void onFailure(@NonNull Exception error) {
-                btnEnterVrClassroom.setEnabled(true);
-                btnEnterVrClassroom.setText(R.string.btn_enter_vr_classroom);
-                Toast.makeText(StudentHomeActivity.this,
-                        R.string.unity_token_failed, Toast.LENGTH_LONG).show();
-            }
-        });
+        btnEnterVrClassroom.setEnabled(true);
+        btnEnterVrClassroom.setText(R.string.btn_enter_vr_classroom);
+        Intent launchIntent = new Intent(StudentHomeActivity.this, StudentSessionActivity.class);
+        launchIntent.putExtra("roomCode", currentRoomCode);
+        launchIntent.putExtra("teacherName", currentTeacherName);
+        startActivity(launchIntent);
     }
 
     // =========================================================================

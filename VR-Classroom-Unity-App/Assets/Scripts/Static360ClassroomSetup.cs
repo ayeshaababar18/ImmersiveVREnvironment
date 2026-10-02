@@ -118,6 +118,6 @@ public sealed class Static360Billboard : MonoBehaviour
     private void LateUpdate()
     {
         var camera = Camera.main; if (camera == null) return;
-        transform.LookAt(camera.transform, Vector3.up);
+        transform.forward = transform.position - camera.transform.position;
     }
 }

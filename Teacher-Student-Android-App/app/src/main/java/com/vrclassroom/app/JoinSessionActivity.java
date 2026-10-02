@@ -131,19 +131,12 @@ public class JoinSessionActivity extends AppCompatActivity {
 
                         // Keep permanent attendance even when the active participant
                         // later leaves. Both records must succeed or fail together.
-                        Map<String, Object> attendanceUpdates = new HashMap<>();
-                        attendanceUpdates.put("sessions/" + code + "/participants/" + uid,
-                                participantData);
-                        attendanceUpdates.put("sessions/" + code + "/participantHistory/" + uid,
-                                new HashMap<>(participantData));
-                        attendanceUpdates.put("attendance/" + code + "/" + uid,
-                                new HashMap<>(participantData));
-
                         mDatabase.child("sessions").child(code).child("participants").child(uid).setValue(participantData)
                                 .addOnCompleteListener(task -> {
                                     if (task.isSuccessful()) {
                                             // Admission succeeded; persist history/attendance without blocking entry.
-                                            mDatabase.updateChildren(attendanceUpdates);
+                                            mDatabase.child("sessions").child(code).child("participantHistory").child(uid).setValue(participantData);
+                                            mDatabase.child("attendance").child(code).child(uid).setValue(participantData);
                                         getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                                                 .edit()
                                                 .putString(PREF_ROOM_CODE, code)
@@ -173,29 +166,11 @@ public class JoinSessionActivity extends AppCompatActivity {
                                         final String selectedAvatar = avatarId;
                                         Toast.makeText(JoinSessionActivity.this,
                                                 R.string.preparing_vr_classroom, Toast.LENGTH_SHORT).show();
-                                        UnityTokenProvider.requestToken(new UnityTokenProvider.Callback() {
-                                            @Override
-                                            public void onSuccess(@NonNull String customToken) {
-                                                Intent launchIntent = UnityBridge.createLaunchIntent(
-                                                        JoinSessionActivity.this, code, uid, false,
-                                                        "", selectedAvatar, customToken);
-                                                if (launchIntent != null) {
-                                                    startActivity(launchIntent);
-                                                    finish();
-                                                } else {
-                                                    Toast.makeText(JoinSessionActivity.this,
-                                                            R.string.error_unity_app_not_installed,
-                                                            Toast.LENGTH_LONG).show();
-                                                }
-                                            }
-
-                                            @Override
-                                            public void onFailure(@NonNull Exception error) {
-                                                Toast.makeText(JoinSessionActivity.this,
-                                                        R.string.unity_token_failed,
-                                                        Toast.LENGTH_LONG).show();
-                                            }
-                                        });
+                                        Intent launchIntent = new Intent(JoinSessionActivity.this, StudentSessionActivity.class);
+                                        launchIntent.putExtra("roomCode", code);
+                                        launchIntent.putExtra("teacherName", "");
+                                        startActivity(launchIntent);
+                                        finish();
                                     } else {
                                         Toast.makeText(JoinSessionActivity.this, R.string.error_join_failed, Toast.LENGTH_LONG).show();
                                     }
