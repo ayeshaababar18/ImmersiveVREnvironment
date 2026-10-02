@@ -87,6 +87,8 @@ public class TeacherSessionActivity extends AppCompatActivity {
                 .build();
 
         webView.setWebViewClient(new WebViewClient() {
+            private boolean isSetupComplete = false;
+
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return assetLoader.shouldInterceptRequest(request.getUrl());
@@ -95,56 +97,59 @@ public class TeacherSessionActivity extends AppCompatActivity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                webView.evaluateJavascript("updateRoomCode('" + roomCode + "');", null);
+                if (!isSetupComplete && url != null && url.contains("teacher_dashboard.html")) {
+                    isSetupComplete = true;
+                    webView.evaluateJavascript("updateRoomCode('" + roomCode + "');", null);
                 
-                // Set up Firebase listener for participants
-                if (roomCode != null) {
-                    mDatabase.child("sessions").child(roomCode).child("participants")
-                            .addValueEventListener(new ValueEventListener() {
-                                @Override
-                                public void onDataChange(DataSnapshot snapshot) {
-                                    try {
-                                        JSONArray studentsArray = new JSONArray();
-                                        for (DataSnapshot child : snapshot.getChildren()) {
-                                            JSONObject student = new JSONObject();
-                                            student.put("id", child.getKey());
-                                            
-                                            // Optional: fetch real name if you have it stored, or default
-                                            String name = "Student";
-                                            if (child.hasChild("name")) {
-                                                name = child.child("name").getValue(String.class);
-                                            } else if (child.hasChild("email")) {
-                                                String email = child.child("email").getValue(String.class);
-                                                if (email != null && email.contains("@")) {
-                                                    name = email.split("@")[0];
+                    // Set up Firebase listener for participants
+                    if (roomCode != null) {
+                        mDatabase.child("sessions").child(roomCode).child("participants")
+                                .addValueEventListener(new ValueEventListener() {
+                                    @Override
+                                    public void onDataChange(DataSnapshot snapshot) {
+                                        try {
+                                            JSONArray studentsArray = new JSONArray();
+                                            for (DataSnapshot child : snapshot.getChildren()) {
+                                                JSONObject student = new JSONObject();
+                                                student.put("id", child.getKey());
+                                                
+                                                // Optional: fetch real name if you have it stored, or default
+                                                String name = "Student";
+                                                if (child.hasChild("name")) {
+                                                    name = child.child("name").getValue(String.class);
+                                                } else if (child.hasChild("email")) {
+                                                    String email = child.child("email").getValue(String.class);
+                                                    if (email != null && email.contains("@")) {
+                                                        name = email.split("@")[0];
+                                                    }
                                                 }
+                                                student.put("name", name);
+                                                
+                                                boolean raisedHand = false;
+                                                if (child.hasChild("raisedHand")) {
+                                                    Boolean val = child.child("raisedHand").getValue(Boolean.class);
+                                                    raisedHand = (val != null && val);
+                                                }
+                                                student.put("isHandRaised", raisedHand);
+                                                studentsArray.put(student);
                                             }
-                                            student.put("name", name);
                                             
-                                            boolean raisedHand = false;
-                                            if (child.hasChild("raisedHand")) {
-                                                Boolean val = child.child("raisedHand").getValue(Boolean.class);
-                                                raisedHand = (val != null && val);
-                                            }
-                                            student.put("isHandRaised", raisedHand);
-                                            studentsArray.put(student);
+                                            String jsonString = studentsArray.toString().replace("'", "\\'");
+                                            runOnUiThread(() -> {
+                                                if (webView != null) {
+                                                    webView.evaluateJavascript("syncStudents('" + jsonString + "');", null);
+                                                }
+                                            });
+                                            
+                                        } catch (Exception e) {
+                                            e.printStackTrace();
                                         }
-                                        
-                                        String jsonString = studentsArray.toString().replace("'", "\\'");
-                                        runOnUiThread(() -> {
-                                            if (webView != null) {
-                                                webView.evaluateJavascript("syncStudents('" + jsonString + "');", null);
-                                            }
-                                        });
-                                        
-                                    } catch (Exception e) {
-                                        e.printStackTrace();
                                     }
-                                }
-
-                                @Override
-                                public void onCancelled(DatabaseError error) { }
-                            });
+    
+                                    @Override
+                                    public void onCancelled(DatabaseError error) { }
+                                });
+                    }
                 }
             }
         });

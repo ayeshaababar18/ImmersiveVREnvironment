@@ -87,6 +87,8 @@ public class StudentSessionActivity extends AppCompatActivity {
                 .build();
                 
         webView.setWebViewClient(new WebViewClient() {
+            private boolean isSetupComplete = false;
+
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 return assetLoader.shouldInterceptRequest(request.getUrl());
@@ -95,7 +97,10 @@ public class StudentSessionActivity extends AppCompatActivity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                webView.evaluateJavascript("updateRoomCode('" + roomCode + "');", null);
+                if (!isSetupComplete && url != null && url.contains("vr_classroom.html")) {
+                    isSetupComplete = true;
+                    webView.evaluateJavascript("updateRoomCode('" + roomCode + "');", null);
+                }
             }
         });
         

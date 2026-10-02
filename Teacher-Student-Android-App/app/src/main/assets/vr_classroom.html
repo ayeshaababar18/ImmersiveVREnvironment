@@ -126,7 +126,6 @@
     <div class="hud-bottom-bar">
       <button class="hud-btn" id="btn-mic" onclick="toggleMute()" title="Microphone">🎤</button>
       <button class="hud-btn" onclick="raiseHand()" title="Raise Hand">✋</button>
-      <button class="hud-btn" id="btn-screenshare" onclick="toggleScreenShareView()" title="Screen Share">📺</button>
       <button class="hud-btn" onclick="document.querySelector('a-scene').enterVR()" title="Enter VR">🥽</button>
       <button class="hud-btn danger-call" onclick="endClass()" title="Leave">☎️</button>
     </div>
@@ -183,18 +182,6 @@
 
       function updateStatus(message) {
         document.getElementById('status').innerText = message.toUpperCase();
-      }
-      
-      function toggleScreenShareView() {
-        const meet = document.getElementById('meet-container');
-        const btn = document.getElementById('btn-screenshare');
-        if (meet.classList.contains('visible')) {
-            meet.classList.remove('visible');
-            btn.classList.remove('active');
-        } else {
-            meet.classList.add('visible');
-            btn.classList.add('active');
-        }
       }
 
       function updateRoomCode(code) {
