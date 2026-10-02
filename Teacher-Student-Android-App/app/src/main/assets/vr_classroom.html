@@ -141,6 +141,9 @@
       <button class="hud-btn" onclick="raiseHand()" title="Raise Hand">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v1.5"></path><path d="M14 7.5V5a2 2 0 0 0-4 0v2"></path><path d="M10 7V3a2 2 0 0 0-4 0v8.5"></path><path d="M6 11.5V10a2 2 0 0 0-4 0v6.2A7 7 0 0 0 9 23h2.3a7 7 0 0 0 5-2.2L20 17l-2-2-4 2"></path></svg>
       </button>
+      <button class="hud-btn" onclick="toggleScreen()" title="View Screen Share">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="15" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg>
+      </button>
       <button class="hud-btn" onclick="document.querySelector('a-scene').enterVR()" title="Enter VR">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 13.5v-3C22 7.46 17.52 3 12 3S2 7.46 2 10.5v3c0 2.21 1.79 4 4 4h1.5c1.1 0 2-.9 2-2v-1c0-1.1.9-2 2-2h1c1.1 0 2 .9 2 2v1c0 1.1.9 2 2 2H18c2.21 0 4-1.79 4-4Z"></path></svg>
       </button>
@@ -189,8 +192,8 @@
       <!-- Display the 3D Model -->
       <a-entity gltf-model="#classroom-model" scale="1 1 1" position="0 0 0" rotation="0 0 0" shadow="receive: true"></a-entity>
 
-      <!-- Camera Setup with Look and Movement Controls -->
-      <a-entity camera look-controls wasd-controls position="0 1.6 0">
+      <!-- Camera Setup with Look Controls ONLY (locked in place) -->
+      <a-entity camera look-controls position="0 1.6 0">
         <a-cursor color="#ffffff" raycaster="objects: .clickable" animation__click="property: scale; startEvents: click; easing: easeInCubic; dur: 150; from: 0.1 0.1 0.1; to: 1 1 1" animation__fusing="property: scale; startEvents: fusing; easing: easeInCubic; dur: 1500; from: 1 1 1; to: 0.1 0.1 0.1" animation__mouseleave="property: scale; startEvents: mouseleave; easing: easeInCubic; dur: 500; to: 1 1 1"></a-cursor>
       </a-entity>
     </a-scene>
@@ -270,6 +273,13 @@
         }
         if (window.AndroidBridge) window.AndroidBridge.raiseHand();
         if (jitsiApi) jitsiApi.executeCommand('toggleRaiseHand');
+      }
+
+      function toggleScreen() {
+        let container = document.getElementById('meet-container');
+        container.classList.toggle('visible');
+        let btn = document.querySelector('button[title="View Screen Share"]');
+        btn.classList.toggle('active');
       }
 
       function toggleMute() {

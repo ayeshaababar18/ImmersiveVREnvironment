@@ -202,5 +202,13 @@ public class TeacherSessionActivity extends AppCompatActivity {
                 mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("muteNoticeAt").setValue(System.currentTimeMillis());
             }
         }
+
+        @JavascriptInterface
+        public void kickStudent(String studentId) {
+            if (roomCode != null && studentId != null) {
+                mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("kicked").setValue(true);
+                mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("kickedAt").setValue(System.currentTimeMillis());
+            }
+        }
     }
 }

@@ -253,7 +253,7 @@
       <a-light type="directional" position="2 4 3" color="#e2e8f0" intensity="0.8" castShadow="true"></a-light>
       
       <!-- Teacher is positioned slightly higher/further back to oversee the class -->
-      <a-entity camera look-controls wasd-controls position="0 2 2"></a-entity>
+      <a-entity camera position="0 2.5 3" rotation="-15 0 0"></a-entity>
       
       <a-entity gltf-model="#classroom-model" scale="1 1 1" position="0 0 0" rotation="0 0 0" shadow="receive: true"></a-entity>
     </a-scene>
@@ -285,6 +285,7 @@
             <button class="control-btn primary" onclick="toggleParticipants()" title="Toggle Participants">👥</button>
             <button class="control-btn" id="btn-mic" onclick="toggleMute()" title="Microphone">🎤</button>
             <button class="control-btn" id="btn-video" onclick="toggleVideo()" title="Camera">📷</button>
+            <button class="control-btn" id="btn-share" onclick="toggleScreenShare()" title="Share Screen / Whiteboard">💻</button>
             <button class="control-btn danger btn-end" onclick="endClass()" title="End Class">☎️</button>
         </div>
     </div>
@@ -299,6 +300,17 @@
         let participantsVisible = true;
         let isVideoMuted = true;
 
+        // Auto-prompt for room code if opened on a laptop browser directly
+        window.onload = function() {
+            if (!window.AndroidBridge && !window.location.search.includes("room")) {
+                let code = prompt("Enter Room Code to start teaching:");
+                if (code) updateRoomCode(code);
+            } else if (window.location.search.includes("room")) {
+                let code = new URLSearchParams(window.location.search).get("room");
+                updateRoomCode(code);
+            }
+        };
+
         function updateRoomCode(code) {
             document.getElementById('room-badge').innerText = "Room ID: " + code;
             
@@ -311,12 +323,12 @@
                 userInfo: { displayName: 'Teacher' },
                 configOverwrite: { 
                     startWithAudioMuted: false, 
-                    startWithVideoMuted: true, // Default to muted so teacher doesn't show video unintentionally
+                    startWithVideoMuted: true,
                     prejoinConfig: { enabled: false },
                     disableDeepLinking: true
                 },
                 interfaceConfigOverwrite: { 
-                    TOOLBAR_BUTTONS: [], // Hide default Jitsi toolbar, we use our own
+                    TOOLBAR_BUTTONS: [], 
                     SHOW_JITSI_WATERMARK: false,
                     SHOW_WATERMARK_FOR_GUESTS: false,
                     SHOW_BRAND_WATERMARK: false,
@@ -325,7 +337,6 @@
             };
             jitsiApi = new JitsiMeetExternalAPI(domain, options);
             
-            // Initial styling for the video button based on default state
             document.getElementById('btn-video').classList.add('danger');
             
             jitsiApi.addEventListener('videoMuteStatusChanged', (payload) => {
@@ -384,6 +395,7 @@
                         </div>
                         <div style="display:flex; align-items:center; gap:8px;">
                             <button class="mute-action-btn" onclick="muteStudent('${student.id}')" title="Mute Student">🔇</button>
+                            <button class="mute-action-btn" style="background:rgba(239, 68, 68, 0.5); color:white;" onclick="kickStudent('${student.id}')" title="Kick Student">❌</button>
                             <div class="hand-raised-icon">✋</div>
                         </div>
                     `;
@@ -413,23 +425,16 @@
             let btn = document.getElementById('btn-mic');
             btn.classList.toggle('danger');
             btn.classList.toggle('primary');
-            if (btn.classList.contains('primary')) {
-                btn.style.fontWeight = 'bold';
-                btn.style.transform = 'scale(1.1)';
-            } else {
-                btn.style.fontWeight = 'normal';
-                btn.style.transform = 'scale(1)';
-            }
         }
         
         function toggleVideo() {
             if (jitsiApi) jitsiApi.executeCommand('toggleVideo');
-            let btn = document.getElementById('btn-video');
-            // Note: videoMuteStatusChanged listener also updates this.
         }
 
         function toggleScreenShare() {
             if (jitsiApi) jitsiApi.executeCommand('toggleShareScreen');
+            let btn = document.getElementById('btn-share');
+            btn.classList.toggle('primary');
         }
 
         function muteAll() {
@@ -438,6 +443,12 @@
 
         function muteStudent(studentId) {
             if (window.AndroidBridge) window.AndroidBridge.muteStudent(studentId);
+        }
+        
+        function kickStudent(studentId) {
+            if (confirm("Are you sure you want to kick this student?")) {
+                if (window.AndroidBridge) window.AndroidBridge.kickStudent(studentId);
+            }
         }
 
         function endClass() {
