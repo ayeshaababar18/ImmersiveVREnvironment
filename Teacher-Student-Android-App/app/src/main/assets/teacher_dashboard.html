@@ -1020,21 +1020,17 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
 
         // --- UI TOGGLES ---
         function toggleLeftPanel() {
-            const panel = document.querySelector('.left-panel');
-            const btn = document.getElementById('btn-toggle-left');
-            if(panel && btn) {
-                panel.classList.toggle('hidden');
-                btn.classList.toggle('active');
+            const panel = document.getElementById('left-panel');
+            if(panel) {
+                panel.classList.toggle('collapsed');
                 setTimeout(updateCanvasSize, 300); // Fix whiteboard size if open
             }
         }
 
         function toggleRightPanel() {
-            const panel = document.querySelector('.right-panel');
-            const btn = document.getElementById('btn-toggle-right');
-            if(panel && btn) {
-                panel.classList.toggle('hidden');
-                btn.classList.toggle('active');
+            const panel = document.getElementById('right-panel');
+            if(panel) {
+                panel.classList.toggle('collapsed');
                 setTimeout(updateCanvasSize, 300);
             }
         }
