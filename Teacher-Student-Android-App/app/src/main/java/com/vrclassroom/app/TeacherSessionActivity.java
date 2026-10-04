@@ -183,10 +183,11 @@ public class TeacherSessionActivity extends AppCompatActivity {
                                                 studentsArray.put(student);
                                             }
                                             
-                                            String jsonString = studentsArray.toString().replace("'", "\\'");
+                                            String jsonString = studentsArray.toString();
+                                            String base64Json = android.util.Base64.encodeToString(jsonString.getBytes(java.nio.charset.StandardCharsets.UTF_8), android.util.Base64.NO_WRAP);
                                             runOnUiThread(() -> {
                                                 if (webView != null) {
-                                                    webView.evaluateJavascript("syncStudents('" + jsonString + "');", null);
+                                                    webView.evaluateJavascript("syncStudents(decodeURIComponent(escape(window.atob('" + base64Json + "'))));", null);
                                                 }
                                             });
                                             

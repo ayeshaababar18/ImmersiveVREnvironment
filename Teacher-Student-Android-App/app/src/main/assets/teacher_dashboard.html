@@ -333,12 +333,8 @@
     <!-- Toast Notification Container -->
     <div id="toast-container" class="toast-container"></div>
 
-    <!-- 360 Degree VR Environment Background -->
-    <div id="vr-background">
-        <a-scene embedded vr-mode-ui="enabled: false">
-            <!-- Slowly rotating 360 image to give a dynamic, immersive feel -->
-            <a-sky src="360view.jpg" color="#0f172a" animation="property: rotation; to: 0 360 0; loop: true; dur: 120000; easing: linear;"></a-sky>
-        </a-scene>
+    <!-- Static Background for Performance -->
+    <div id="vr-background" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #0f172a; z-index: -1;">
     </div>
 
     <!-- Login/Setup Overlay for Standalone Mode -->
