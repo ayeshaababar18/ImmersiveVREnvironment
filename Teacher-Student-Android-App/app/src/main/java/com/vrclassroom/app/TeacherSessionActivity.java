@@ -252,6 +252,14 @@ public class TeacherSessionActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public void unmuteStudent(String studentId) {
+            if (roomCode != null && studentId != null) {
+                mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("isMuted").setValue(false);
+                mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("unmutedByTeacher").setValue(true);
+            }
+        }
+
+        @JavascriptInterface
         public void kickStudent(String studentId) {
             if (roomCode != null && studentId != null) {
                 mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("kicked").setValue(true);

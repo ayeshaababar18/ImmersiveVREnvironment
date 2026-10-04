@@ -1016,12 +1016,15 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
 
         function toggleStudentMute(studentId, isCurrentlyMuted) {
             const newState = !isCurrentlyMuted;
-            if (window.AndroidBridge && newState) {
-                window.AndroidBridge.muteStudent(studentId);
+            if (window.AndroidBridge) {
+                if (newState) window.AndroidBridge.muteStudent(studentId);
+                else window.AndroidBridge.unmuteStudent(studentId);
             } else if (currentRoomCode) {
                 db.ref('sessions/' + currentRoomCode + '/participants/' + studentId + '/isMuted').set(newState);
                 if (newState) {
                     db.ref('sessions/' + currentRoomCode + '/participants/' + studentId + '/mutedByTeacher').set(true);
+                } else {
+                    db.ref('sessions/' + currentRoomCode + '/participants/' + studentId + '/unmutedByTeacher').set(true);
                 }
             }
         }
