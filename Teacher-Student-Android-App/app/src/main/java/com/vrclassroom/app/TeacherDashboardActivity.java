@@ -214,6 +214,7 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         findUniqueRoomCode(currentUser, classId, 0);
     }
 
+    private void findUniqueRoomCode(FirebaseUser currentUser, String classId, int attempt) {
         mDatabase.child("classes").child(classId).child("roomCode").get().addOnSuccessListener(snap -> {
             String existingCode = snap.getValue(String.class);
             if (existingCode != null) {
