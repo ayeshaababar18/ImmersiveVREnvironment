@@ -1281,6 +1281,22 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                 setTimeout(updateCanvasSize, 300);
             }
         }
+        // Auto-inject 30 students if running locally (for UI testing)
+        if (window.location.protocol === 'file:') {
+            console.log("Local file detected. Injecting mock students...");
+            setTimeout(() => {
+                let dummyStudents = [];
+                for(let i=1; i<=30; i++) {
+                   dummyStudents.push({ 
+                       id: 'student' + i, 
+                       name: 'Student ' + i, 
+                       isMuted: Math.random() > 0.5, 
+                       isHandRaised: Math.random() > 0.9 
+                   });
+                }
+                syncStudents(JSON.stringify(dummyStudents));
+            }, 1500);
+        }
     </script>
 </body>
 </html>
