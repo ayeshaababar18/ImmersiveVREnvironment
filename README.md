@@ -1,13 +1,13 @@
 # Immersive VR Classroom
 
 Final-year project combining a native Android learning-management and teacher
-console app with a Unity Cardboard VR classroom.
+console app with a WebVR classroom powered by A-Frame and Jitsi Meet.
 
 ## Product scope
 
 The teacher teaches entirely from the Android 2D console. Students use the
 Android app for enrollment, class information, and session entry, then attend
-the live lesson inside Unity VR.
+the live lesson inside an immersive WebVR classroom.
 
 ### Teacher experience
 
@@ -30,23 +30,19 @@ the live lesson inside Unity VR.
 - Join live class sessions directly from the class card.
 - Class sessions enforce enrollment; a leaked meeting code does not bypass the
   class roster.
-- Enter the Unity Cardboard classroom, hear the teacher, view the shared screen
+- Enter the immersive WebVR classroom, hear the teacher, view the shared screen
   and whiteboard, see classmates, and raise a hand.
 - Receive teacher mute/removal/end-session state and return safely to Android.
 
 ## Main architecture
 
 - `Teacher-Student-Android-App`: Firebase Authentication, Realtime Database,
-  persistent classes, enrollment, teacher console, and Agora teacher broadcast.
-- `VR-Classroom-Unity-App`: Cardboard VR classroom, Photon Fusion shared-mode
-  student presence, Agora teacher stream, and Firebase classroom controls.
+  persistent classes, enrollment, and teacher console.
+- **WebVR Integration**: A-Frame based 3D classroom and Jitsi Meet WebRTC for
+  live audio/video streaming, embedded seamlessly within Android WebViews 
+  (`vr_classroom.html` and `teacher_dashboard.html`).
 - Firebase Realtime Database: `users`, `classes`, `enrollments`,
   and `sessions` nodes.
-
-The Android screen-sharing build includes Agora's `full-screen-sharing`
-extension. Its permission activity and MediaProjection foreground service own
-the Android projection lifecycle, while the app's foreground service remains
-microphone-only. This separation is required on Android 14.
 
 ## Firebase rules
 

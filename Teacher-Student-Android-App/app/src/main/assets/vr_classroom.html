@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Immersive VR Classroom</title>
     <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
-    <script src="https://meet.ffmuc.net/external_api.js"></script>
+    <script src="https://meet.jit.si/external_api.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
       body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', sans-serif; background: #000; }
@@ -152,7 +152,9 @@
       </button>
     </div>
 
-    <div id="meet-container"></div>
+    <div id="meet-container">
+      <div style="position:absolute; top:0; left:0; width:100px; height:60px; background:#000; z-index:9999; pointer-events:none;"></div>
+    </div>
 
     <!-- VR Scene -->
     <a-scene antialias="true" background="color: #020617" renderer="antialias: true; colorManagement: true; physicallyCorrectLights: true;">
@@ -209,9 +211,10 @@
       function updateRoomCode(code) {
         document.getElementById('room-code').innerText = "Room ID: " + code;
         
-        const domain = 'meet.ffmuc.net';
+        // Revert to public Jitsi server
+        const domain = 'alpha.jitsi.net';
         const options = {
-            roomName: 'VRClassroom_' + code,
+            roomName: `VRClassroom_${code}`,
             width: '100%',
             height: '100%',
             parentNode: document.querySelector('#meet-container'),
@@ -220,7 +223,17 @@
                 startWithAudioMuted: false, 
                 startWithVideoMuted: true,
                 prejoinConfig: { enabled: false },
-                disableDeepLinking: true
+                disableDeepLinking: true,
+                toolbarButtons: [], 
+                mainToolbarButtons: [],
+                disableInviteFunctions: true,
+                hideConferenceSubject: true,
+                hideConferenceTimer: true,
+                hideParticipantsStats: true,
+                chromeExtensionBanner: null,
+                brandingRoomAlias: null,
+                disableThirdPartyRequests: true,
+                subject: ' '
             },
             interfaceConfigOverwrite: { 
                 TOOLBAR_BUTTONS: [], 
@@ -228,8 +241,17 @@
                 SHOW_WATERMARK_FOR_GUESTS: false,
                 SHOW_BRAND_WATERMARK: false,
                 SHOW_POWERED_BY: false,
+                HIDE_INVITE_MORE_HEADER: true,
+                RECENT_LIST_ENABLED: false,
+                DISABLE_JOIN_LEAVE_NOTIFICATIONS: true,
                 DEFAULT_BACKGROUND: '#000000',
-                DISABLE_VIDEO_BACKGROUND: true
+                DISABLE_VIDEO_BACKGROUND: true,
+                DEFAULT_LOGO_URL: '',
+                DEFAULT_WELCOME_PAGE_LOGO_URL: '',
+                HIDE_DEEP_LINKING_LOGO: true,
+                DISPLAY_WELCOME_FOOTER: false,
+                JITSI_WATERMARK_LINK: '',
+                BRAND_WATERMARK_LINK: ''
             }
         };
         jitsiApi = new JitsiMeetExternalAPI(domain, options);
@@ -257,6 +279,24 @@
         if (jitsiApi) {
             jitsiApi.isAudioMuted().then(mutedState => {
                 if (mutedState !== isMuted) jitsiApi.executeCommand('toggleAudio');
+            });
+        }
+      }
+
+      function forceMute() {
+        if (jitsiApi) {
+            jitsiApi.isAudioMuted().then(mutedState => {
+                if (!mutedState) {
+                    jitsiApi.executeCommand('toggleAudio');
+                    isMuted = true;
+                    // Update UI button to red
+                    let btn = document.getElementById('btn-mic');
+                    btn.classList.add('danger');
+                    btn.classList.remove('active');
+                    btn.style.fontWeight = 'normal';
+                    btn.style.transform = 'scale(1)';
+                    if (window.AndroidBridge) window.AndroidBridge.toggleMute(); // Sync state to Java
+                }
             });
         }
       }

@@ -101,6 +101,38 @@ public class TeacherSessionActivity extends AppCompatActivity {
                     isSetupComplete = true;
                     webView.evaluateJavascript("updateRoomCode('" + roomCode + "');", null);
                 
+                    // Fetch Class Info
+                    if (roomCode != null) {
+                        mDatabase.child("sessions").child(roomCode).child("classId").addListenerForSingleValueEvent(new ValueEventListener() {
+                            @Override
+                            public void onDataChange(DataSnapshot snapshot) {
+                                String classId = snapshot.getValue(String.class);
+                                if (classId != null) {
+                                    mDatabase.child("classes").child(classId).addListenerForSingleValueEvent(new ValueEventListener() {
+                                        @Override
+                                        public void onDataChange(DataSnapshot classSnap) {
+                                            String className = "Virtual Classroom";
+                                            String subject = "General";
+                                            String teacherName = "Teacher";
+                                            if (classSnap.hasChild("className")) className = classSnap.child("className").getValue(String.class);
+                                            if (classSnap.hasChild("subject")) subject = classSnap.child("subject").getValue(String.class);
+                                            if (classSnap.hasChild("teacherName")) teacherName = classSnap.child("teacherName").getValue(String.class);
+                                            
+                                            final String js = "updateClassInfo('" + className.replace("'", "\\'") + "', '" + subject.replace("'", "\\'") + "', '" + teacherName.replace("'", "\\'") + "');";
+                                            runOnUiThread(() -> {
+                                                if (webView != null) webView.evaluateJavascript(js, null);
+                                            });
+                                        }
+                                        @Override
+                                        public void onCancelled(DatabaseError error) {}
+                                    });
+                                }
+                            }
+                            @Override
+                            public void onCancelled(DatabaseError error) {}
+                        });
+                    }
+
                     // Set up Firebase listener for participants
                     if (roomCode != null) {
                         mDatabase.child("sessions").child(roomCode).child("participants")
@@ -133,13 +165,29 @@ public class TeacherSessionActivity extends AppCompatActivity {
                                                     raisedHand = (val != null && val);
                                                 }
                                                 student.put("isHandRaised", raisedHand);
+                                                
+                                                boolean isMuted = false;
+                                                if (child.hasChild("isMuted")) {
+                                                    Boolean val = child.child("isMuted").getValue(Boolean.class);
+                                                    isMuted = (val != null && val);
+                                                }
+                                                student.put("isMuted", isMuted);
+                                                
+                                                boolean kicked = false;
+                                                if (child.hasChild("kicked")) {
+                                                    Boolean val = child.child("kicked").getValue(Boolean.class);
+                                                    kicked = (val != null && val);
+                                                }
+                                                student.put("kicked", kicked);
+                                                
                                                 studentsArray.put(student);
                                             }
                                             
-                                            String jsonString = studentsArray.toString().replace("'", "\\'");
+                                            String jsonString = studentsArray.toString();
+                                            String base64Json = android.util.Base64.encodeToString(jsonString.getBytes(java.nio.charset.StandardCharsets.UTF_8), android.util.Base64.NO_WRAP);
                                             runOnUiThread(() -> {
                                                 if (webView != null) {
-                                                    webView.evaluateJavascript("syncStudents('" + jsonString + "');", null);
+                                                    webView.evaluateJavascript("syncStudents(decodeURIComponent(escape(window.atob('" + base64Json + "'))));", null);
                                                 }
                                             });
                                             
@@ -204,10 +252,49 @@ public class TeacherSessionActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public void unmuteStudent(String studentId) {
+            if (roomCode != null && studentId != null) {
+                mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("isMuted").setValue(false);
+                mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("unmutedByTeacher").setValue(true);
+            }
+        }
+
+        @JavascriptInterface
         public void kickStudent(String studentId) {
             if (roomCode != null && studentId != null) {
                 mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("kicked").setValue(true);
                 mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("kickedAt").setValue(System.currentTimeMillis());
+            }
+        }
+
+        @JavascriptInterface
+        public void openWhiteboard() {
+            if (roomCode != null) {
+                android.content.Intent intent = new android.content.Intent(TeacherSessionActivity.this, MobileWhiteboardActivity.class);
+                intent.putExtra("roomCode", roomCode);
+                startActivity(intent);
+            }
+        }
+
+        @JavascriptInterface
+        public void shareRoomCode() {
+            if (roomCode != null) {
+                String shareBody = getString(R.string.share_code_text, roomCode);
+                android.content.Intent sharingIntent = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                sharingIntent.setType("text/plain");
+                sharingIntent.putExtra(android.content.Intent.EXTRA_TEXT, shareBody);
+                startActivity(android.content.Intent.createChooser(sharingIntent, "Share Room Code"));
+            }
+        }
+
+        @JavascriptInterface
+        public void viewAttendance() {
+            if (roomCode != null) {
+                String today = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault()).format(new java.util.Date());
+                android.content.Intent intent = new android.content.Intent(TeacherSessionActivity.this, AttendanceReportActivity.class);
+                intent.putExtra("roomCode", roomCode);
+                intent.putExtra("sessionDate", today);
+                startActivity(intent);
             }
         }
     }

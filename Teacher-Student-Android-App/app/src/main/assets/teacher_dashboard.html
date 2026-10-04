@@ -3,458 +3,1207 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Teacher Dashboard</title>
-    <script src="https://meet.ffmuc.net/external_api.js"></script>
+    <title>Premium Teacher Dashboard</title>
+    <!-- Stable Jitsi API -->
+    <script src="https://meet.jit.si/external_api.js"></script>
+    <!-- A-Frame for 360 VR Background -->
     <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
     <style>
         :root {
-            --primary: #2563eb;
-            --danger: #ef4444;
-            --glass-bg: rgba(15, 23, 42, 0.75);
-            --glass-border: rgba(255, 255, 255, 0.15);
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --danger: #f43f5e;
+            --danger-hover: #e11d48;
+            --bg-glass: rgba(15, 23, 42, 0.65);
+            --border-glass: rgba(255, 255, 255, 0.1);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
         }
-        * { box-sizing: border-box; }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
         body, html {
-            margin: 0; padding: 0; width: 100%; height: 100%;
-            background-color: #000;
-            color: #fff;
-            font-family: 'Inter', sans-serif;
+            width: 100%; height: 100%;
+            font-family: 'Outfit', sans-serif;
+            color: var(--text-main);
+            overflow: hidden;
+            background: #000;
+        }
+
+        /* 360 VR Background Container */
+        #vr-background {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 0;
+        }
+
+        /* Main UI Wrapper */
+        .dashboard-wrapper {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 10;
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            grid-template-rows: 1fr auto;
+            gap: 24px;
+            padding: 24px;
+            pointer-events: none; /* Let clicks pass to Jitsi in center */
+        }
+
+        /* Glass Panels */
+        .glass-panel {
+            background: var(--bg-glass);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border-glass);
+            border-radius: 24px;
+            pointer-events: auto;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
             overflow: hidden;
         }
 
-        /* Fullscreen Jitsi Container */
-        #meet-container {
-            position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            z-index: 1;
-        }
-
-        /* Glassmorphism Overlays */
-        .overlay {
-            position: absolute;
-            z-index: 10;
-            pointer-events: none;
-            display: flex;
-            flex-direction: column;
-            width: 100%; height: 100%;
-            padding: 20px;
-            justify-content: space-between;
-        }
-
-        /* Top Header */
-        .header {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            pointer-events: auto;
+        /* --- LEFT PANEL: CLASS INFO --- */
+        .left-panel {
+            grid-column: 1;
+            grid-row: 1 / 3;
+            padding: 24px;
         }
         
-        .room-info {
-            background: var(--glass-bg);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid var(--glass-border);
-            padding: 12px 20px;
-            border-radius: 16px;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
-        }
-        .room-title { font-size: 18px; font-weight: 600; margin: 0; }
-        .room-subtitle { font-size: 13px; color: #94a3b8; margin: 0; }
-
-        /* Students Sidebar / Panel */
-        .students-panel {
-            background: var(--glass-bg);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid var(--glass-border);
-            border-radius: 20px;
-            width: 320px;
-            max-height: calc(100% - 140px);
-            display: flex;
-            flex-direction: column;
-            pointer-events: auto;
-            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
-            transition: transform 0.3s ease, opacity 0.3s ease;
-        }
-        
-        @media (max-width: 768px) {
-            .students-panel {
-                position: absolute;
-                right: 20px;
-                top: 80px;
-                width: 280px;
-                max-height: 250px;
-            }
-        }
-
-        .students-header {
-            padding: 16px 20px;
-            border-bottom: 1px solid var(--glass-border);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .students-title { font-size: 15px; font-weight: 600; margin: 0; }
-        .badge {
-            background: rgba(59, 130, 246, 0.2);
-            color: #60a5fa;
-            padding: 4px 10px;
+        .live-badge {
+            display: inline-flex; align-items: center; gap: 8px;
+            background: rgba(244, 63, 94, 0.2);
+            color: #f43f5e;
+            padding: 6px 14px;
             border-radius: 99px;
-            font-size: 12px;
-            font-weight: 600;
+            font-size: 13px; font-weight: 600;
+            margin-bottom: 24px;
+        }
+        .live-dot {
+            width: 8px; height: 8px; background: #f43f5e; border-radius: 50%;
+            animation: pulse 1.5s infinite;
         }
 
+        .class-title { font-size: 28px; font-weight: 700; line-height: 1.2; margin-bottom: 8px; }
+        .class-subject { color: var(--primary); font-size: 16px; font-weight: 500; margin-bottom: 32px; text-transform: uppercase; letter-spacing: 1px; }
+        
+        .info-group { margin-bottom: 20px; }
+        .info-label { font-size: 13px; color: var(--text-muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .info-value { font-size: 16px; font-weight: 500; }
+        
+        .room-code-box {
+            background: rgba(255,255,255,0.05);
+            border: 1px dashed rgba(255,255,255,0.2);
+            padding: 16px; border-radius: 12px;
+            text-align: center; margin-top: auto;
+        }
+        .room-code-box .code { font-size: 32px; font-weight: 700; letter-spacing: 4px; color: #fff; }
+
+        /* New Tools section */
+        .tools-section { margin-top: 24px; display: flex; flex-direction: column; gap: 10px; }
+        .btn-tool {
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+            color: white; padding: 12px 16px; border-radius: 12px; font-size: 14px; font-family: 'Outfit';
+            cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 12px;
+            font-weight: 500;
+        }
+        .btn-tool:hover { background: rgba(99, 102, 241, 0.2); border-color: rgba(99, 102, 241, 0.5); transform: translateX(4px); }
+
+        /* --- CENTER PANEL: VIRTUAL SCREEN (JITSI) --- */
+        .center-panel {
+            grid-column: 2;
+            grid-row: 1;
+            min-width: 0;
+            min-height: 0;
+            border-radius: 24px;
+            overflow: hidden;
+            pointer-events: auto;
+            position: relative;
+            background: #000;
+            box-shadow: 0 30px 60px -15px rgba(0,0,0,0.7), 0 0 0 1px var(--border-glass);
+            /* This gives it a "floating virtual screen" vibe */
+            transform: scale(0.98);
+            transition: transform 0.3s;
+        }
+        .center-panel:hover { transform: scale(1); }
+        
+        #meet-container { width: 100%; height: 100%; }
+
+        /* --- RIGHT PANEL: PARTICIPANTS --- */
+        .right-panel {
+            grid-column: 3;
+            grid-row: 1 / 3;
+        }
+        .participants-header {
+            padding: 80px 24px 24px 24px;
+            border-bottom: 1px solid var(--border-glass);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        
+        /* Floating Top Toggles */
+        .btn-top-toggle {
+            position: absolute;
+            top: 24px;
+            z-index: 50;
+            padding: 10px 16px;
+            display: flex; flex-direction: row; gap: 8px; align-items: center;
+            cursor: pointer;
+            color: white; font-weight: 600; font-family: 'Outfit';
+            background: var(--bg-glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255,255,255,0.2); border-radius: 12px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .btn-top-toggle:hover { background: rgba(255,255,255,0.15); transform: translateY(-2px); }
+        .btn-top-toggle.left { left: 24px; }
+        .btn-top-toggle.right { right: 24px; }
+        .participants-title { font-size: 18px; font-weight: 600; }
+        .student-count-badge {
+            background: rgba(99, 102, 241, 0.2); color: #818cf8;
+            padding: 4px 12px; border-radius: 99px; font-weight: 600; font-size: 14px;
+        }
+        
         .student-list {
-            flex: 1;
-            overflow-y: auto;
-            padding: 12px;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
+            flex: 1; overflow-y: auto; padding: 16px;
+            display: flex; flex-direction: column; gap: 12px;
         }
         .student-list::-webkit-scrollbar { width: 4px; }
         .student-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
 
         .student-card {
-            background: rgba(255,255,255,0.05);
+            background: rgba(255,255,255,0.03);
             border: 1px solid rgba(255,255,255,0.05);
-            padding: 12px;
-            border-radius: 12px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            transition: all 0.2s ease;
-        }
-        .student-info { display: flex; align-items: center; gap: 12px; }
-        .avatar {
-            width: 36px; height: 36px; border-radius: 50%;
-            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
-            display: flex; justify-content: center; align-items: center;
-            font-weight: 600; font-size: 14px;
-        }
-        .student-name { font-size: 14px; font-weight: 500; }
-        .student-status { font-size: 11px; color: #94a3b8; margin-top: 2px; }
-        
-        .hand-raised-icon { font-size: 18px; display: none; }
-        .student-card.raised {
-            background: rgba(245, 158, 11, 0.15);
-            border-color: rgba(245, 158, 11, 0.4);
-        }
-        .student-card.raised .hand-raised-icon { display: block; animation: bounce 1s infinite; }
-
-        @keyframes bounce {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-3px); }
-        }
-
-        /* Bottom Controls */
-        .controls-bar {
-            align-self: center;
-            background: var(--glass-bg);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid var(--glass-border);
-            padding: 12px 24px;
-            border-radius: 99px;
-            display: flex;
-            gap: 16px;
-            pointer-events: auto;
-            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
-            margin-bottom: 10px;
-        }
-
-        .control-btn {
-            background: rgba(255,255,255,0.1);
-            border: 1px solid rgba(255,255,255,0.05);
-            color: white;
-            width: 48px; height: 48px;
-            border-radius: 50%;
-            display: flex; justify-content: center; align-items: center;
-            font-size: 20px;
-            cursor: pointer;
-            transition: all 0.2s ease;
-        }
-        .control-btn:hover { background: rgba(255,255,255,0.2); transform: scale(1.05); }
-        .control-btn:active { transform: scale(0.95); }
-        
-        .mute-action-btn {
-            background: rgba(239, 68, 68, 0.15);
-            color: #ef4444;
-            border: 1px solid rgba(239, 68, 68, 0.3);
-            border-radius: 6px;
-            padding: 4px 8px;
-            font-size: 11px;
-            font-weight: 600;
-            cursor: pointer;
+            padding: 12px 16px; border-radius: 16px;
+            display: flex; justify-content: space-between; align-items: center;
             transition: all 0.2s;
         }
-        .mute-action-btn:hover { background: rgba(239, 68, 68, 0.3); }
+        .student-card:hover { background: rgba(255,255,255,0.08); transform: translateY(-2px); }
+        
+        .student-info { display: flex; align-items: center; gap: 12px; }
+        .avatar {
+            width: 40px; height: 40px; border-radius: 12px;
+            background: linear-gradient(135deg, #6366f1, #a855f7);
+            display: flex; justify-content: center; align-items: center;
+            font-weight: 600; font-size: 16px;
+        }
+        .student-name { font-size: 15px; font-weight: 500; }
+        .student-status { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+        
+        .student-actions { display: flex; gap: 8px; align-items: center; }
+        .btn-action {
+            width: 32px; height: 32px; border-radius: 8px; border: none;
+            display: flex; justify-content: center; align-items: center;
+            cursor: pointer; font-size: 14px; transition: 0.2s;
+        }
+        .btn-mute { background: rgba(255,255,255,0.1); color: #fff; }
+        .btn-mute:hover { background: rgba(244, 63, 94, 0.3); color: #f43f5e; }
+        .btn-mute.active { background: rgba(244, 63, 94, 0.15); color: #f43f5e; }
+        .btn-kick { background: rgba(255,255,255,0.1); color: #fff; }
+        .btn-kick:hover { background: rgba(244, 63, 94, 0.8); }
+        
+        .student-card.raised { border-color: #f59e0b; background: rgba(245, 158, 11, 0.1); }
 
+        /* --- BOTTOM BAR: CONTROLS --- */
+        .bottom-controls {
+            grid-column: 2;
+            grid-row: 2;
+            min-width: 0;
+            justify-self: center;
+            padding: 16px 32px;
+            display: flex; flex-direction: row; gap: 16px; align-items: center;
+        }
+        .btn-control {
+            width: 56px; height: 56px; border-radius: 16px; border: none;
+            background: rgba(255,255,255,0.1); color: white;
+            font-size: 24px; cursor: pointer; transition: 0.2s;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .btn-control:hover { background: rgba(255,255,255,0.2); transform: translateY(-4px); }
+        .btn-control.active { background: var(--primary); }
+        .btn-end {
+            background: var(--danger); width: auto; padding: 0 32px;
+            font-size: 16px; font-weight: 600; font-family: 'Outfit'; letter-spacing: 0.5px;
+        }
+        .btn-end:hover { background: var(--danger-hover); }
         .btn-mute-all {
-            background: rgba(239, 68, 68, 0.2);
-            color: #ef4444;
-            border: 1px solid rgba(239, 68, 68, 0.4);
-            border-radius: 99px;
-            padding: 4px 12px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            margin-right: 8px;
+            background: rgba(255,255,255,0.1); width: auto; padding: 0 24px;
+            font-size: 14px; font-weight: 500; font-family: 'Outfit';
         }
-        .btn-mute-all:hover { background: rgba(239, 68, 68, 0.4); }
-        
-        .control-btn.danger { background: var(--danger); border-color: transparent; }
-        .control-btn.danger:hover { background: #dc2626; }
-        .control-btn.primary { background: var(--primary); border-color: transparent; }
-        .control-btn.primary:hover { background: #1d4ed8; }
-        
-        /* End call button pill on desktop, circle on mobile */
-        @media (min-width: 768px) {
-            .btn-end { width: auto; padding: 0 24px; border-radius: 99px; font-size: 15px; font-weight: 600; gap: 8px; }
-            .btn-end::after { content: 'End Class'; }
+        .btn-mute-all.active {
+            background: rgba(244, 63, 94, 0.2);
+            color: #f43f5e;
+            font-weight: 700;
+            border: 1px solid rgba(244, 63, 94, 0.4);
         }
 
-        /* Notifications */
-        .notification {
-            position: fixed;
-            top: 20px; left: 50%;
-            transform: translateX(-50%) translateY(-150%);
-            background: linear-gradient(135deg, #f59e0b, #ea580c);
-            color: white;
-            padding: 12px 24px;
-            border-radius: 99px;
-            font-weight: 600;
-            font-size: 14px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
-            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-            z-index: 100;
-            display: flex; align-items: center; gap: 8px;
-            pointer-events: none;
+        /* Whiteboard Embedded Styles */
+        #wb-embed-container {
+            display: none; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: #fff; z-index: 50; flex-direction: column; border-radius: 24px; overflow: hidden;
         }
-        .notification.show { transform: translateX(-50%) translateY(0); }
+        #wb-embed-container.fullscreen {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 9999; border-radius: 0;
+        }
+        .wb-toolbar {
+            background: #1e293b; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center;
+        }
+        .wb-tools { display: flex; gap: 12px; align-items: center; }
+        .wb-btn { cursor: pointer; display: flex; justify-content: center; align-items: center; transition: 0.2s; }
+        .wb-btn:hover { transform: scale(1.05); }
+        .wb-color { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; }
+
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+
+        /* Custom Toast Notification */
+        .toast-container {
+            position: fixed; top: 24px; right: 24px; z-index: 99999;
+            display: flex; flex-direction: column; gap: 12px; pointer-events: none;
+        }
+        .toast {
+            background: var(--bg-glass); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border-glass); border-left: 4px solid var(--primary);
+            padding: 16px 20px; border-radius: 12px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.5);
+            display: flex; align-items: center; gap: 12px;
+            transform: translateX(120%); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .toast.show { transform: translateX(0); }
+        .toast.error { border-left-color: var(--danger); }
+        .toast.success { border-left-color: #4ade80; }
+        .toast-icon { font-size: 20px; }
+        .toast-msg { font-size: 14px; font-weight: 500; color: white; font-family: 'Outfit'; max-width: 300px; line-height: 1.4; }
+
+        /* Responsive Mobile Layout (Android WebView) */
+        @media (max-width: 900px) {
+            body, html {
+                height: auto;
+                min-height: 100%;
+                overflow-y: auto; /* Allow full page scrolling */
+                overflow-x: hidden;
+            }
+            .dashboard-wrapper {
+                position: relative;
+                height: auto;
+                min-height: 100vh;
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 400px auto auto;
+                gap: 16px; padding: 16px;
+                overflow: visible; pointer-events: auto;
+                padding-bottom: 40px; /* Extra padding for bottom buttons */
+            }
+            .left-panel { grid-column: 1; grid-row: 1; padding: 16px; }
+            .center-panel { grid-column: 1; grid-row: 2; height: 100%; }
+            .right-panel { grid-column: 1; grid-row: 3; }
+            .bottom-controls { grid-column: 1; grid-row: 4; flex-wrap: wrap; justify-content: center; }
+            
+            .class-title { font-size: 22px; }
+            .class-subject { font-size: 14px; margin-bottom: 16px; }
+            .room-code-box { display: none; } /* Hide big code box on mobile to save space */
+        }
+
+        /* Setup Loading Overlay */
+        #setup-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #0f172a; z-index: 999;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+        #setup-overlay input {
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.2);
+            color: white; padding: 16px 24px; border-radius: 12px; font-size: 16px;
+            font-family: 'Outfit'; text-align: center; margin-bottom: 16px; outline: none;
+            width: 320px;
+        }
+        #setup-overlay button {
+            background: var(--primary); color: white; border: none; padding: 16px 40px;
+            border-radius: 12px; font-size: 18px; font-weight: 600; font-family: 'Outfit';
+            cursor: pointer; transition: 0.2s; margin-top: 8px; width: 320px;
+        }
+        #setup-overlay button:hover { background: var(--primary-hover); transform: translateY(-2px); }
+
+        /* --- STUDENT ACTION MODAL --- */
+        .student-modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(4px);
+            display: none; justify-content: center; align-items: center; z-index: 1000;
+            opacity: 0; transition: opacity 0.3s;
+        }
+        .student-modal-overlay.show { display: flex; opacity: 1; }
+        .student-modal {
+            background: white; border-radius: 12px; width: 90%; max-width: 340px;
+            overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            transform: translateY(20px); transition: transform 0.3s;
+            color: #333; /* Dark text for light modal */
+        }
+        .student-modal-overlay.show .student-modal { transform: translateY(0); }
+        
+        .modal-header-section {
+            padding: 24px 16px 16px; text-align: center; position: relative;
+        }
+        .modal-close-btn {
+            position: absolute; top: 12px; right: 12px;
+            background: none; border: none; font-size: 20px; color: #666; cursor: pointer;
+        }
+        .modal-avatar {
+            width: 64px; height: 64px; background: #6366f1; color: white;
+            border-radius: 50%; display: flex; justify-content: center; align-items: center;
+            font-size: 28px; font-weight: 600; margin: 0 auto 12px;
+        }
+        .modal-student-name { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+        .modal-student-subtitle { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 1px; }
+
+        .modal-actions-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+            padding: 16px 24px; background: #f8fafc; border-top: 1px solid #eee;
+        }
+        .modal-action-btn {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: white; border: 1px solid #eee; border-radius: 12px; padding: 12px 4px;
+            cursor: pointer; transition: all 0.2s; box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+            text-decoration: none; color: #444; font-family: 'Outfit';
+        }
+        .modal-action-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.05); }
+        .modal-action-btn svg { width: 24px; height: 24px; margin-bottom: 8px; }
+        .modal-action-btn span { font-size: 11px; font-weight: 500; text-align: center; }
+
+        /* Icon Colors */
+        .color-blue svg { color: #3b82f6; }
+        .color-green svg { color: #22c55e; }
+        .color-red svg { color: #ef4444; }
+        .color-purple svg { color: #a855f7; }
+        .color-teal svg { color: #14b8a6; }
+        .color-orange svg { color: #f97316; }
+
+        .modal-footer { padding: 16px; background: white; border-top: 1px solid #eee; text-align: center; }
+        .modal-full-profile-btn {
+            display: block; width: 100%; padding: 12px; background: white;
+            border: 1px solid #6366f1; color: #6366f1; border-radius: 8px;
+            font-weight: 600; font-family: 'Outfit'; cursor: pointer; transition: all 0.2s;
+        }
+        .modal-full-profile-btn:hover { background: #e0e7ff; }
+
+        /* --- STUDENT ACTION MODAL --- */
+        .student-modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(4px);
+            display: none; justify-content: center; align-items: center; z-index: 1000;
+            opacity: 0; transition: opacity 0.3s;
+        }
+        .student-modal-overlay.show { display: flex; opacity: 1; }
+        .student-modal {
+            background: white; border-radius: 12px; width: 90%; max-width: 340px;
+            overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            transform: translateY(20px); transition: transform 0.3s;
+            color: #333; /* Dark text for light modal */
+        }
+        .student-modal-overlay.show .student-modal { transform: translateY(0); }
+        
+        .modal-header-section {
+            padding: 24px 16px 16px; text-align: center; position: relative;
+        }
+        .modal-close-btn {
+            position: absolute; top: 12px; right: 12px;
+            background: none; border: none; font-size: 20px; color: #666; cursor: pointer;
+        }
+        .modal-avatar {
+            width: 64px; height: 64px; background: #6366f1; color: white;
+            border-radius: 50%; display: flex; justify-content: center; align-items: center;
+            font-size: 28px; font-weight: 600; margin: 0 auto 12px;
+        }
+        .modal-student-name { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+        .modal-student-subtitle { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 1px; }
+
+        .modal-actions-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+            padding: 16px 24px; background: #f8fafc; border-top: 1px solid #eee;
+        }
+        .modal-action-btn {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: white; border: 1px solid #eee; border-radius: 12px; padding: 12px 4px;
+            cursor: pointer; transition: all 0.2s; box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+            text-decoration: none; color: #444; font-family: 'Outfit';
+        }
+        .modal-action-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.05); }
+        .modal-action-btn svg { width: 24px; height: 24px; margin-bottom: 8px; }
+        .modal-action-btn span { font-size: 11px; font-weight: 500; text-align: center; }
+
+        /* Icon Colors */
+        .color-blue svg { color: #3b82f6; }
+        .color-green svg { color: #22c55e; }
+        .color-red svg { color: #ef4444; }
+        .color-purple svg { color: #a855f7; }
+        .color-teal svg { color: #14b8a6; }
+        .color-orange svg { color: #f97316; }
+
+        .modal-footer { padding: 16px; background: white; border-top: 1px solid #eee; text-align: center; }
+        .modal-full-profile-btn {
+            display: block; width: 100%; padding: 12px; background: white;
+            border: 1px solid #6366f1; color: #6366f1; border-radius: 8px;
+            font-weight: 600; font-family: 'Outfit'; cursor: pointer; transition: all 0.2s;
+        }
+        .modal-full-profile-btn:hover { background: #e0e7ff; }
 
     </style>
 </head>
 <body>
 
-    <div id="meet-container"></div>
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="toast-container"></div>
 
-    <!-- VR Scene for Teacher -->
-    <a-scene antialias="true" background="color: #020617" renderer="antialias: true; colorManagement: true; physicallyCorrectLights: true;" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 0;">
-      <a-assets>
-        <a-asset-item id="classroom-model" src="Scaniverse.glb"></a-asset-item>
-      </a-assets>
+    <!-- Static Background for Performance -->
+    <div id="vr-background" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #0f172a; z-index: -1;">
+    </div>
 
-      <a-light type="ambient" color="#ffffff" intensity="0.6"></a-light>
-      <a-light type="directional" position="2 4 3" color="#e2e8f0" intensity="0.8" castShadow="true"></a-light>
-      
-      <!-- Teacher is positioned slightly higher/further back to oversee the class -->
-      <a-entity camera position="0 2.5 3" rotation="-15 0 0"></a-entity>
-      
-      <a-entity gltf-model="#classroom-model" scale="1 1 1" position="0 0 0" rotation="0 0 0" shadow="receive: true"></a-entity>
-    </a-scene>
+    <!-- Login/Setup Overlay for Standalone Mode -->
+    <div id="setup-overlay" style="display: none;">
+        <h1 style="margin-bottom: 8px; font-weight: 700; font-size: 32px;">Teacher Login</h1>
+        <p style="color: #94a3b8; margin-bottom: 32px;">Sign in to fetch your class data securely.</p>
+        <input type="email" id="teacher-email" placeholder="Teacher Email (e.g. teacher@test.com)">
+        <input type="password" id="teacher-pass" placeholder="Password">
+        <input type="text" id="room-input" placeholder="Room Code (e.g. 123456)" maxlength="6">
+        <button id="login-btn" onclick="startStandalone()">Login & Launch Dashboard</button>
+        <div id="login-error" style="color: #f43f5e; margin-top: 16px; font-size: 14px;"></div>
+    </div>
 
-    <div class="overlay">
-        <!-- Top row: Info and Sidebar -->
-        <div class="header">
-            <div class="room-info">
-                <h1 class="room-title">Teacher Dashboard</h1>
-                <p class="room-subtitle" id="room-badge">Room: Loading...</p>
+    <!-- Main Dashboard UI -->
+    <div class="dashboard-wrapper">
+        
+        <!-- Left Panel: Class Information -->
+        <div class="glass-panel left-panel" id="left-panel">
+            <div class="sidebar-toggle-btn" onclick="toggleLeftPanel()" title="Toggle Sidebar">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
             </div>
+            
+            <div class="hide-on-collapse">
+                <div class="live-badge">
+                    <div class="live-dot"></div> Live Session
+                </div>
+                
+                <h1 class="class-title" id="ui-class-name">Loading Class...</h1>
+                <div class="class-subject" id="ui-class-subject">Fetching Data</div>
+                
+                <div class="info-group">
+                    <div class="info-label">Teacher</div>
+                    <div class="info-value" id="ui-teacher-name">...</div>
+                </div>
+                
+                <div class="info-group">
+                    <div class="info-label">Started At</div>
+                    <div class="info-value" id="ui-start-time">...</div>
+                </div>
+                
+                <div class="info-group">
+                    <div class="info-label">Duration</div>
+                    <div class="info-value" id="ui-duration" style="color: #4ade80; font-weight: 700;">00:00</div>
+                </div>
+                
+                <div class="room-code-box">
+                    <div class="info-label" style="margin-bottom: 8px;">Room Code</div>
+                    <div class="code" id="ui-room-code">------</div>
+                </div>
+                
+                <div class="info-label" style="margin-top: 24px;">Class Tools</div>
+            </div>
+            
+            <div class="tools-section">
+                <button class="btn-tool" onclick="openWhiteboard()">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" style="flex-shrink:0"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                    <span>Sync Whiteboard</span>
+                </button>
+                <button class="btn-tool" onclick="shareRoomCode()">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2" style="flex-shrink:0"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                    <span>Share Code</span>
+                </button>
+                <button class="btn-tool" onclick="viewAttendance()">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#14b8a6" stroke-width="2" style="flex-shrink:0"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                    <span>Attendance Report</span>
+                </button>
+                <button class="btn-tool" onclick="exportAttendance()">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ec4899" stroke-width="2" style="flex-shrink:0"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    <span>Export Attendance (CSV)</span>
+                </button>
+            </div>
+        </div>
 
-            <div class="students-panel" id="students-panel">
-                <div class="students-header">
-                    <h2 class="students-title">Participants</h2>
-                    <div>
-                        <button class="btn-mute-all" onclick="muteAll()">Mute All</button>
-                        <span class="badge" id="student-count">0</span>
+        <!-- Center Panel: Jitsi Virtual Screen -->
+        <div class="center-panel">
+            <div id="meet-container"></div>
+            
+            <!-- Embedded Whiteboard -->
+            <div id="wb-embed-container">
+                <div class="wb-toolbar">
+                    <div class="wb-tools" style="flex-wrap: wrap;">
+                        <button class="wb-btn wb-color" onclick="setWbColor('#000000')" style="background:#000; border-color:#fff;"></button>
+                        <button class="wb-btn wb-color" onclick="setWbColor('#F44336')" style="background:#F44336;"></button>
+                        <button class="wb-btn wb-color" onclick="setWbColor('#2196F3')" style="background:#2196F3;"></button>
+                        <button class="wb-btn wb-color" onclick="setWbColor('#4CAF50')" style="background:#4CAF50;"></button>
+                        <button class="wb-btn" onclick="setWbEraser()" style="background:#fff; width:32px; height:32px; border-radius:8px; border:2px solid #cbd5e1; color:#000; font-size:12px; font-weight:bold;" title="Eraser">E</button>
+                        <button class="wb-btn" onclick="clearWhiteboard()" style="background:#f43f5e; color:white; padding:0 12px; height:32px; border-radius:8px; border:none; font-weight:bold; font-size:12px;">CLEAR</button>
+                    </div>
+                    <div class="wb-tools">
+                        <button class="wb-btn" onclick="toggleWbFullScreen()" style="background:rgba(255,255,255,0.1); color:white; border:none; padding: 6px 12px; border-radius: 8px; font-weight:600; font-family:'Outfit'; gap: 6px;" title="Toggle Fullscreen">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+                            Expand
+                        </button>
+                        <button class="wb-btn" onclick="closeWhiteboard()" style="background:#f43f5e; color:white; border:none; padding: 6px 12px; border-radius: 8px; font-weight:600; font-family:'Outfit'; gap: 6px;" title="Close Whiteboard">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                            Close
+                        </button>
                     </div>
                 </div>
-                <div class="student-list" id="student-list">
-                    <div style="text-align:center; color:#94a3b8; font-size:13px; margin-top:20px;">Waiting for students...</div>
+                <div style="flex: 1; position: relative;" id="wb-canvas-container">
+                    <canvas id="wb-canvas" style="position: absolute; top:0; left:0; width:100%; height:100%; cursor:crosshair;"></canvas>
                 </div>
             </div>
         </div>
 
-        <!-- Bottom row: Controls -->
-        <div class="controls-bar">
-            <button class="control-btn primary" onclick="toggleParticipants()" title="Toggle Participants">👥</button>
-            <button class="control-btn" id="btn-mic" onclick="toggleMute()" title="Microphone">🎤</button>
-            <button class="control-btn" id="btn-video" onclick="toggleVideo()" title="Camera">📷</button>
-            <button class="control-btn" id="btn-share" onclick="toggleScreenShare()" title="Share Screen / Whiteboard">💻</button>
-            <button class="control-btn danger btn-end" onclick="endClass()" title="End Class">☎️</button>
+        <!-- Right Panel: Participants -->
+        <div class="glass-panel right-panel" id="right-panel">
+            <div class="sidebar-toggle-btn" onclick="toggleRightPanel()" title="Toggle Sidebar">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </div>
+            <div class="participants-header">
+                <div class="participants-title hide-on-collapse">Participants</div>
+                <div class="student-count-badge hide-on-collapse" id="student-count">0</div>
+            </div>
+            <div class="student-list" id="student-list">
+                <div style="text-align:center; color:#94a3b8; font-size:14px; margin-top:40px;" class="hide-on-collapse">Waiting for students to join...</div>
+            </div>
         </div>
+
+        <!-- Bottom Controls -->
+        <div class="glass-panel bottom-controls">
+            <button class="btn-control active" id="btn-mic" onclick="toggleMute()" title="Toggle Microphone"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg></button>
+            <button class="btn-control active" id="btn-video" onclick="toggleVideo()" title="Toggle Camera"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"></path><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg></button>
+            <button class="btn-control" id="btn-share" onclick="toggleScreenShare()" title="Share Screen"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23" stroke="#f43f5e"></line><rect x="2" y="7" width="20" height="15" rx="2" ry="2"></rect><polyline points="17 2 12 7 7 2"></polyline></svg></button>
+            
+            <button class="btn-control" id="btn-layout" onclick="if(jitsiApi) jitsiApi.executeCommand('toggleTileView')" title="Toggle Grid Layout"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><rect x="3" y="3" width="8" height="8"></rect></svg></button>
+            
+            <div style="width: 1px; height: 32px; background: rgba(255,255,255,0.1); margin: 0 8px;"></div>
+            
+            <button class="btn-control btn-mute-all" id="btn-mute-all" onclick="muteAll()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-3px; margin-right:6px;"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg> Mute All Students</button>
+            <button class="btn-control btn-end" onclick="endClass()">End Class</button>
+        </div>
+        
     </div>
 
-    <div id="notification" class="notification">
-        <span style="font-size: 18px;">✋</span> <span id="notification-text">Someone raised a hand!</span>
-    </div>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    
+    <!-- JWT Generator Library (jsrsasign) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsrsasign/10.5.24/jsrsasign-all-min.js"></script>
 
     <script>
-        let jitsiApi = null;
-        let lastNotifiedStudents = new Set();
-        let participantsVisible = true;
-        let isVideoMuted = true;
+        // Revert to public Jitsi server
+        const domain = 'alpha.jitsi.net';
+        
+        // --- JaaS Automatic Token Generator ---
+        // Inserted from 8x8 Console
+        const jaasKid = 'vpaas-magic-cookie-e7ea90f23c3249fb8ce6805ade3e625c/82c17e'; 
+        const jaasPrivateKey = `-----BEGIN PRIVATE KEY-----
+MIIEvwIBADANBgkqhkiG9w0BAQEFAASCBKkwggSlAgEAAoIBAQDIWzN/uEYGy+Qn
+raKZKtirdF1Ms1nDrLrkTr+PcHTW6dQonEn+mSm2jL28ue04YwsUmebQFjRzNvo2
+VZmO4n9oq/qQ5RRd+SzCe+gqPkw+xRqrPqbTOrtp0dwtM15QA88QoUxSRQQJuQpp
+5jTwEzg48jO5DW9Pmr8e5gmPf1GdUZJXtSX6WHYsMNfG8+UZ5cGgraPMtISlYKGT
+LO5P0gTCXXBhbEsi6CTss0MT+9xtHyyrk16TsS/lozRG0C3QB9WZyW1uZfzN/qmU
+4BBFtBwkq+4F6sQxOMvfB7ZCq0pTkbGXcDRIMaKEFq99jnef05CEEYvqY57ujCED
+C5J721u7AgMBAAECggEBALn7RsPBJ2e5rlFSscOibTxCqTTAq4ui9F1n6BPbXOn+
+Zk1IPruSK5Fj9eCRam3UKn32GraAVjG5D+yN6xwijgh40//aVdyhp3XlFO7Zo2cF
+Cit53dvoAf5JqyteKqb10ilqwPEBVa080jjZU7yi6qaZ1X9qxC/NwqmI+cj1c6om
+YFpYCg//jbnMIGnnZFFghWeOJr4eOMnqw7bpt+0/2q9/pepmkVFvrkWVNaOrE2TY
+rRq3rwWoydyJVr6m8ZdLOmqJy7ZQ7mp/9Yle/Kdbkqx8eUeaviy9B4Fg8xO5xv56
+np2NgW31yPcjuFpjmGnX7NTskwIoM2ZaZUmOJUIfWikCgYEA7UaJg90kiiy7hwSf
+EvpGbDws1MZYlwHmPmgaATDAUJoZLrPK5qOocNfhJzV9SAXD/u4YYEOjocTtc2SM
+mL6gWIYK6tXYx+8aCZ++mUchGcRpox1gjE9/Iag1BjeAHU4IOq5l7Zx//l2GvA/Q
+ISRATsoEDSbEHZepeiI/A8fyX2UCgYEA2CrRMwuTodQdi9DFKM6mltltXJ40V9Ee
+/Sk1OijFDr90OAIAOkKjt/srmgdRhwjwSwS7opu3KArBZWZS8wNNvHgPblELdqD/
+qnwdtx22mNp1HFQaaO7/K0vIGjUAhP2vr7GZDYocwkF3TmDDAFDT78mGMk3VSWLY
+fJHu409N7J8CgYEA0UR5+mPrWzZyunVX+zvjKoi0HYFGFwEk2XulG9GsfCo89ZS6
+6koDQGsV+CfT89ap80h5FUXyprVxm2leG0VdVFX8gPvUcxmthDlwt+0lA33YkXVS
+ds2SWdPp2C7Q/oeY+HBiE3wI4wYH1Au6S9CWKyc/BX5gT504azCTFTmeyYUCgYEA
+gLQdknLWF4gff1txx/YiIbaa8oYPTCnqdXjPhC06BqnfHGm0kPuUVrppH3A0Dl44
+E7JhtVNZHbIpq6HcyWuyIQCqz1fZp2v8TRlQ5/H9Ac0v5Qn+H3QM4U5heZkNEiGp
+NMZdBj6xGMe5rSTXdZyqUx59k/3be7IqiyCoRxa0oqkCgYBB0e0FUbrSKhuKlsZr
+4Jd79iWME/7N9KJYpByh21PkH5Mj0B8wms2XVcIahegT+EKQ6G+KJCBQNdFTnlCD
+Q3eU/EsMOy5gM/2iwIzvijo89AAdD0wmi0z+/p23cnps+nTIsvoD9DRfgc3xWz4c
+jmbvmNOFMKwY+MhBp70RmynTVQ==
+-----END PRIVATE KEY-----`;
 
-        // Auto-prompt for room code if opened on a laptop browser directly
+        function generateJaaSToken() {
+            if (jaasKid.includes('YOUR_KEY_ID_HERE')) {
+                console.error("Missing JaaS Key ID! Please add your 'kid' to the code.");
+                return '';
+            }
+            try {
+                const header = { alg: "RS256", typ: "JWT", kid: jaasKid };
+                const now = Math.floor(Date.now() / 1000);
+                const payload = {
+                    aud: "jitsi",
+                    iss: "chat",
+                    iat: now,
+                    exp: now + 7200, // 2 hours validity
+                    nbf: now - 30,
+                    sub: jaasAppId,
+                    room: "*", // allow any room
+                    context: {
+                        features: { livestreaming: true, recording: true },
+                        user: { moderator: true, name: "Teacher", email: "teacher@vrclassroom.com" }
+                    }
+                };
+                return KJUR.jws.JWS.sign("RS256", JSON.stringify(header), JSON.stringify(payload), jaasPrivateKey);
+            } catch (err) {
+                console.error("JWT Generation Error:", err);
+                return '';
+            }
+        }
+        
+        let jitsiApi = null;
+        let currentRoomCode = null;
+        let currentStudentsArray = [];
+        let sessionStartTime = null;
+        let timerInterval = null;
+
+        // --- FIREBASE INITIALIZATION ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyD0gjJbKWJpi8UkNispGFHN3jnxZKKshxE",
+            databaseURL: "https://immersivevrclassroom-default-rtdb.firebaseio.com",
+            projectId: "immersivevrclassroom",
+            storageBucket: "immersivevrclassroom.firebasestorage.app"
+        };
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        const auth = firebase.auth();
+
+        // --- STARTUP LOGIC ---
+        
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            
+            let icon = 'ℹ️';
+            if (type === 'error') icon = '❌';
+            if (type === 'success') icon = '✅';
+            
+            toast.innerHTML = `<div class="toast-icon">${icon}</div><div class="toast-msg">${message}</div>`;
+            container.appendChild(toast);
+            
+            setTimeout(() => toast.classList.add('show'), 10);
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 300);
+            }, 5000);
+        }
+
         window.onload = function() {
-            if (!window.AndroidBridge && !window.location.search.includes("room")) {
-                let code = prompt("Enter Room Code to start teaching:");
-                if (code) updateRoomCode(code);
-            } else if (window.location.search.includes("room")) {
-                let code = new URLSearchParams(window.location.search).get("room");
-                updateRoomCode(code);
+            if (!window.AndroidBridge) {
+                document.getElementById('setup-overlay').style.display = 'flex';
+            } else {
+                // Wait for Android to call updateRoomCode
             }
         };
 
-        function updateRoomCode(code) {
-            document.getElementById('room-badge').innerText = "Room ID: " + code;
+        function startStandalone() {
+            const email = document.getElementById('teacher-email').value.trim();
+            const pass = document.getElementById('teacher-pass').value.trim();
+            const code = document.getElementById('room-input').value.trim();
+            const btn = document.getElementById('login-btn');
             
-            const domain = 'meet.ffmuc.net';
+            if (code.length < 4 || !email || !pass) {
+                document.getElementById('login-error').innerText = "Please fill in all fields.";
+                return;
+            }
+
+            btn.innerText = "Authenticating...";
+            auth.signInWithEmailAndPassword(email, pass)
+                .then((userCredential) => {
+                    document.getElementById('setup-overlay').style.display = 'none';
+                    showToast("Login Successful! Welcome to your Virtual Classroom.", "success");
+                    updateRoomCode(code);
+                })
+                .catch((error) => {
+                    btn.innerText = "Login & Launch Dashboard";
+                    let errMsg = error.message;
+                    
+                    // Parse raw JSON errors if Firebase sends them
+                    try {
+                        if (errMsg.startsWith('{')) {
+                            const obj = JSON.parse(errMsg);
+                            if (obj.error && obj.error.message) errMsg = obj.error.message.replace(/_/g, ' ');
+                        }
+                    } catch(e) {}
+                    
+                    // Friendly messages
+                    if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
+                        errMsg = "Invalid email or password. Please try again.";
+                    } else if (error.code === 'auth/invalid-email') {
+                        errMsg = "Please enter a valid email format.";
+                    }
+                    
+                    document.getElementById('login-error').innerText = errMsg;
+                    showToast(errMsg, 'error');
+                });
+        }
+
+        // Called by AndroidBridge or Standalone flow
+        function updateRoomCode(code) {
+            currentRoomCode = code;
+            document.getElementById('ui-room-code').innerText = code;
+            document.getElementById('ui-start-time').innerText = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            
+            sessionStartTime = new Date();
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                const diff = Math.floor((new Date() - sessionStartTime) / 1000);
+                const m = Math.floor(diff / 60).toString().padStart(2, '0');
+                const s = (diff % 60).toString().padStart(2, '0');
+                document.getElementById('ui-duration').innerText = `${m}:${s}`;
+            }, 1000);
+
+            // 1. Fetch Class Info from Firebase (ONLY for Standalone Laptop)
+            if (!window.AndroidBridge) {
+                db.ref('sessions/' + code).once('value').then(snapshot => {
+                    const sessionData = snapshot.val();
+                    if (sessionData && sessionData.classId) {
+                        db.ref('classes/' + sessionData.classId).once('value').then(classSnap => {
+                            const classData = classSnap.val();
+                            if (classData) {
+                                document.getElementById('ui-class-name').innerText = classData.className || "Virtual Classroom";
+                                document.getElementById('ui-class-subject').innerText = classData.subject || "General";
+                                document.getElementById('ui-teacher-name').innerText = classData.teacherName || "Teacher";
+                            }
+                        });
+                    } else {
+                        document.getElementById('ui-class-name').innerText = "Quick Session";
+                        document.getElementById('ui-class-subject').innerText = "Live Broadcast";
+                    }
+                }).catch(e => console.error(e));
+            }
+
+            // 2. Listen to Participants Live (Fallback if AndroidBridge isn't sending data)
+            if (!window.AndroidBridge) {
+                db.ref('sessions/' + code + '/participants').on('value', (snapshot) => {
+                    const studentsArray = [];
+                    snapshot.forEach((child) => {
+                        const data = child.val();
+                        let name = "Student";
+                        if (data.displayName) name = data.displayName;
+                        else if (data.name) name = data.name;
+                        else if (data.email) name = data.email.split("@")[0];
+                        studentsArray.push({ 
+                            id: child.key, 
+                            name: name, 
+                            isHandRaised: data.raisedHand === true,
+                            isMuted: data.isMuted === true,
+                            kicked: data.kicked === true
+                        });
+                    });
+                    syncStudents(JSON.stringify(studentsArray));
+                });
+            }
+
+            // 3. Launch Jitsi Virtual Screen
+            const roomName = 'VRClassroom_' + code;
+
             const options = {
-                roomName: 'VRClassroom_' + code,
+                roomName: roomName,
                 width: '100%',
                 height: '100%',
                 parentNode: document.querySelector('#meet-container'),
                 userInfo: { displayName: 'Teacher' },
                 configOverwrite: { 
                     startWithAudioMuted: false, 
-                    startWithVideoMuted: true,
+                    startWithVideoMuted: false,
                     prejoinConfig: { enabled: false },
-                    disableDeepLinking: true
+                    disableDeepLinking: true,
+                    toolbarButtons: [], 
+                    mainToolbarButtons: [],
+                    disableInviteFunctions: true,
+                    hideConferenceSubject: true,
+                    hideConferenceTimer: true,
+                    hideParticipantsStats: true,
+                    chromeExtensionBanner: null,
+                    brandingRoomAlias: null,
+                    disableThirdPartyRequests: true,
+                    subject: ' '
                 },
                 interfaceConfigOverwrite: { 
                     TOOLBAR_BUTTONS: [], 
                     SHOW_JITSI_WATERMARK: false,
                     SHOW_WATERMARK_FOR_GUESTS: false,
                     SHOW_BRAND_WATERMARK: false,
-                    SHOW_POWERED_BY: false
+                    SHOW_POWERED_BY: false,
+                    HIDE_INVITE_MORE_HEADER: true,
+                    RECENT_LIST_ENABLED: false,
+                    DISABLE_JOIN_LEAVE_NOTIFICATIONS: true,
+                    DEFAULT_LOGO_URL: '',
+                    DEFAULT_WELCOME_PAGE_LOGO_URL: '',
+                    HIDE_DEEP_LINKING_LOGO: true,
+                    DISPLAY_WELCOME_FOOTER: false,
+                    JITSI_WATERMARK_LINK: '',
+                    BRAND_WATERMARK_LINK: ''
                 }
             };
+            
+            if (jitsiApi) jitsiApi.dispose();
             jitsiApi = new JitsiMeetExternalAPI(domain, options);
-            
-            document.getElementById('btn-video').classList.add('danger');
-            
-            jitsiApi.addEventListener('videoMuteStatusChanged', (payload) => {
-                isVideoMuted = payload.muted;
-                const btn = document.getElementById('btn-video');
-                if (isVideoMuted) {
-                    btn.classList.add('danger');
-                } else {
-                    btn.classList.remove('danger');
-                }
-            });
         }
 
-        function toggleParticipants() {
-            const panel = document.getElementById('students-panel');
-            participantsVisible = !participantsVisible;
-            if (participantsVisible) {
-                panel.style.opacity = '1';
-                panel.style.transform = 'scale(1)';
-                panel.style.pointerEvents = 'auto';
-            } else {
-                panel.style.opacity = '0';
-                panel.style.transform = 'scale(0.95)';
-                panel.style.pointerEvents = 'none';
-            }
+        // --- ANDROID DATA INJECTION ---
+        // Called by Android via evaluateJavascript
+        function updateClassInfo(className, subject, teacherName) {
+            document.getElementById('ui-class-name').innerText = className;
+            document.getElementById('ui-class-subject').innerText = subject;
+            document.getElementById('ui-teacher-name').innerText = teacherName;
         }
 
+        // --- PARTICIPANTS UI SYNC ---
+        // This is called either by Firebase directly (laptop) or by Android App (mobile)
         function syncStudents(studentsJson) {
             try {
                 const list = JSON.parse(studentsJson);
                 const listEl = document.getElementById('student-list');
+                currentStudentsArray = list;
                 
                 if (list.length === 0) {
-                    listEl.innerHTML = '<div style="text-align:center; color:#94a3b8; font-size:13px; margin-top:20px;">Waiting for students...</div>';
+                    listEl.innerHTML = '<div style="text-align:center; color:#94a3b8; font-size:14px; margin-top:40px;">Waiting for students to join...</div>';
                     document.getElementById('student-count').innerText = "0";
                     return;
                 }
                 
                 listEl.innerHTML = '';
-                document.getElementById('student-count').innerText = list.length;
-                
+                let activeCount = 0;
                 list.forEach(student => {
+                    if (student.kicked) return;
+                    activeCount++;
                     const card = document.createElement('div');
                     card.className = 'student-card ' + (student.isHandRaised ? 'raised' : '');
                     
                     const name = student.name || 'Student';
                     const initial = name.charAt(0).toUpperCase();
                     
+                    const micOnIcon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>`;
+                    const micOffIcon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>`;
+                    
+                    const mutedIcon = student.isMuted ? micOffIcon : micOnIcon;
+                    const muteBtnClass = student.isMuted ? 'btn-mute active' : 'btn-mute';
+                    const muteBtnTitle = student.isMuted ? 'Unmute Student' : 'Mute Student';
+                    const kickIcon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+                    
+                    card.onclick = () => openStudentModal(student);
+
                     card.innerHTML = `
                         <div class="student-info">
                             <div class="avatar">${initial}</div>
-                            <div>
-                                <div class="student-name">${name}</div>
-                                <div class="student-status">${student.isHandRaised ? 'Question' : 'Active'}</div>
+                            <div class="hide-on-collapse">
+                                <div class="student-name">${name} ${student.isMuted ? '<span style="font-size:12px; color:#f43f5e; margin-left:6px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle; margin-right:4px;"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>Muted</span>' : ''}</div>
+                                <div class="student-status">${student.isHandRaised ? '<span style="color:#f59e0b; font-weight:600;">✋ Has a Question</span>' : 'Active in VR'}</div>
                             </div>
-                        </div>
-                        <div style="display:flex; align-items:center; gap:8px;">
-                            <button class="mute-action-btn" onclick="muteStudent('${student.id}')" title="Mute Student">🔇</button>
-                            <button class="mute-action-btn" style="background:rgba(239, 68, 68, 0.5); color:white;" onclick="kickStudent('${student.id}')" title="Kick Student">❌</button>
-                            <div class="hand-raised-icon">✋</div>
                         </div>
                     `;
                     listEl.appendChild(card);
-                    
-                    if (student.isHandRaised && !lastNotifiedStudents.has(student.id)) {
-                        showNotification(name + " raised their hand!");
-                        lastNotifiedStudents.add(student.id);
-                    } else if (!student.isHandRaised && lastNotifiedStudents.has(student.id)) {
-                        lastNotifiedStudents.delete(student.id);
-                    }
                 });
-            } catch(e) {
-                console.error("Error parsing students", e);
+                
+                document.getElementById('student-count').innerText = activeCount;
+                if (activeCount === 0) {
+                    listEl.innerHTML = '<div style="text-align:center; color:#94a3b8; font-size:14px; margin-top:40px;">Waiting for students to join...</div>';
+                }
+            } catch(e) { console.error("Error parsing students", e); }
+        }
+
+        // --- NEW NATIVE TOOLS ---
+        function openWhiteboard() {
+            if (window.AndroidBridge) {
+                window.AndroidBridge.openWhiteboard();
+                return;
+            }
+            // Launch Web Whiteboard if standalone
+            const wbContainer = document.getElementById('wb-embed-container');
+            wbContainer.style.display = 'flex';
+            if (!wbCanvas) initWhiteboard();
+            else updateCanvasSize(); // Fix resizing issues
+            
+            if (!wbRef && currentRoomCode) {
+                wbRef = db.ref('sessions/' + currentRoomCode + '/whiteboard/strokes');
+                wbRef.once('value').then(snap => {
+                    wbCtx.clearRect(0,0, wbCanvas.width, wbCanvas.height);
+                    snap.forEach(child => drawRemoteStroke(child.val()));
+                });
+                wbRef.on('child_added', (snap) => drawRemoteStroke(snap.val()));
+                db.ref('sessions/' + currentRoomCode + '/whiteboard').on('child_removed', (snap) => {
+                    if (snap.key === 'strokes') wbCtx.clearRect(0,0, wbCanvas.width, wbCanvas.height);
+                });
             }
         }
-
-        function showNotification(text) {
-            const el = document.getElementById('notification');
-            document.getElementById('notification-text').innerText = text;
-            el.classList.add('show');
-            setTimeout(() => { el.classList.remove('show'); }, 4000);
+        function shareRoomCode() {
+            if (window.AndroidBridge) window.AndroidBridge.shareRoomCode();
+            else alert("Room Code: " + currentRoomCode);
+        }
+        function viewAttendance() {
+            if (window.AndroidBridge) window.AndroidBridge.viewAttendance();
+            else alert("Attendance Report is only available in the Android App.");
+        }
+        function exportAttendance() {
+            if (currentStudentsArray.length === 0) return alert("No students present.");
+            let csv = "Name,Status\\n";
+            currentStudentsArray.forEach(s => {
+                if (!s.kicked) csv += `"${s.name}","Present"\\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.setAttribute('hidden', '');
+            a.setAttribute('href', url);
+            a.setAttribute('download', `Attendance_${currentRoomCode}.csv`);
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
         }
 
+        // --- CONTROLS & FIREBASE ACTIONS ---
         function toggleMute() {
             if (jitsiApi) jitsiApi.executeCommand('toggleAudio');
-            let btn = document.getElementById('btn-mic');
-            btn.classList.toggle('danger');
-            btn.classList.toggle('primary');
+            document.getElementById('btn-mic').classList.toggle('active');
         }
         
         function toggleVideo() {
             if (jitsiApi) jitsiApi.executeCommand('toggleVideo');
+            document.getElementById('btn-video').classList.toggle('active');
         }
 
         function toggleScreenShare() {
             if (jitsiApi) jitsiApi.executeCommand('toggleShareScreen');
-            let btn = document.getElementById('btn-share');
-            btn.classList.toggle('primary');
+            document.getElementById('btn-share').classList.toggle('active');
         }
 
+        let isMutedAll = false;
         function muteAll() {
-            if (window.AndroidBridge) window.AndroidBridge.muteAll();
+            isMutedAll = !isMutedAll;
+            const btn = document.getElementById('btn-mute-all');
+            if (isMutedAll) {
+                btn.classList.add('active');
+                btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-3px; margin-right:6px;"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg> Unmute All';
+            } else {
+                btn.classList.remove('active');
+                btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-3px; margin-right:6px;"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg> Mute All Students';
+            }
+            if (window.AndroidBridge) {
+                if (isMutedAll) window.AndroidBridge.muteAll();
+                else window.AndroidBridge.unmuteAll();
+            } else if (currentRoomCode) {
+                db.ref('sessions/' + currentRoomCode + '/isMuted').set(isMutedAll);
+            }
+            
+            // Synchronize individual students to match global state
+            if (currentStudentsArray && currentRoomCode) {
+                currentStudentsArray.forEach(student => {
+                    if (!student.kicked) {
+                        if (isMutedAll && !student.isMuted) toggleStudentMute(student.id, false);
+                        else if (!isMutedAll && student.isMuted) toggleStudentMute(student.id, true);
+                    }
+                });
+            }
         }
 
-        function muteStudent(studentId) {
-            if (window.AndroidBridge) window.AndroidBridge.muteStudent(studentId);
+        function toggleStudentMute(studentId, isCurrentlyMuted) {
+            const newState = !isCurrentlyMuted;
+            if (window.AndroidBridge) {
+                if (newState) window.AndroidBridge.muteStudent(studentId);
+                else window.AndroidBridge.unmuteStudent(studentId);
+            } else if (currentRoomCode) {
+                db.ref('sessions/' + currentRoomCode + '/participants/' + studentId + '/isMuted').set(newState);
+                if (newState) {
+                    db.ref('sessions/' + currentRoomCode + '/participants/' + studentId + '/mutedByTeacher').set(true);
+                } else {
+                    db.ref('sessions/' + currentRoomCode + '/participants/' + studentId + '/unmutedByTeacher').set(true);
+                }
+            }
         }
         
         function kickStudent(studentId) {
             if (confirm("Are you sure you want to kick this student?")) {
+                closeStudentModal();
                 if (window.AndroidBridge) window.AndroidBridge.kickStudent(studentId);
+                else if (currentRoomCode) db.ref('sessions/' + currentRoomCode + '/participants/' + studentId + '/kicked').set(true);
             }
+        }
+
+        // --- STUDENT MODAL LOGIC ---
+        function openStudentModal(student) {
+            document.getElementById('modal-name').innerText = student.name || 'Student';
+            document.getElementById('modal-avatar').innerText = (student.name || 'S').charAt(0).toUpperCase();
+            
+            const isMuted = student.isMuted;
+            const muteIcon = isMuted 
+                ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>'
+                : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>';
+            
+            const actionsGrid = document.getElementById('modal-actions');
+            actionsGrid.innerHTML = `
+                <button class="modal-action-btn color-blue" onclick="toggleStudentMute('${student.id}', ${isMuted}); closeStudentModal();">
+                    ${muteIcon}
+                    <span>${isMuted ? 'Unmute' : 'Mute'}</span>
+                </button>
+                <button class="modal-action-btn color-green" onclick="alert('Feature coming soon!')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                    <span>Message</span>
+                </button>
+                <button class="modal-action-btn color-red" onclick="kickStudent('${student.id}')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    <span>Remove</span>
+                </button>
+                <button class="modal-action-btn color-purple" onclick="alert('Feature coming soon!')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                    <span>Edit</span>
+                </button>
+                <button class="modal-action-btn color-teal" onclick="alert('Feature coming soon!')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                    <span>View Photo</span>
+                </button>
+                <button class="modal-action-btn color-orange" onclick="alert('Feature coming soon!')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
+                    <span>Disable</span>
+                </button>
+            `;
+            
+            document.getElementById('student-modal-overlay').classList.add('show');
+        }
+
+        function closeStudentModal(e) {
+            if (e && e.target !== document.getElementById('student-modal-overlay') && e.target.className !== 'modal-close-btn') return;
+            document.getElementById('student-modal-overlay').classList.remove('show');
+        }
+
+        function viewFullProfile() {
+            alert('Full Profile view is only available in the Native App.');
+            closeStudentModal();
+        }
+
+        // --- WEB WHITEBOARD LOGIC ---
+        let wbCanvas, wbCtx, isDrawing = false;
+        let wbColor = '#000000', wbSize = 10, currentStroke = null, wbRef = null;
+        let isWbFullscreen = false;
+
+        function toggleWbFullScreen() {
+            const container = document.getElementById('wb-embed-container');
+            isWbFullscreen = !isWbFullscreen;
+            if (isWbFullscreen) container.classList.add('fullscreen');
+            else container.classList.remove('fullscreen');
+            setTimeout(updateCanvasSize, 50);
+        }
+
+        function updateCanvasSize() {
+            if (!wbCanvas || !wbCtx) return;
+            const rect = document.getElementById('wb-canvas-container').getBoundingClientRect();
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = wbCanvas.width || rect.width;
+            tempCanvas.height = wbCanvas.height || rect.height;
+            tempCanvas.getContext('2d').drawImage(wbCanvas, 0, 0);
+            
+            wbCanvas.width = rect.width;
+            wbCanvas.height = rect.height;
+            wbCtx.drawImage(tempCanvas, 0, 0);
+        }
+
+        function initWhiteboard() {
+            wbCanvas = document.getElementById('wb-canvas');
+            wbCtx = wbCanvas.getContext('2d');
+            updateCanvasSize();
+            wbCanvas.addEventListener('mousedown', startDrawing);
+            wbCanvas.addEventListener('mousemove', draw);
+            wbCanvas.addEventListener('mouseup', stopDrawing);
+            wbCanvas.addEventListener('mouseout', stopDrawing);
+            wbCanvas.addEventListener('touchstart', (e) => { e.preventDefault(); startDrawing(e.touches[0]); }, {passive: false});
+            wbCanvas.addEventListener('touchmove', (e) => { e.preventDefault(); draw(e.touches[0]); }, {passive: false});
+            wbCanvas.addEventListener('touchend', (e) => { e.preventDefault(); stopDrawing(); }, {passive: false});
+            window.addEventListener('resize', updateCanvasSize);
+        }
+        function setWbColor(c) { wbColor = c; wbSize = 10; updateColorUI(c); }
+        function setWbEraser() { wbColor = '#ffffff'; wbSize = 40; updateColorUI('eraser'); }
+        
+        function updateColorUI(c) {
+            document.querySelectorAll('.wb-color').forEach(el => el.style.borderColor = 'transparent');
+            if (c === '#000000') document.querySelectorAll('.wb-color')[0].style.borderColor = '#fff';
+            if (c === '#F44336') document.querySelectorAll('.wb-color')[1].style.borderColor = '#fff';
+            if (c === '#2196F3') document.querySelectorAll('.wb-color')[2].style.borderColor = '#fff';
+            if (c === '#4CAF50') document.querySelectorAll('.wb-color')[3].style.borderColor = '#fff';
+        }
+
+        function closeWhiteboard() { document.getElementById('wb-embed-container').style.display = 'none'; }
+        function clearWhiteboard() {
+            if (!currentRoomCode) return;
+            db.ref('sessions/' + currentRoomCode + '/whiteboard/strokes').remove();
+            wbCtx.clearRect(0,0, wbCanvas.width, wbCanvas.height);
+        }
+        function startDrawing(e) {
+            isDrawing = true;
+            const rect = wbCanvas.getBoundingClientRect();
+            const x = e.clientX - rect.left, y = e.clientY - rect.top;
+            currentStroke = { color: wbColor, size: wbSize, points: [{ x: x/wbCanvas.width, y: y/wbCanvas.height }] };
+            wbCtx.beginPath();
+            wbCtx.moveTo(x, y);
+            wbCtx.lineCap = 'round'; wbCtx.lineJoin = 'round';
+            wbCtx.strokeStyle = wbColor; wbCtx.lineWidth = wbSize;
+        }
+        function draw(e) {
+            if (!isDrawing) return;
+            const rect = wbCanvas.getBoundingClientRect();
+            const x = e.clientX - rect.left, y = e.clientY - rect.top;
+            wbCtx.lineTo(x, y); wbCtx.stroke();
+            currentStroke.points.push({ x: x/wbCanvas.width, y: y/wbCanvas.height });
+        }
+        function stopDrawing() {
+            if (!isDrawing) return;
+            isDrawing = false;
+            if (currentStroke && currentStroke.points.length > 0 && currentRoomCode) {
+                db.ref('sessions/' + currentRoomCode + '/whiteboard/strokes').push(currentStroke);
+            }
+            currentStroke = null;
+        }
+        function drawRemoteStroke(stroke) {
+            if (!stroke || !stroke.points || stroke.points.length === 0) return;
+            wbCtx.beginPath();
+            wbCtx.lineCap = 'round'; wbCtx.lineJoin = 'round';
+            wbCtx.strokeStyle = stroke.color; wbCtx.lineWidth = stroke.size;
+            wbCtx.moveTo(stroke.points[0].x * wbCanvas.width, stroke.points[0].y * wbCanvas.height);
+            for (let i = 1; i < stroke.points.length; i++) {
+                wbCtx.lineTo(stroke.points[i].x * wbCanvas.width, stroke.points[i].y * wbCanvas.height);
+            }
+            wbCtx.stroke();
         }
 
         function endClass() {
             if (confirm("Are you sure you want to end the session for everyone?")) {
                 if (window.AndroidBridge) window.AndroidBridge.endClass();
+                else if (currentRoomCode) db.ref('sessions/' + currentRoomCode + '/status').set('closed');
+                
                 if (jitsiApi) jitsiApi.dispose();
+                document.getElementById('vr-background').style.display = 'none';
+                document.body.innerHTML = '<div style="display:flex; height:100vh; justify-content:center; align-items:center; color:white; font-size:24px;">Class Ended Successfully.</div>';
+            }
+        }
+
+        // --- UI TOGGLES ---
+        function toggleLeftPanel() {
+            const panel = document.getElementById('left-panel');
+            if(panel) {
+                panel.classList.toggle('collapsed');
+                setTimeout(updateCanvasSize, 300); // Fix whiteboard size if open
+            }
+        }
+
+        function toggleRightPanel() {
+            const panel = document.getElementById('right-panel');
+            if(panel) {
+                panel.classList.toggle('collapsed');
+                setTimeout(updateCanvasSize, 300);
             }
         }
     </script>

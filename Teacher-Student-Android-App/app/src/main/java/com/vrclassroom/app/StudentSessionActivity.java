@@ -107,6 +107,8 @@ public class StudentSessionActivity extends AppCompatActivity {
         webView.addJavascriptInterface(new WebAppInterface(), "AndroidBridge");
         
         webView.loadUrl("https://appassets.androidplatform.net/assets/vr_classroom.html");
+        
+        attachModerationListeners();
     }
 
     private class WebAppInterface {
@@ -153,7 +155,7 @@ public class StudentSessionActivity extends AppCompatActivity {
             public void onDataChange(com.google.firebase.database.DataSnapshot snapshot) {
                 if (!snapshot.exists()) return;
                 
-                Boolean globalMute = snapshot.child("globalMute").getValue(Boolean.class);
+                Boolean globalMute = snapshot.child("isMuted").getValue(Boolean.class);
                 if (globalMute != null && globalMute) {
                     runOnUiThread(() -> {
                         if (webView != null) webView.evaluateJavascript("forceMute();", null);
