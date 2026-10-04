@@ -358,6 +358,128 @@
         }
         #setup-overlay button:hover { background: var(--primary-hover); transform: translateY(-2px); }
 
+        /* --- STUDENT ACTION MODAL --- */
+        .student-modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(4px);
+            display: none; justify-content: center; align-items: center; z-index: 1000;
+            opacity: 0; transition: opacity 0.3s;
+        }
+        .student-modal-overlay.show { display: flex; opacity: 1; }
+        .student-modal {
+            background: white; border-radius: 12px; width: 90%; max-width: 340px;
+            overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            transform: translateY(20px); transition: transform 0.3s;
+            color: #333; /* Dark text for light modal */
+        }
+        .student-modal-overlay.show .student-modal { transform: translateY(0); }
+        
+        .modal-header-section {
+            padding: 24px 16px 16px; text-align: center; position: relative;
+        }
+        .modal-close-btn {
+            position: absolute; top: 12px; right: 12px;
+            background: none; border: none; font-size: 20px; color: #666; cursor: pointer;
+        }
+        .modal-avatar {
+            width: 64px; height: 64px; background: #6366f1; color: white;
+            border-radius: 50%; display: flex; justify-content: center; align-items: center;
+            font-size: 28px; font-weight: 600; margin: 0 auto 12px;
+        }
+        .modal-student-name { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+        .modal-student-subtitle { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 1px; }
+
+        .modal-actions-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+            padding: 16px 24px; background: #f8fafc; border-top: 1px solid #eee;
+        }
+        .modal-action-btn {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: white; border: 1px solid #eee; border-radius: 12px; padding: 12px 4px;
+            cursor: pointer; transition: all 0.2s; box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+            text-decoration: none; color: #444; font-family: 'Outfit';
+        }
+        .modal-action-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.05); }
+        .modal-action-btn svg { width: 24px; height: 24px; margin-bottom: 8px; }
+        .modal-action-btn span { font-size: 11px; font-weight: 500; text-align: center; }
+
+        /* Icon Colors */
+        .color-blue svg { color: #3b82f6; }
+        .color-green svg { color: #22c55e; }
+        .color-red svg { color: #ef4444; }
+        .color-purple svg { color: #a855f7; }
+        .color-teal svg { color: #14b8a6; }
+        .color-orange svg { color: #f97316; }
+
+        .modal-footer { padding: 16px; background: white; border-top: 1px solid #eee; text-align: center; }
+        .modal-full-profile-btn {
+            display: block; width: 100%; padding: 12px; background: white;
+            border: 1px solid #6366f1; color: #6366f1; border-radius: 8px;
+            font-weight: 600; font-family: 'Outfit'; cursor: pointer; transition: all 0.2s;
+        }
+        .modal-full-profile-btn:hover { background: #e0e7ff; }
+
+        /* --- STUDENT ACTION MODAL --- */
+        .student-modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(4px);
+            display: none; justify-content: center; align-items: center; z-index: 1000;
+            opacity: 0; transition: opacity 0.3s;
+        }
+        .student-modal-overlay.show { display: flex; opacity: 1; }
+        .student-modal {
+            background: white; border-radius: 12px; width: 90%; max-width: 340px;
+            overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            transform: translateY(20px); transition: transform 0.3s;
+            color: #333; /* Dark text for light modal */
+        }
+        .student-modal-overlay.show .student-modal { transform: translateY(0); }
+        
+        .modal-header-section {
+            padding: 24px 16px 16px; text-align: center; position: relative;
+        }
+        .modal-close-btn {
+            position: absolute; top: 12px; right: 12px;
+            background: none; border: none; font-size: 20px; color: #666; cursor: pointer;
+        }
+        .modal-avatar {
+            width: 64px; height: 64px; background: #6366f1; color: white;
+            border-radius: 50%; display: flex; justify-content: center; align-items: center;
+            font-size: 28px; font-weight: 600; margin: 0 auto 12px;
+        }
+        .modal-student-name { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+        .modal-student-subtitle { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 1px; }
+
+        .modal-actions-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+            padding: 16px 24px; background: #f8fafc; border-top: 1px solid #eee;
+        }
+        .modal-action-btn {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: white; border: 1px solid #eee; border-radius: 12px; padding: 12px 4px;
+            cursor: pointer; transition: all 0.2s; box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+            text-decoration: none; color: #444; font-family: 'Outfit';
+        }
+        .modal-action-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.05); }
+        .modal-action-btn svg { width: 24px; height: 24px; margin-bottom: 8px; }
+        .modal-action-btn span { font-size: 11px; font-weight: 500; text-align: center; }
+
+        /* Icon Colors */
+        .color-blue svg { color: #3b82f6; }
+        .color-green svg { color: #22c55e; }
+        .color-red svg { color: #ef4444; }
+        .color-purple svg { color: #a855f7; }
+        .color-teal svg { color: #14b8a6; }
+        .color-orange svg { color: #f97316; }
+
+        .modal-footer { padding: 16px; background: white; border-top: 1px solid #eee; text-align: center; }
+        .modal-full-profile-btn {
+            display: block; width: 100%; padding: 12px; background: white;
+            border: 1px solid #6366f1; color: #6366f1; border-radius: 8px;
+            font-weight: 600; font-family: 'Outfit'; cursor: pointer; transition: all 0.2s;
+        }
+        .modal-full-profile-btn:hover { background: #e0e7ff; }
+
     </style>
 </head>
 <body>
@@ -504,6 +626,25 @@
             <button class="btn-control btn-end" onclick="endClass()">End Class</button>
         </div>
         
+        
+    </div>
+
+    <!-- Student Action Modal Overlay -->
+    <div id="student-modal-overlay" class="student-modal-overlay" onclick="closeStudentModal(event)">
+        <div class="student-modal" onclick="event.stopPropagation()">
+            <button class="modal-close-btn" onclick="closeStudentModal()">&times;</button>
+            <div class="modal-header-section">
+                <div class="modal-avatar" id="modal-avatar">V</div>
+                <div class="modal-student-name" id="modal-name">Vijay Dembla</div>
+                <div class="modal-student-subtitle" id="modal-subtitle">CLASS</div>
+            </div>
+            <div class="modal-actions-grid" id="modal-actions">
+                <!-- Buttons will be injected here dynamically -->
+            </div>
+            <div class="modal-footer">
+                <button class="modal-full-profile-btn" onclick="viewFullProfile()">VIEW FULL PROFILE</button>
+            </div>
+        </div>
     </div>
 
     <!-- Firebase SDKs -->
@@ -813,6 +954,8 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                     const muteBtnTitle = student.isMuted ? 'Unmute Student' : 'Mute Student';
                     const kickIcon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
                     
+                    card.onclick = () => openStudentModal(student);
+
                     card.innerHTML = `
                         <div class="student-info">
                             <div class="avatar">${initial}</div>
@@ -820,10 +963,6 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                                 <div class="student-name">${name} ${student.isMuted ? '<span style="font-size:12px; color:#f43f5e; margin-left:6px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle; margin-right:4px;"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>Muted</span>' : ''}</div>
                                 <div class="student-status">${student.isHandRaised ? '<span style="color:#f59e0b; font-weight:600;">✋ Has a Question</span>' : 'Active in VR'}</div>
                             </div>
-                        </div>
-                        <div class="student-actions hide-on-collapse">
-                            <button class="btn-action ${muteBtnClass}" onclick="toggleStudentMute('${student.id}', ${student.isMuted})" title="${muteBtnTitle}">${mutedIcon}</button>
-                            <button class="btn-action btn-kick" onclick="kickStudent('${student.id}')" title="Kick Student">${kickIcon}</button>
                         </div>
                     `;
                     listEl.appendChild(card);
@@ -965,9 +1104,61 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
         
         function kickStudent(studentId) {
             if (confirm("Are you sure you want to kick this student?")) {
+                closeStudentModal();
                 if (window.AndroidBridge) window.AndroidBridge.kickStudent(studentId);
                 else if (currentRoomCode) db.ref('sessions/' + currentRoomCode + '/participants/' + studentId + '/kicked').set(true);
             }
+        }
+
+        // --- STUDENT MODAL LOGIC ---
+        function openStudentModal(student) {
+            document.getElementById('modal-name').innerText = student.name || 'Student';
+            document.getElementById('modal-avatar').innerText = (student.name || 'S').charAt(0).toUpperCase();
+            
+            const isMuted = student.isMuted;
+            const muteIcon = isMuted 
+                ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>'
+                : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>';
+            
+            const actionsGrid = document.getElementById('modal-actions');
+            actionsGrid.innerHTML = `
+                <button class="modal-action-btn color-blue" onclick="toggleStudentMute('${student.id}', ${isMuted}); closeStudentModal();">
+                    ${muteIcon}
+                    <span>${isMuted ? 'Unmute' : 'Mute'}</span>
+                </button>
+                <button class="modal-action-btn color-green" onclick="alert('Feature coming soon!')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                    <span>Message</span>
+                </button>
+                <button class="modal-action-btn color-red" onclick="kickStudent('${student.id}')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    <span>Remove</span>
+                </button>
+                <button class="modal-action-btn color-purple" onclick="alert('Feature coming soon!')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                    <span>Edit</span>
+                </button>
+                <button class="modal-action-btn color-teal" onclick="alert('Feature coming soon!')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                    <span>View Photo</span>
+                </button>
+                <button class="modal-action-btn color-orange" onclick="alert('Feature coming soon!')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
+                    <span>Disable</span>
+                </button>
+            `;
+            
+            document.getElementById('student-modal-overlay').classList.add('show');
+        }
+
+        function closeStudentModal(e) {
+            if (e && e.target !== document.getElementById('student-modal-overlay') && e.target.className !== 'modal-close-btn') return;
+            document.getElementById('student-modal-overlay').classList.remove('show');
+        }
+
+        function viewFullProfile() {
+            alert('Full Profile view is only available in the Native App.');
+            closeStudentModal();
         }
 
         // --- WEB WHITEBOARD LOGIC ---
