@@ -656,9 +656,8 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jsrsasign/10.5.24/jsrsasign-all-min.js"></script>
     
     <script>
-        // Switch to 8x8 JaaS to bypass the 5-minute Jitsi limit and token issues
-        const domain = '8x8.vc';
-        const jaasAppId = 'vpaas-magic-cookie-e7ea90f23c3249fb8ce6805ade3e625c';
+        // Revert to meet.jit.si public server to bypass JaaS authentication failures
+        const domain = 'meet.jit.si';
         
         // --- JaaS Automatic Token Generator ---
         // Inserted from 8x8 Console
@@ -869,8 +868,7 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             const roomName = 'VRClassroom_' + code;
 
             const options = {
-                roomName: `${jaasAppId}/${roomName}`,
-                jwt: generateJaaSToken(),
+                roomName: roomName,
                 width: '100%',
                 height: '100%',
                 parentNode: document.querySelector('#meet-container'),
