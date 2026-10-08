@@ -4,13 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Premium Teacher Dashboard</title>
-    <!-- Stable Jitsi API -->
-    <script src="https://meet.jit.si/external_api.js"></script>
+    <!-- Public Jitsi API from alpha.jitsi.net -->
+    <script src="https://alpha.jitsi.net/external_api.js"></script>
     <!-- A-Frame for 360 VR Background -->
-    <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
+    <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
     <!-- Firebase SDKs -->
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <!-- JWT Generator Library (jsrsasign) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsrsasign/10.5.24/jsrsasign-all-min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     
     <style>
@@ -601,7 +603,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jsrsasign/10.5.24/jsrsasign-all-min.js"></script>
 
     <script>
-        // Revert to public Jitsi server
+        // Use public alpha.jitsi.net server to bypass 8x8 JaaS authentication failures
         const domain = 'alpha.jitsi.net';
         
         // --- JaaS Automatic Token Generator ---
@@ -642,6 +644,7 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                 return '';
             }
             try {
+                const jaasAppId = jaasKid.split('/')[0];
                 const header = { alg: "RS256", typ: "JWT", kid: jaasKid };
                 const now = Math.floor(Date.now() / 1000);
                 const payload = {
@@ -654,7 +657,7 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                     room: "*", // allow any room
                     context: {
                         features: { livestreaming: true, recording: true },
-                        user: { moderator: true, name: "Teacher", email: "teacher@vrclassroom.com" }
+                        user: { moderator: true, name: "Teacher", email: "teacher@vrclassroom.com", id: "teacher_user" }
                     }
                 };
                 return KJUR.jws.JWS.sign("RS256", JSON.stringify(header), JSON.stringify(payload), jaasPrivateKey);
@@ -810,7 +813,9 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             }
 
             // 3. Launch Jitsi Virtual Screen
+            // NOTE: JitsiMeetExternalAPI auto-prepends the tenant from external_api.js URL
             const roomName = 'VRClassroom_' + code;
+            const jwtToken = generateJaaSToken();
 
             const options = {
                 roomName: roomName,

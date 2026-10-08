@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Immersive VR Classroom</title>
+    <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+    <script src="https://alpha.jitsi.net/libs/lib-jitsi-meet.min.js"></script>
+    <!-- JWT Generator Library (jsrsasign) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsrsasign/10.5.24/jsrsasign-all-min.js"></script>
+    <script>
+      AFRAME.registerComponent('vr-interact', {
+        schema: { action: {type: 'string'} },
+        init: function () {
+          this.el.addEventListener('click', () => {
+             // Force play any blocked media
+             document.querySelectorAll('audio, video').forEach(media => {
+                 let playPromise = media.play();
+                 if (playPromise !== undefined) {
+                     playPromise.catch(error => { console.warn("Auto-play still blocked"); });
+                 }
+             });
+
+             if (this.data.action === 'mute') toggleMute();
+             if (this.data.action === 'hand') raiseHand();
+             if (this.data.action === 'pin') toggleScreenPin();
+             if (this.data.action === 'leave') endClass();
+             
+             // Visual feedback for VR remote click
+             let origColor = this.el.getAttribute('color');
+             this.el.setAttribute('color', '#ffffff');
+             setTimeout(() => this.el.setAttribute('color', origColor), 200);
+          });
+        }
+      });
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+      /* PREMIUM FUTURISTIC HUD */
+      body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', sans-serif; background: #000; }
+      
+      .hud-bottom-bar {
+        position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%); z-index: 1000;
+        background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.15); padding: 16px 32px; border-radius: 99px;
+        display: flex; align-items: center; gap: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.05);
+        pointer-events: auto;
+      }
+      
+      .hud-btn {
+        width: 56px; height: 56px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.1);
+        background: rgba(255, 255, 255, 0.05); color: white; font-size: 24px; display: flex; align-items: center; justify-content: center;
+        cursor: pointer; transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); outline: none;
+      }
+      .hud-btn:hover { background: rgba(255, 255, 255, 0.2); transform: translateY(-4px) scale(1.05); border-color: rgba(255,255,255,0.3); }
+      .hud-btn:active { transform: translateY(0) scale(0.95); }
+      .hud-btn.active { background: #3b82f6; color: white; border-color: #60a5fa; box-shadow: 0 8px 20px rgba(59, 130, 246, 0.5); }
+      .hud-btn.danger { background: #ef4444; border-color: #f87171; box-shadow: 0 8px 20px rgba(239, 68, 68, 0.4); }
+      .hud-btn.danger:hover { background: #dc2626; }
+      .hud-btn.danger-call { width: 80px; border-radius: 40px; background: #ef4444; }
+      
+      .info-panel {
+        position: absolute; top: 40px; left: 40px; z-index: 1000; background: rgba(15, 23, 42, 0.7);
+        backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255, 255, 255, 0.1);
+        border-top: 1px solid rgba(255, 255, 255, 0.2); border-left: 1px solid rgba(255, 255, 255, 0.2);
+        padding: 24px 28px; border-radius: 24px; color: white; pointer-events: auto;
+        box-shadow: 0 30px 60px rgba(0,0,0,0.6), inset 0 0 40px rgba(255,255,255,0.02);
+      }
+      .info-panel h2 { margin: 0 0 20px 0; font-size: 20px; font-weight: 700; letter-spacing: -0.5px; display: flex; align-items: center; gap: 12px; }
+      .info-panel .dot { width: 10px; height: 10px; background: #22c55e; border-radius: 50%; box-shadow: 0 0 12px #22c55e; animation: pulse 2s infinite; }
+      .info-row { display: flex; align-items: center; gap: 10px; margin: 12px 0; font-size: 14px; color: #cbd5e1; font-weight: 500; }
+      .info-row.highlight { background: rgba(59, 130, 246, 0.15); padding: 8px 12px; border-radius: 12px; color: #60a5fa; margin-top: 16px; border: 1px solid rgba(59, 130, 246, 0.3); }
+      #status { color: #4ade80; font-weight: 600; text-transform: uppercase; font-size: 12px; letter-spacing: 1px; }
+
+      @keyframes pulse { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(1.5); } 100% { opacity: 1; transform: scale(1); } }
+
+      @media (max-width: 768px) {
+        .info-panel { top: 20px; left: 20px; padding: 16px 20px; border-radius: 16px; }
+        .info-panel h2 { font-size: 18px; }
+        .hud-bottom-bar { bottom: 20px; padding: 12px 20px; gap: 12px; }
+        .hud-btn { width: 48px; height: 48px; font-size: 20px; }
+        .hud-btn.danger-call { width: 64px; }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Entry Overlay to bypass Autoplay restrictions -->
+    <div id="entry-overlay" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(2,6,23,0.95); z-index:9999; display:flex; flex-direction:column; justify-content:center; align-items:center;">
+        <h1 style="font-size:32px; margin-bottom:20px; text-align:center; color:white;">Immersive VR Classroom</h1>
+        <p style="color:#94a3b8; text-align:center; max-width:400px; margin-bottom:40px;">Click below to enter the classroom. This enables audio and microphone access.</p>
+        <button onclick="startStudentClass()" style="background:#6366f1; color:white; border:none; padding:16px 40px; font-size:20px; font-weight:bold; border-radius:12px; cursor:pointer; box-shadow:0 10px 25px rgba(99,102,241,0.5);">ENTER CLASSROOM</button>
+    </div>
+
+    <!-- Top Info Panel -->
+    <div class="info-panel">
+      <h2><div class="dot"></div> Immersive Class</h2>
+      <div class="info-row">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+        <span id="room-code">Room: Loading...</span>
+      </div>
+      <div class="info-row">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+        <span id="status">CONNECTING...</span>
+      </div>
+      <div class="info-row highlight">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+        <span id="participants">Users: 0</span>
+      </div>
+    </div>
+
+    <!-- Bottom HUD Bar -->
+    <div class="hud-bottom-bar">
+      <button class="hud-btn" id="btn-mic" onclick="toggleMute()" title="Microphone">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>
+      </button>
+      <button class="hud-btn" onclick="raiseHand()" title="Raise Hand">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v1.5"></path><path d="M14 7.5V5a2 2 0 0 0-4 0v2"></path><path d="M10 7V3a2 2 0 0 0-4 0v8.5"></path><path d="M6 11.5V10a2 2 0 0 0-4 0v6.2A7 7 0 0 0 9 23h2.3a7 7 0 0 0 5-2.2L20 17l-2-2-4 2"></path></svg>
+      </button>
+      <button class="hud-btn" onclick="document.querySelector('a-scene').enterVR()" title="Enter VR">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 13.5v-3C22 7.46 17.52 3 12 3S2 7.46 2 10.5v3c0 2.21 1.79 4 4 4h1.5c1.1 0 2-.9 2-2v-1c0-1.1.9-2 2-2h1c1.1 0 2 .9 2 2v1c0 1.1.9 2 2 2H18c2.21 0 4-1.79 4-4Z"></path></svg>
+      </button>
+      <button class="hud-btn danger-call" onclick="endClass()" title="Leave">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"></path><line x1="22" y1="2" x2="2" y2="22"></line></svg>
+      </button>
+    </div>
+
+    <!-- Component Registration MUST be before a-scene -->
+    <script>
+      AFRAME.registerComponent('vr-interact', {
+          schema: { action: { type: 'string' } },
+          init: function () {
+              this.el.addEventListener('click', () => {
+                  const action = this.data.action;
+                  if (action === 'mute') {
+                      toggleMute();
+                  } else if (action === 'hand') {
+                      raiseHand();
+                  } else if (action === 'pin') {
+                      toggleScreenPin();
+                  } else if (action === 'leave') {
+                      endClass();
+                  }
+              });
+          }
+      });
+
+      AFRAME.registerComponent('pin-to-camera', {
+          schema: { enabled: { default: false } },
+          tick: function () {
+              if (!this.data.enabled) return;
+              
+              const cameraEl = document.getElementById('vr-camera');
+              if (!cameraEl) return;
+              
+              const camObj = cameraEl.object3D;
+              const boardObj = this.el.object3D;
+              const distance = 2.5;
+              
+              const targetPos = new THREE.Vector3(0, 0.2, -distance);
+              targetPos.applyMatrix4(camObj.matrixWorld);
+              
+              boardObj.position.copy(targetPos);
+              boardObj.quaternion.copy(camObj.getWorldQuaternion(new THREE.Quaternion()));
+              boardObj.scale.set(0.6, 0.6, 0.6);
+          },
+          update: function (oldData) {
+              if (oldData.enabled === true && this.data.enabled === false) {
+                  this.el.object3D.position.set(2.3, 2, 3.9);
+                  this.el.object3D.rotation.set(0, Math.PI, 0); // 180 degrees
+                  this.el.object3D.scale.set(1, 1, 1);
+              }
+          }
+      });
+    </script>
+
+    <!-- VR Scene -->
+    <a-scene antialias="true" background="color: #020617" renderer="antialias: true; colorManagement: true; physicallyCorrectLights: true;">
+      <a-assets>
+        <a-asset-item id="classroom-model" src="Scaniverse.glb"></a-asset-item>
+        <!-- The hidden video tag where the teacher's screen share gets attached. MUST be muted for WebGL texture autoplay -->
+        <video id="teacher-screen" autoplay muted playsinline webkit-playsinline crossorigin="anonymous" style="display: none;"></video>
+        <!-- The hidden canvas where whiteboard strokes are rendered -->
+        <canvas id="whiteboard-canvas" width="1200" height="800" style="display:none; background: #ffffff;"></canvas>
+      </a-assets>
+
+      <!-- Center Board for Screen Share -->
+      <!-- Moved to +Z wall facing the camera (180 degrees rotation) -->
+      <a-entity id="board-container" position="-2.3 2 3.9" rotation="0 195 0">
+        <a-plane id="front-board" width="4.0" height="2.25" color="#1e293b" material="shader: flat; src: #teacher-screen"
+                 border="0.1" border-color="#334155" shadow="receive: true">
+          <a-text id="waiting-text" value="Waiting for Screen Share..." align="center" position="0 0 0.05" width="6" color="#94a3b8"></a-text>
+        </a-plane>
+        <a-box width="4.1" height="2.35" depth="0.1" position="0 0 -0.06" color="#0f172a"></a-box>
+      </a-entity>
+
+      <!-- Whiteboard (Right side of the room) -->
+      <a-entity id="whiteboard-container" position="2.3 2 3.9" rotation="0 165 0">
+        <a-plane id="wb-plane" width="4.0" height="2.25" color="#ffffff" material="shader: flat; src: #whiteboard-canvas"
+                 border="0.1" border-color="#334155" shadow="receive: true">
+        </a-plane>
+        <a-box width="4.1" height="2.35" depth="0.1" position="0 0 -0.06" color="#0f172a"></a-box>
+      </a-entity>
+
+      <!-- Advanced Lighting -->
+      <a-light type="ambient" color="#ffffff" intensity="0.6"></a-light>
+      <a-light type="directional" position="2 4 3" color="#e2e8f0" intensity="0.8" castShadow="true"></a-light>
+      <a-light type="directional" position="-2 3 -2" color="#3b82f6" intensity="0.3"></a-light>
+
+      <!-- Display the 3D Model -->
+      <a-entity gltf-model="#classroom-model" scale="1 1 1" position="0 0 0" rotation="0 0 0" shadow="receive: true"></a-entity>
+
+      <!-- Camera Setup with Look Controls (Spawns facing front wall at -Z) -->
+      <a-entity id="camera-rig" position="0 1.6 0" rotation="0 0 0">
+        <a-camera id="vr-camera" look-controls position="0 0 0">
+          <a-cursor color="#ffffff" fuse="true" fuse-timeout="1200" raycaster="objects: .clickable" animation__click="property: scale; startEvents: click; easing: easeInCubic; dur: 150; from: 0.1 0.1 0.1; to: 1 1 1" animation__fusing="property: scale; startEvents: fusing; easing: easeInCubic; dur: 1200; from: 1 1 1; to: 0.1 0.1 0.1" animation__mouseleave="property: scale; startEvents: mouseleave; easing: easeInCubic; dur: 500; to: 1 1 1"></a-cursor>
+          
+          <!-- 3D VR HUD (Sleek Floating Panels) -->
+          <a-entity position="0 -0.5 -1.1">
+             <!-- Mic Button -->
+             <a-plane id="vr-btn-mic" class="clickable" vr-interact="action: mute" position="-0.4 0 0" 
+                       width="0.22" height="0.08" 
+                       color="#ef4444" material="opacity: 0.85; transparent: true; shader: flat">
+                <a-text value="Mic" align="center" position="0 0 0.01" scale="0.35 0.35 0.35" color="#ffffff" font="roboto"></a-text>
+             </a-plane>
+             
+             <!-- Hand Button -->
+             <a-plane id="vr-btn-hand" class="clickable" vr-interact="action: hand" position="-0.13 0 0" 
+                       width="0.22" height="0.08" 
+                       color="#3b82f6" material="opacity: 0.85; transparent: true; shader: flat">
+                <a-text value="Hand" align="center" position="0 0 0.01" scale="0.35 0.35 0.35" color="#ffffff" font="roboto"></a-text>
+             </a-plane>
+             
+             <!-- Pin Button -->
+             <a-plane id="vr-btn-pin" class="clickable" vr-interact="action: pin" position="0.14 0 0" 
+                       width="0.22" height="0.08" 
+                       color="#10b981" material="opacity: 0.85; transparent: true; shader: flat">
+                <a-text value="Pin Screen" align="center" position="0 0 0.01" scale="0.3 0.3 0.3" color="#ffffff" font="roboto"></a-text>
+             </a-plane>
+             
+             <!-- Leave Button -->
+             <a-plane id="vr-btn-leave" class="clickable" vr-interact="action: leave" position="0.41 0 0" 
+                       width="0.22" height="0.08" 
+                       color="#f43f5e" material="opacity: 0.85; transparent: true; shader: flat">
+                <a-text value="Leave" align="center" position="0 0 0.01" scale="0.35 0.35 0.35" color="#ffffff" font="roboto"></a-text>
+             </a-plane>
+          </a-entity>
+        </a-camera>
+      </a-entity>
+    </a-scene>
+
+    <script>
+      let isScreenPinned = false;
+      function toggleScreenPin() {
+          isScreenPinned = !isScreenPinned;
+          const board = document.getElementById('board-container');
+          board.setAttribute('pin-to-camera', 'enabled: ' + isScreenPinned);
+          
+          // Visual feedback on the button
+          const btn = document.getElementById('vr-btn-pin');
+          if (isScreenPinned) {
+              btn.setAttribute('color', '#34d399'); // Lighter green when active
+          } else {
+              btn.setAttribute('color', '#10b981'); // Default green
+          }
+      }
+      
+      let connection = null;
+      let room = null;
+      let localTracks = [];
+      let isAudioMuted = true;
+
+      const jaasKid = 'vpaas-magic-cookie-e7ea90f23c3249fb8ce6805ade3e625c/82c17e'; 
+      const jaasPrivateKey = `-----BEGIN PRIVATE KEY-----
+MIIEvwIBADANBgkqhkiG9w0BAQEFAASCBKkwggSlAgEAAoIBAQDIWzN/uEYGy+Qn
+raKZKtirdF1Ms1nDrLrkTr+PcHTW6dQonEn+mSm2jL28ue04YwsUmebQFjRzNvo2
+VZmO4n9oq/qQ5RRd+SzCe+gqPkw+xRqrPqbTOrtp0dwtM15QA88QoUxSRQQJuQpp
+5jTwEzg48jO5DW9Pmr8e5gmPf1GdUZJXtSX6WHYsMNfG8+UZ5cGgraPMtISlYKGT
+LO5P0gTCXXBhbEsi6CTss0MT+9xtHyyrk16TsS/lozRG0C3QB9WZyW1uZfzN/qmU
+4BBFtBwkq+4F6sQxOMvfB7ZCq0pTkbGXcDRIMaKEFq99jnef05CEEYvqY57ujCED
+C5J721u7AgMBAAECggEBALn7RsPBJ2e5rlFSscOibTxCqTTAq4ui9F1n6BPbXOn+
+Zk1IPruSK5Fj9eCRam3UKn32GraAVjG5D+yN6xwijgh40//aVdyhp3XlFO7Zo2cF
+Cit53dvoAf5JqyteKqb10ilqwPEBVa080jjZU7yi6qaZ1X9qxC/NwqmI+cj1c6om
+YFpYCg//jbnMIGnnZFFghWeOJr4eOMnqw7bpt+0/2q9/pepmkVFvrkWVNaOrE2TY
+rRq3rwWoydyJVr6m8ZdLOmqJy7ZQ7mp/9Yle/Kdbkqx8eUeaviy9B4Fg8xO5xv56
+np2NgW31yPcjuFpjmGnX7NTskwIoM2ZaZUmOJUIfWikCgYEA7UaJg90kiiy7hwSf
+EvpGbDws1MZYlwHmPmgaATDAUJoZLrPK5qOocNfhJzV9SAXD/u4YYEOjocTtc2SM
+mL6gWIYK6tXYx+8aCZ++mUchGcRpox1gjE9/Iag1BjeAHU4IOq5l7Zx//l2GvA/Q
+ISRATsoEDSbEHZepeiI/A8fyX2UCgYEA2CrRMwuTodQdi9DFKM6mltltXJ40V9Ee
+/Sk1OijFDr90OAIAOkKjt/srmgdRhwjwSwS7opu3KArBZWZS8wNNvHgPblELdqD/
+qnwdtx22mNp1HFQaaO7/K0vIGjUAhP2vr7GZDYocwkF3TmDDAFDT78mGMk3VSWLY
+fJHu409N7J8CgYEA0UR5+mPrWzZyunVX+zvjKoi0HYFGFwEk2XulG9GsfCo89ZS6
+6koDQGsV+CfT89ap80h5FUXyprVxm2leG0VdVFX8gPvUcxmthDlwt+0lA33YkXVS
+ds2SWdPp2C7Q/oeY+HBiE3wI4wYH1Au6S9CWKyc/BX5gT504azCTFTmeyYUCgYEA
+gLQdknLWF4gff1txx/YiIbaa8oYPTCnqdXjPhC06BqnfHGm0kPuUVrppH3A0Dl44
+E7JhtVNZHbIpq6HcyWuyIQCqz1fZp2v8TRlQ5/H9Ac0v5Qn+H3QM4U5heZkNEiGp
+NMZdBj6xGMe5rSTXdZyqUx59k/3be7IqiyCoRxa0oqkCgYBB0e0FUbrSKhuKlsZr
+4Jd79iWME/7N9KJYpByh21PkH5Mj0B8wms2XVcIahegT+EKQ6G+KJCBQNdFTnlCD
+Q3eU/EsMOy5gM/2iwIzvijo89AAdD0wmi0z+/p23cnps+nTIsvoD9DRfgc3xWz4c
+jmbvmNOFMKwY+MhBp70RmynTVQ==
+-----END PRIVATE KEY-----`;
+
+      function generateJaaSToken() {
+          try {
+              const params = new URLSearchParams(window.location.search);
+              const studentEmail = params.get('email') || "student@vrclassroom.com";
+              
+              const jaasAppId = jaasKid.split('/')[0];
+              const header = { alg: "RS256", typ: "JWT", kid: jaasKid };
+              const now = Math.floor(Date.now() / 1000);
+              const payload = {
+                  aud: "jitsi", iss: "chat", iat: now, exp: now + 7200, nbf: now - 30,
+                  sub: jaasAppId, room: "*",
+                  context: {
+                      features: { livestreaming: true, recording: true },
+                      user: { 
+                          moderator: false, 
+                          name: window.studentName || "Student", 
+                          email: studentEmail,
+                          id: "student_user"
+                      }
+                  }
+              };
+              return KJUR.jws.JWS.sign("RS256", JSON.stringify(header), JSON.stringify(payload), jaasPrivateKey);
+          } catch (err) {
+              console.error("JWT Error:", err);
+              return '';
+          }
+      }
+
+      function updateStatus(message) {
+        document.getElementById('status').innerText = message.toUpperCase();
+      }
+
+      function updateRoomCode(code) {
+        document.getElementById('room-code').innerText = "Room ID: " + code;
+        
+        // Initialize Jitsi Meet core library
+        const initOptions = { disableAudioLevels: true };
+        JitsiMeetJS.init(initOptions);
+
+        const config = {
+            hosts: {
+                domain: 'alpha.jitsi.net',
+                muc: 'conference.alpha.jitsi.net',
+                focus: 'focus.alpha.jitsi.net'
+            },
+            bosh: 'https://alpha.jitsi.net/http-bind',
+            websocket: 'wss://alpha.jitsi.net/xmpp-websocket',
+            clientNode: 'http://jitsi.org/jitsimeet'
+        };
+
+        connection = new JitsiMeetJS.JitsiConnection(null, null, config);
+        
+        connection.addEventListener(JitsiMeetJS.events.connection.CONNECTION_ESTABLISHED, () => {
+            updateStatus('CONNECTED');
+            
+            room = connection.initJitsiConference('VRClassroom_' + code, {
+                openBridgeChannel: true
+            });
+            
+            room.on(JitsiMeetJS.events.conference.TRACK_ADDED, onRemoteTrack);
+            room.on(JitsiMeetJS.events.conference.TRACK_REMOVED, track => {
+                if (track.getType() === 'video') {
+                    track.detach(document.getElementById('teacher-screen'));
+                    document.getElementById('waiting-text').setAttribute('visible', 'true');
+                }
+            });
+            room.on(JitsiMeetJS.events.conference.CONFERENCE_JOINED, () => {
+                 updateParticipantCount(room.getParticipantCount() + 1);
+                 
+                 // Immediately publish local audio to ensure 2-way SFU connection is established
+                 JitsiMeetJS.createLocalTracks({ devices: ['audio'] }).then(tracks => {
+                     localTracks = tracks;
+                     room.addTrack(localTracks[0]);
+                     localTracks[0].mute(); // Start muted
+                     isAudioMuted = true;
+                 }).catch(e => console.error("Failed to create local track", e));
+            });
+            room.on(JitsiMeetJS.events.conference.USER_JOINED, () => {
+                 updateParticipantCount(room.getParticipantCount() + 1);
+            });
+            room.on(JitsiMeetJS.events.conference.USER_LEFT, () => {
+                 updateParticipantCount(room.getParticipantCount() + 1);
+            });
+
+            room.join();
+        });
+
+        connection.addEventListener(JitsiMeetJS.events.connection.CONNECTION_FAILED, () => {
+            updateStatus('FAILED TO CONNECT');
+        });
+
+        connection.connect();
+      }
+
+      function onRemoteTrack(track) {
+          if (track.isLocal()) return;
+          
+          if (track.getType() === 'audio') {
+              const audio = document.createElement('audio');
+              audio.autoplay = true;
+              document.body.appendChild(audio);
+              track.attach(audio);
+              audio.play().catch(e => console.warn('Audio play blocked until user interacts', e));
+          } 
+          else if (track.getType() === 'video') {
+              // Attach teacher's video/screen to our hidden video element
+              const videoElement = document.getElementById('teacher-screen');
+              track.attach(videoElement);
+              
+              videoElement.onloadedmetadata = () => {
+                  videoElement.play().catch(e => console.warn('Video play blocked', e));
+                  
+                  // Force A-Frame material update just in case
+                  let plane = document.getElementById('front-board');
+                  if (plane && plane.components.material && plane.components.material.material.map) {
+                      plane.components.material.material.map.needsUpdate = true;
+                  }
+              };
+              
+              // Hide the waiting text now that we have a video feed
+              document.getElementById('waiting-text').setAttribute('visible', 'false');
+          }
+      }
+
+      function updateParticipantCount(count) {
+        document.getElementById('participants').innerText = "Users: " + count;
+      }
+
+      function updateMuteState(muted) {
+          if (muted !== isAudioMuted) {
+              if (muted) {
+                  if (localTracks.length > 0) localTracks[0].mute();
+                  isAudioMuted = true;
+              } else {
+                  // Unmute
+                  if (localTracks.length === 0) {
+                       JitsiMeetJS.createLocalTracks({ devices: [ 'audio' ] }).then(tracks => {
+                           localTracks = tracks;
+                           room.addTrack(localTracks[0]);
+                           isAudioMuted = false;
+                       }).catch(e => console.error(e));
+                  } else {
+                       localTracks[0].unmute();
+                       isAudioMuted = false;
+                  }
+              }
+          }
+      }
+
+      function raiseHand() {
+        let btn = document.querySelector('button[onclick="raiseHand()"]');
+        btn.classList.toggle('active');
+        if (btn.classList.contains('active')) {
+            btn.style.fontWeight = 'bold';
+            btn.style.transform = 'scale(1.1)';
+        } else {
+            btn.style.fontWeight = 'normal';
+            btn.style.transform = 'scale(1)';
+        }
+        if (window.AndroidBridge) window.AndroidBridge.raiseHand();
+      }
+
+      function toggleMute() {
+        let btn = document.getElementById('btn-mic');
+        btn.classList.toggle('danger');
+        btn.classList.toggle('active');
+        
+        const isNowActive = btn.classList.contains('active');
+        if (isNowActive) {
+            btn.style.fontWeight = 'bold';
+            btn.style.transform = 'scale(1.1)';
+            updateMuteState(false);
+            const vrBtn = document.getElementById('vr-btn-mic');
+            if(vrBtn) vrBtn.setAttribute('color', '#10b981'); // Green when unmuted
+        } else {
+            btn.style.fontWeight = 'normal';
+            btn.style.transform = 'scale(1)';
+            updateMuteState(true);
+            const vrBtn = document.getElementById('vr-btn-mic');
+            if(vrBtn) vrBtn.setAttribute('color', '#ef4444'); // Red when muted
+        }
+        
+        if (window.AndroidBridge) window.AndroidBridge.toggleMute();
+      }
+
+      function endClass() {
+        if (confirm("Are you sure you want to leave the classroom?")) {
+            if (window.AndroidBridge) window.AndroidBridge.endClass();
+            if (room) room.leave();
+            if (connection) connection.disconnect();
+            window.location.href = 'index.html'; // Go back to portal
+        }
+      }
+
+      function startStudentClass() {
+          document.getElementById('entry-overlay').style.display = 'none';
+          // Force playback on any media elements that were blocked
+          document.querySelectorAll('audio, video').forEach(media => {
+              media.play().catch(e => console.warn('Media play still blocked', e));
+          });
+      }
+
+      window.onload = () => {
+          const params = new URLSearchParams(window.location.search);
+          const code = params.get('code');
+          const name = params.get('name');
+          
+          if (code) {
+              // Store student name globally so token gen can use it
+              window.studentName = name || "Student";
+              updateRoomCode(code);
+          }
+      };
+    </script>
+  </body>
+</html>

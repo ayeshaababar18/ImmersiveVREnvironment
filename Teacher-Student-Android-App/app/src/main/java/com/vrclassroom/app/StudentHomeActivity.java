@@ -865,7 +865,7 @@ public class StudentHomeActivity extends AppCompatActivity {
                 View old = llMyClasses.findViewWithTag(classId);
                 if (old != null) llMyClasses.removeView(old);
 
-                String name = snap.child("name").getValue(String.class);
+                String name = snap.child("name").exists() ? snap.child("name").getValue(String.class) : snap.child("title").getValue(String.class);
                 String status = snap.child("status").getValue(String.class);
                 String teacherId = snap.child("teacherId").getValue(String.class);
                 String sessionCode = snap.child("activeSessionCode").getValue(String.class);
