@@ -25,8 +25,9 @@
       }
     },
     "classes": {
+      ".read": "auth != null",
+      ".indexOn": ["roomCode"],
       "$classId": {
-        ".read": "auth != null",
         ".write": "auth != null && ((!data.exists() && newData.child('teacherId').val() === auth.uid) || (data.exists() && data.child('teacherId').val() === auth.uid))"
       }
     },

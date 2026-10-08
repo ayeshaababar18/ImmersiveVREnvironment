@@ -413,7 +413,7 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                                 || !renderedClassIds.add(classId)) {
                             return;
                         }
-                        String name = snap.child("name").getValue(String.class);
+                        String name = snap.child("name").exists() ? snap.child("name").getValue(String.class) : snap.child("title").getValue(String.class);
                         String status = snap.child("status").getValue(String.class);
                         long enrolled = snap.child("enrolledStudents").getChildrenCount();
 
