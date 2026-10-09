@@ -17,11 +17,16 @@
       init: function () {
         var self = this;
         var el = this.el;
+        var lastTrigger = 0;
 
         function doAction(evt) {
           if (evt && evt.stopPropagation) evt.stopPropagation();
+          var now = Date.now();
+          if (now - lastTrigger < 600) return; // Prevent double firing
+          lastTrigger = now;
+
           el.setAttribute('scale', '0.88 0.88 0.88');
-          setTimeout(function() { el.setAttribute('scale', '1.1 1.1 1.1'); }, 120);
+          setTimeout(function() { el.setAttribute('scale', '1 1 1'); }, 150);
 
           var act = self.data.action;
           if (act === 'mic') toggleMute();
@@ -38,37 +43,14 @@
         });
         el.addEventListener('click', doAction);
 
-        // Attach to all child planes/text so clicks on any part of the button trigger
-        for (var i = 0; i < el.children.length; i++) {
-          el.children[i].classList.add('clickable');
-          el.children[i].addEventListener('click', doAction);
-        }
-      }
-    });
-
-    // Screen-Lock Component: Keeps classroom screen fixed in front of student even if they move or rotate
-    AFRAME.registerComponent('screen-lock', {
-      init: function() {
-        this.currentYaw = 0;
-      },
-      tick: function () {
-        if (!window.isScreenFixed) return;
-        var cam = document.getElementById('main-camera');
-        if (!cam || !cam.object3D) return;
-        
-        var dir = new THREE.Vector3();
-        cam.object3D.getWorldDirection(dir);
-        var targetYaw = Math.atan2(-dir.x, -dir.z);
-
-        var diff = targetYaw - this.currentYaw;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-
-        // If student moves head by more than ~28 degrees, smoothly follow so screen stays fixed in view
-        if (Math.abs(diff) > 0.48) {
-          this.currentYaw += diff * 0.08;
-          this.el.object3D.rotation.y = this.currentYaw;
-        }
+        // Ensure child elements trigger the button action
+        setTimeout(function() {
+          for (var i = 0; i < el.children.length; i++) {
+            var c = el.children[i];
+            c.classList.add('clickable');
+            c.addEventListener('click', function(e) { doAction(e); });
+          }
+        }, 150);
       }
     });
   </script>
@@ -178,53 +160,52 @@
     <canvas id="cvs-btn-leave" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
   </a-assets>
 
-  <a-sky src="#sky-img" rotation="0 -90 0"></a-sky>
+  <a-sky src="#sky-img" rotation="0 0 0"></a-sky>
 
   <a-light type="ambient" color="#ffffff" intensity="0.9"></a-light>
   <a-light type="directional" position="0 4 2" color="#fff" intensity="0.3"></a-light>
 
-  <!-- Complete Classroom Stage — Attached to screen-lock so screen stays fixed in front of student even as they move -->
-  <a-entity id="classroom-stage" screen-lock>
+  <!-- Complete Classroom Stage — Centered directly in front of student -->
+  <a-entity id="classroom-stage" position="0 0 0" rotation="0 0 0">
     <!-- 1. Presentation Screen (Teacher Screen Share) -->
     <a-plane id="screen-board" position="0 1.95 -3.8" width="5.2" height="2.9" material="shader:flat; color:#111827">
       <a-text id="wait-text" value="Waiting for screen share..." align="center" position="0 0 0.02" width="6" color="#64748b"></a-text>
     </a-plane>
-    <a-plane position="0 1.95 -3.82" width="5.28" height="2.98" material="shader:flat; color:#1d4ed8; opacity:0.5"></a-plane>
+    <a-plane position="0 1.95 -3.83" width="5.28" height="2.98" material="shader:flat; color:#1e293b"></a-plane>
     <a-text value="TEACHER'S SCREEN" position="0 0.38 -3.78" align="center" width="5" color="#3b82f6" letter-spacing="3"></a-text>
 
     <!-- 2. Synchronized Whiteboard -->
-    <a-plane id="wb-plane" position="3.8 1.9 -2.8" rotation="0 -32 0" width="3.2" height="2.0" material="shader:flat; color:#ffffff"></a-plane>
-    <a-plane position="3.82 1.9 -2.82" rotation="0 -32 0" width="3.28" height="2.08" material="shader:flat; color:#1e40af; opacity:0.6"></a-plane>
-    <a-text value="WHITEBOARD" position="3.4 0.82 -2.75" rotation="0 -32 0" align="center" width="3.5" color="#3b82f6" letter-spacing="2"></a-text>
+    <a-plane id="wb-plane" position="3.6 1.9 -3.0" rotation="0 -32 0" width="3.2" height="2.0" material="shader:flat; color:#ffffff"></a-plane>
+    <a-plane position="3.62 1.9 -3.03" rotation="0 -32 0" width="3.28" height="2.08" material="shader:flat; color:#1e293b"></a-plane>
+    <a-text value="WHITEBOARD" position="3.3 0.82 -2.95" rotation="0 -32 0" align="center" width="3.5" color="#3b82f6" letter-spacing="2"></a-text>
 
     <!-- 3. Interactive VR Controls Console -->
-    <a-entity id="vr-hud-console" position="0 1.05 -2.25" rotation="-14 0 0">
-      <a-plane position="0 0 -0.01" width="2.4" height="0.68" material="shader:flat; color:#0b1329; opacity:0.95"></a-plane>
-      <a-plane position="0 0 -0.015" width="2.44" height="0.72" material="shader:flat; color:#38bdf8; opacity:0.4"></a-plane>
-      <a-text value="CLASSROOM CONTROLS" position="0 0.26 0.01" align="center" width="2.8" color="#94a3b8" letter-spacing="2"></a-text>
+    <a-entity id="vr-hud-console" position="0 1.05 -2.4" rotation="-15 0 0">
+      <a-plane position="0 0 -0.01" width="2.3" height="0.65" material="shader:flat; color:#0b1329; opacity:0.95"></a-plane>
+      <a-text value="CLASSROOM CONTROLS" position="0 0.25 0.01" align="center" width="2.8" color="#94a3b8" letter-spacing="2"></a-text>
 
-      <!-- Button 1: VR Mic Button (Direct a-plane mesh with clickable class and raycaster target) -->
-      <a-plane id="vr-btn-mic" class="clickable" vr-btn-click="action: mic" position="-0.75 -0.04 0.02" width="0.46" height="0.46" material="shader:flat; color:#ef4444; opacity:0.95">
-        <a-plane id="vr-btn-mic-tex" width="0.42" height="0.42" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-mic"></a-plane>
-        <a-text id="vr-txt-mic" value="MIC: MUTED" align="center" position="0 -0.16 0.01" width="1.8" color="#ffffff"></a-text>
+      <!-- Button 1: VR Mic Button -->
+      <a-plane id="vr-btn-mic" class="clickable" vr-btn-click="action: mic" position="-0.75 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#ef4444; opacity:0.95">
+        <a-plane id="vr-btn-mic-tex" class="clickable" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-mic"></a-plane>
+        <a-text id="vr-txt-mic" value="MIC: MUTED" align="center" position="0 -0.15 0.01" width="1.8" color="#ffffff"></a-text>
       </a-plane>
 
       <!-- Button 2: VR Raise Hand Button -->
-      <a-plane id="vr-btn-hand" class="clickable" vr-btn-click="action: hand" position="-0.25 -0.04 0.02" width="0.46" height="0.46" material="shader:flat; color:#1e293b; opacity:0.95">
-        <a-plane id="vr-btn-hand-tex" width="0.42" height="0.42" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-hand"></a-plane>
-        <a-text id="vr-txt-hand" value="RAISE HAND" align="center" position="0 -0.16 0.01" width="1.8" color="#93c5fd"></a-text>
+      <a-plane id="vr-btn-hand" class="clickable" vr-btn-click="action: hand" position="-0.25 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#1e293b; opacity:0.95">
+        <a-plane id="vr-btn-hand-tex" class="clickable" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-hand"></a-plane>
+        <a-text id="vr-txt-hand" value="RAISE HAND" align="center" position="0 -0.15 0.01" width="1.8" color="#93c5fd"></a-text>
       </a-plane>
 
       <!-- Button 3: VR Fix Screen Button -->
-      <a-plane id="vr-btn-screen" class="clickable" vr-btn-click="action: screen" position="0.25 -0.04 0.02" width="0.46" height="0.46" material="shader:flat; color:#0284c7; opacity:0.95">
-        <a-plane id="vr-btn-screen-tex" width="0.42" height="0.42" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-screen"></a-plane>
-        <a-text id="vr-txt-screen" value="FIX SCREEN" align="center" position="0 -0.16 0.01" width="1.8" color="#bae6fd"></a-text>
+      <a-plane id="vr-btn-screen" class="clickable" vr-btn-click="action: screen" position="0.25 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#0284c7; opacity:0.95">
+        <a-plane id="vr-btn-screen-tex" class="clickable" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-screen"></a-plane>
+        <a-text id="vr-txt-screen" value="FIX SCREEN" align="center" position="0 -0.15 0.01" width="1.8" color="#bae6fd"></a-text>
       </a-plane>
 
       <!-- Button 4: VR Leave Button -->
-      <a-plane id="vr-btn-leave" class="clickable" vr-btn-click="action: leave" position="0.75 -0.04 0.02" width="0.46" height="0.46" material="shader:flat; color:#dc2626; opacity:0.95">
-        <a-plane id="vr-btn-leave-tex" width="0.42" height="0.42" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-leave"></a-plane>
-        <a-text value="LEAVE" align="center" position="0 -0.16 0.01" width="1.8" color="#fca5a5"></a-text>
+      <a-plane id="vr-btn-leave" class="clickable" vr-btn-click="action: leave" position="0.75 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#dc2626; opacity:0.95">
+        <a-plane id="vr-btn-leave-tex" class="clickable" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-leave"></a-plane>
+        <a-text value="LEAVE" align="center" position="0 -0.15 0.01" width="1.8" color="#fca5a5"></a-text>
       </a-plane>
     </a-entity>
   </a-entity>
@@ -252,7 +233,6 @@ var pendingCode = null;
 var videoTex = null;
 var videoTexInterval = null;
 var wbTexture = null;
-window.isScreenFixed = true; // Enabled by default so screen stays comfortably in front of student
 
 // ── Firebase Whiteboard Sync ────────────────────────────────────
 var fbCfg = {
@@ -351,15 +331,47 @@ function onJoinTap(){
 // ── Jitsi connection ─────────────────────────────────────────────
 function connectJitsi(code){
   setStatus('CONNECTING');
-  JitsiMeetJS.init({ disableAudioLevels:true });
-  var roomName = ('vrclassroom_'+code).toLowerCase();
-  var cfg = window.config||{};
-  cfg.hosts = { domain:'alpha.jitsi.net', muc:'conference.alpha.jitsi.net', focus:'focus.alpha.jitsi.net' };
-  cfg.serviceUrl = 'wss://alpha.jitsi.net/xmpp-websocket?room='+roomName;
-  jitsiConn = new JitsiMeetJS.JitsiConnection(null,null,cfg);
-  jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_ESTABLISHED, function(){ joinRoom(roomName); });
-  jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_FAILED, function(e){ setStatus('FAILED'); console.error(e); });
-  jitsiConn.connect();
+  try { JitsiMeetJS.init({ disableAudioLevels: true }); } catch(e){}
+  
+  var roomName = 'VRClassroom_' + code;
+  var cfg = window.config || {};
+  var hosts = {
+    domain: 'alpha.jitsi.net',
+    muc: 'conference.alpha.jitsi.net',
+    focus: 'focus.alpha.jitsi.net'
+  };
+
+  function doConnect(serviceUrl, isFallback) {
+    var c = Object.assign({}, cfg, {
+      hosts: hosts,
+      serviceUrl: serviceUrl,
+      bosh: 'https://alpha.jitsi.net/http-bind?room=' + roomName,
+      websocket: 'wss://alpha.jitsi.net/xmpp-websocket?room=' + roomName
+    });
+
+    if (jitsiConn) {
+      try { jitsiConn.disconnect(); } catch(e){}
+      jitsiConn = null;
+    }
+
+    jitsiConn = new JitsiMeetJS.JitsiConnection(null, null, c);
+    jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_ESTABLISHED, function(){
+      console.log('Jitsi connected via ' + serviceUrl);
+      joinRoom(roomName);
+    });
+    jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_FAILED, function(e){
+      console.warn('Jitsi conn failed on ' + serviceUrl, e);
+      if (!isFallback) {
+        console.log('Retrying connection via BOSH...');
+        doConnect('https://alpha.jitsi.net/http-bind?room=' + roomName, true);
+      } else {
+        setStatus('FAILED');
+      }
+    });
+    jitsiConn.connect();
+  }
+
+  doConnect('wss://alpha.jitsi.net/xmpp-websocket?room=' + roomName, false);
 }
 
 function joinRoom(roomName){
@@ -592,7 +604,7 @@ function renderFixScreenCanvas() {
   ctx.fillText('FIX SCREEN', 128, 196);
 
   ctx.font = '16px sans-serif';
-  ctx.fillText('Locked in view', 128, 226);
+  ctx.fillText('Center view', 128, 226);
 
   refreshPlaneTexture('vr-btn-screen-tex', 'cvs-btn-screen');
 }
@@ -722,28 +734,27 @@ function toggleHand(){
   }
 }
 
-// ── FIX SCREEN: Centers and Locks the Classroom Stage Directly in Front of the Student ──
+// ── FIX SCREEN: Centers the Classroom Stage Directly in Front of the Student ──
 function fixScreen(){
   var cam = document.getElementById('main-camera');
   var stage = document.getElementById('classroom-stage');
   if (cam && stage && cam.object3D) {
-    var dir = new THREE.Vector3();
-    cam.object3D.getWorldDirection(dir);
-    var targetYaw = Math.atan2(-dir.x, -dir.z);
+    var THREE = AFRAME.THREE || window.THREE;
+    if (THREE) {
+      var dir = new THREE.Vector3();
+      cam.object3D.getWorldDirection(dir);
+      var targetYaw = Math.atan2(-dir.x, -dir.z);
 
-    // Instantly anchor the presentation screen and console directly at current view
-    stage.object3D.rotation.y = targetYaw;
-
-    var lockComp = stage.components['screen-lock'];
-    if (lockComp) lockComp.currentYaw = targetYaw;
+      // Rotate stage cleanly around camera so presentation screen is right in front of user
+      stage.object3D.rotation.y = targetYaw;
+    }
   }
-
-  window.isScreenFixed = true;
 
   // Visual feedback on 2D button
   var btnScreen = document.getElementById('btn-screen');
   if (btnScreen) {
     btnScreen.classList.add('screen-fixed');
+    setTimeout(function() { btnScreen.classList.remove('screen-fixed'); }, 800);
   }
 
   // Visual feedback on 3D VR Button
@@ -810,7 +821,15 @@ window.addEventListener('load', function(){
   initVRButtonCanvases();
   setTimeout(initVRButtonCanvases, 400);
   setTimeout(refreshWb, 800);
-  setTimeout(fixScreen, 1200); // Auto-align screen in front of student on launch
+  setTimeout(fixScreen, 900);
+  setTimeout(fixScreen, 2200);
+
+  var scene = document.querySelector('a-scene');
+  if (scene) {
+    scene.addEventListener('enter-vr', function() {
+      setTimeout(fixScreen, 400);
+    });
+  }
 });
 </script>
 </body>
