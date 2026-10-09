@@ -9,7 +9,7 @@
       }
     },
     "sessions": {
-      ".read": "auth != null",
+      ".read": true,
       "$roomCode": {
         ".write": "auth != null && ((!data.exists() && newData.child('teacherId').val() === auth.uid) || (data.exists() && data.child('teacherId').val() === auth.uid))",
         "participants": {
