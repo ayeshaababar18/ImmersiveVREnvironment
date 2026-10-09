@@ -147,7 +147,7 @@
   </button>
 </div>
 
-<video id="teacher-video" autoplay playsinline webkit-playsinline style="position:fixed;bottom:0;right:0;width:1px;height:1px;opacity:0.01;pointer-events:none;z-index:-1;"></video>
+<video id="teacher-video" autoplay playsinline webkit-playsinline style="position:fixed;top:-9999px;left:-9999px;width:640px;height:360px;opacity:0.01;pointer-events:none;z-index:-100;"></video>
 
 <a-scene antialias="true" background="color:#010810" vr-mode-ui="enabled:true" renderer="colorManagement:true;physicallyCorrectLights:false">
   <a-assets timeout="30000">
@@ -213,11 +213,15 @@
   <!-- Camera Rig with High-Precision Raycasting Gaze Reticle -->
   <a-entity id="camera-rig" position="0 1.65 0">
     <a-camera id="main-camera" near="0.05" far="500" look-controls wasd-controls="enabled:false">
-      <a-cursor id="vr-cursor" color="#38bdf8" fuse="true" fuse-timeout="900" opacity="0.9" radius-inner="0.009" radius-outer="0.018"
+      <a-entity id="vr-cursor"
+        cursor="fuse: true; fuseTimeout: 900"
         raycaster="objects: .clickable; interval: 40"
-        animation__fusing="property: scale; startEvents: fusing; easing: easeInCubic; dur: 900; from: 1 1 1; to: 0.15 0.15 0.15"
+        position="0 0 -1.2"
+        geometry="primitive: circle; radius: 0.014"
+        material="color: #ffffff; shader: flat; opacity: 0.85; depthTest: false"
+        animation__fusing="property: scale; startEvents: fusing; easing: easeInCubic; dur: 900; from: 1 1 1; to: 0.2 0.2 0.2"
         animation__reset="property: scale; startEvents: mouseleave; easing: easeOutCubic; dur: 150; to: 1 1 1">
-      </a-cursor>
+      </a-entity>
     </a-camera>
   </a-entity>
 
@@ -335,11 +339,12 @@ function connectJitsi(code){
   
   var roomName = 'VRClassroom_' + code;
   var cfg = window.config || {};
-  var hosts = {
+  // Use official hosts without non-existent focus host (fixes conference join hang)
+  var hosts = (cfg.hosts && cfg.hosts.domain) ? Object.assign({}, cfg.hosts) : {
     domain: 'alpha.jitsi.net',
-    muc: 'conference.alpha.jitsi.net',
-    focus: 'focus.alpha.jitsi.net'
+    muc: 'conference.alpha.jitsi.net'
   };
+  delete hosts.focus;
 
   function doConnect(serviceUrl, isFallback) {
     var c = Object.assign({}, cfg, {
@@ -376,9 +381,15 @@ function connectJitsi(code){
 
 function joinRoom(roomName){
   setStatus('JOINING');
-  jitsiRoom = jitsiConn.initJitsiConference(roomName,{ openBridgeChannel:true });
+  var confOptions = Object.assign({}, window.config || {}, {
+    openBridgeChannel: true,
+    p2p: { enabled: true }
+  });
+  jitsiRoom = jitsiConn.initJitsiConference(roomName, confOptions);
+
   jitsiRoom.on(JitsiMeetJS.events.conference.CONFERENCE_JOINED, function(){
-    setStatus('IN CLASS'); setUsers(jitsiRoom.getParticipantCount()+1);
+    setStatus('IN CLASS');
+    setUsers(jitsiRoom.getParticipantCount() + 1);
     // Request student mic stream
     JitsiMeetJS.createLocalTracks({ devices:['audio'] }).then(function(t){
       if (t && t.length > 0) {
@@ -392,6 +403,15 @@ function joinRoom(roomName){
       console.warn('Student mic init warning:', e);
     });
   });
+
+  jitsiRoom.on(JitsiMeetJS.events.conference.CONFERENCE_FAILED, function(err){
+    console.error('Conference failed:', err);
+    setStatus('FAILED: ' + err);
+  });
+  jitsiRoom.on(JitsiMeetJS.events.conference.CONFERENCE_ERROR, function(err){
+    console.error('Conference error:', err);
+  });
+
   jitsiRoom.on(JitsiMeetJS.events.conference.TRACK_ADDED,   handleRemoteTrack);
   jitsiRoom.on(JitsiMeetJS.events.conference.TRACK_REMOVED, handleRemoteTrackRemoved);
   jitsiRoom.on(JitsiMeetJS.events.conference.USER_JOINED,   function(){ setUsers(jitsiRoom.getParticipantCount()+1); });
@@ -738,16 +758,16 @@ function toggleHand(){
 function fixScreen(){
   var cam = document.getElementById('main-camera');
   var stage = document.getElementById('classroom-stage');
-  if (cam && stage && cam.object3D) {
-    var THREE = AFRAME.THREE || window.THREE;
-    if (THREE) {
-      var dir = new THREE.Vector3();
-      cam.object3D.getWorldDirection(dir);
-      var targetYaw = Math.atan2(-dir.x, -dir.z);
-
-      // Rotate stage cleanly around camera so presentation screen is right in front of user
-      stage.object3D.rotation.y = targetYaw;
+  if (cam && stage) {
+    var rot = cam.getAttribute('rotation');
+    var yawDeg = 0;
+    if (rot && typeof rot.y === 'number') {
+      yawDeg = rot.y;
+    } else if (cam.object3D) {
+      yawDeg = cam.object3D.rotation.y * (180 / Math.PI);
     }
+    // Directly set stage Y rotation to match camera yaw: screen is guaranteed to be right in front!
+    stage.setAttribute('rotation', '0 ' + yawDeg + ' 0');
   }
 
   // Visual feedback on 2D button
