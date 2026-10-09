@@ -29,6 +29,8 @@ import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.ValueEventListener;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.util.HashMap;
+import java.util.Map;
 
 public class TeacherSessionActivity extends AppCompatActivity {
 
@@ -223,7 +225,19 @@ public class TeacherSessionActivity extends AppCompatActivity {
         @JavascriptInterface
         public void endClass() {
             if (roomCode != null) {
-                mDatabase.child("sessions").child(roomCode).child("status").setValue("closed");
+                mDatabase.child("sessions").child(roomCode).child("classId").get().addOnSuccessListener(snap -> {
+                    String cid = snap.getValue(String.class);
+                    Map<String, Object> updates = new HashMap<>();
+                    updates.put("sessions/" + roomCode + "/status", "closed");
+                    updates.put("sessions/" + roomCode + "/closedAt", System.currentTimeMillis());
+                    if (cid != null) {
+                        updates.put("classes/" + cid + "/status", "idle");
+                        updates.put("classes/" + cid + "/activeSessionCode", null);
+                    }
+                    mDatabase.updateChildren(updates);
+                }).addOnFailureListener(e -> {
+                    mDatabase.child("sessions").child(roomCode).child("status").setValue("closed");
+                });
             }
             runOnUiThread(() -> finish());
         }
