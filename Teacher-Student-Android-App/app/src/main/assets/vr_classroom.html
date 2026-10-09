@@ -10,7 +10,7 @@
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 
-  <!-- Component to handle VR button clicks reliably -->
+  <!-- Component to handle VR button gaze clicks reliably -->
   <script>
     AFRAME.registerComponent('vr-btn-click', {
       schema: { action: {type: 'string'} },
@@ -23,12 +23,12 @@
           self.el.setAttribute('scale', '1 1 1');
         });
         this.el.addEventListener('click', function() {
-          self.el.setAttribute('scale', '0.92 0.92 0.92');
-          setTimeout(function() { self.el.setAttribute('scale', '1.12 1.12 1.12'); }, 150);
+          self.el.setAttribute('scale', '0.9 0.9 0.9');
+          setTimeout(function() { self.el.setAttribute('scale', '1 1 1'); }, 150);
           if (self.data.action === 'mic') toggleMute();
-          if (self.data.action === 'hand') toggleHand();
-          if (self.data.action === 'screen') fixScreen();
-          if (self.data.action === 'leave') endClass();
+          else if (self.data.action === 'hand') toggleHand();
+          else if (self.data.action === 'screen') fixScreen();
+          else if (self.data.action === 'leave') endClass();
         });
       }
     });
@@ -41,7 +41,7 @@
     
     #startup-overlay{
       position:fixed;inset:0;background:linear-gradient(135deg,#0f172a,#1e1b4b);
-      z-index:99999;display:flex;flex-direction:column;
+      z-index:99999;display:none;flex-direction:column;
       justify-content:center;align-items:center;gap:22px;text-align:center;padding:24px;
     }
     .logo{font-size:60px;filter:drop-shadow(0 0 20px rgba(99,102,241,.7))}
@@ -55,13 +55,13 @@
     .join-btn:active{transform:scale(0.95)}
     #overlay-status{color:#818cf8;font-size:13px}
 
-    /* Regular (non-VR) HUD */
+    /* Regular (non-VR) HUD Info */
     .hud-info{
       position:absolute;top:16px;left:16px;z-index:1000;
       background:rgba(9,14,29,.88);backdrop-filter:blur(16px);
       border:1px solid rgba(255,255,255,.1);padding:14px 18px;border-radius:16px;
       color:#fff;pointer-events:auto;box-shadow:0 16px 40px rgba(0,0,0,.5);
-      display:none;min-width:190px;
+      display:block;min-width:190px;
     }
     .hud-info h2{margin:0 0 10px;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
     .live-dot{width:8px;height:8px;background:#22c55e;border-radius:50%;animation:pulse 2s infinite}
@@ -69,21 +69,23 @@
     .irow.hl{background:rgba(59,130,246,.15);padding:5px 8px;border-radius:8px;color:#60a5fa;margin-top:6px;border:1px solid rgba(59,130,246,.3)}
     #status-text{color:#4ade80;font-weight:700;text-transform:uppercase;font-size:10px;letter-spacing:.5px}
 
+    /* 2D HUD Controls — Always visible on screen */
     .hud-controls{
-      position:absolute;bottom:20px;left:50%;transform:translateX(-50%);z-index:1000;
-      background:rgba(9,14,29,.88);backdrop-filter:blur(16px);
-      border:1px solid rgba(255,255,255,.1);padding:10px 22px;border-radius:99px;
-      display:none;align-items:center;gap:12px;box-shadow:0 16px 48px rgba(0,0,0,.5);
+      position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:9999;
+      background:rgba(9,14,29,.92);backdrop-filter:blur(16px);
+      border:1px solid rgba(255,255,255,.15);padding:10px 20px;border-radius:99px;
+      display:flex !important;align-items:center;gap:14px;box-shadow:0 20px 50px rgba(0,0,0,.7);
     }
     .hbtn{
-      width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.1);
+      width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.15);
       background:rgba(255,255,255,.08);color:#fff;display:flex;align-items:center;justify-content:center;
       cursor:pointer;transition:all .2s;outline:none;
     }
     .hbtn:active{transform:scale(.9)}
-    .hbtn.on{background:#3b82f6;border-color:#60a5fa;box-shadow:0 4px 16px rgba(59,130,246,.5)}
-    .hbtn.muted{background:rgba(239,68,68,.8);border-color:rgba(239,68,68,1);box-shadow:0 4px 16px rgba(239,68,68,.4)}
-    .hbtn.end{width:60px;border-radius:30px;background:#ef4444;border-color:#f87171}
+    .hbtn.on{background:#22c55e;border-color:#4ade80;box-shadow:0 4px 16px rgba(34,197,94,.5)}
+    .hbtn.hand-on{background:#f59e0b;border-color:#fbbf24;box-shadow:0 4px 16px rgba(245,158,11,.5)}
+    .hbtn.muted{background:rgba(239,68,68,.9);border-color:rgba(239,68,68,1);box-shadow:0 4px 16px rgba(239,68,68,.5)}
+    .hbtn.end{width:56px;border-radius:28px;background:#ef4444;border-color:#f87171}
     @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(1.35)}}
   </style>
 </head>
@@ -92,8 +94,8 @@
 <div id="startup-overlay">
   <div class="logo">🏫</div>
   <h1>VR Classroom</h1>
-  <p>Tap to join your class.</p>
-  <button class="join-btn" id="join-btn" onclick="onJoinTap()">Join Class</button>
+  <p>Connecting to live class...</p>
+  <button class="join-btn" id="join-btn" onclick="onJoinTap()">Enter Class</button>
   <p id="overlay-status"></p>
 </div>
 
@@ -104,17 +106,21 @@
   <div class="irow hl"><span id="users-label">Users: 1</span></div>
 </div>
 
+<!-- 2D HUD Floating Control Bar with All 5 Essential Buttons -->
 <div class="hud-controls" id="hud-controls">
-  <button class="hbtn muted" id="btn-mic" onclick="toggleMute()">
+  <button class="hbtn muted" id="btn-mic" onclick="toggleMute()" title="Toggle Microphone">
     <svg id="mic-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23" stroke="#fff"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
   </button>
-  <button class="hbtn" id="btn-hand" onclick="toggleHand()">
+  <button class="hbtn" id="btn-hand" onclick="toggleHand()" title="Raise / Lower Hand">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v1.5"/><path d="M14 7.5V5a2 2 0 0 0-4 0v2"/><path d="M10 7V3a2 2 0 0 0-4 0v8.5"/><path d="M6 11.5V10a2 2 0 0 0-4 0v6.2A7 7 0 0 0 9 23h2.3a7 7 0 0 0 5-2.2L20 17l-2-2-4 2"/></svg>
   </button>
-  <button class="hbtn" onclick="enterVR()">
+  <button class="hbtn" id="btn-screen" onclick="fixScreen()" title="Center / Fix View">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
+  </button>
+  <button class="hbtn" id="btn-vr" onclick="enterVR()" title="Toggle VR Cardboard Mode">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 13.5v-3C22 7.46 17.52 3 12 3S2 7.46 2 10.5v3c0 2.21 1.79 4 4 4h1.5c1.1 0 2-.9 2-2v-1c0-1.1.9-2 2-2h1c1.1 0 2 .9 2 2v1c0 1.1.9 2 2 2H18c2.21 0 4-1.79 4-4Z"/></svg>
   </button>
-  <button class="hbtn end" onclick="endClass()">
+  <button class="hbtn end" onclick="endClass()" title="Leave Class">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="22" y1="2" x2="2" y2="22"/></svg>
   </button>
 </div>
@@ -124,18 +130,25 @@
 <a-scene antialias="true" background="color:#010810" vr-mode-ui="enabled:true" renderer="colorManagement:true;physicallyCorrectLights:false">
   <a-assets timeout="30000">
     <img id="sky-img" src="360view.jpg" crossorigin="anonymous">
-    <canvas id="wb-canvas" width="1200" height="800" style="display:none"></canvas>
+    <!-- Dedicated off-screen canvases kept valid for WebGL Three.js Texture uploads -->
+    <canvas id="wb-canvas" width="1200" height="800" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
+    <canvas id="cvs-btn-mic" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
+    <canvas id="cvs-btn-hand" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
+    <canvas id="cvs-btn-screen" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
+    <canvas id="cvs-btn-leave" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
   </a-assets>
 
   <a-sky src="#sky-img" rotation="0 -90 0"></a-sky>
 
+  <!-- Presentation Screen (Teacher Screen Share) -->
   <a-plane id="screen-board" position="0 1.95 -3.8" width="5.2" height="2.9" material="shader:flat; color:#111827">
-    <a-text id="wait-text" value="Waiting for screen share..." align="center" position="0 0 0.02" width="6" color="#4b5563"></a-text>
+    <a-text id="wait-text" value="Waiting for screen share..." align="center" position="0 0 0.02" width="6" color="#64748b"></a-text>
   </a-plane>
   <a-plane position="0 1.95 -3.82" width="5.28" height="2.98" material="shader:flat; color:#1d4ed8; opacity:0.5"></a-plane>
   <a-text value="TEACHER'S SCREEN" position="0 0.38 -3.78" align="center" width="5" color="#3b82f6" letter-spacing="3"></a-text>
 
-  <a-plane id="wb-plane" position="3.8 1.9 -2.8" rotation="0 -32 0" width="3.2" height="2.0" material="shader:flat; color:#ffffff; src:#wb-canvas"></a-plane>
+  <!-- Synchronized Whiteboard -->
+  <a-plane id="wb-plane" position="3.8 1.9 -2.8" rotation="0 -32 0" width="3.2" height="2.0" material="shader:flat; color:#ffffff"></a-plane>
   <a-plane position="3.82 1.9 -2.82" rotation="0 -32 0" width="3.28" height="2.08" material="shader:flat; color:#1e40af; opacity:0.6"></a-plane>
   <a-text value="WHITEBOARD" position="3.4 0.82 -2.75" rotation="0 -32 0" align="center" width="3.5" color="#3b82f6" letter-spacing="2"></a-text>
 
@@ -144,34 +157,58 @@
 
   <a-entity id="camera-rig" position="0 1.65 0">
     <a-camera id="main-camera" near="0.05" far="500" look-controls wasd-controls="enabled:false">
-      <!-- High-visibility glowing cursor with fusing countdown animation -->
+      <!-- High-visibility gaze reticle targeting interactive elements -->
       <a-cursor id="vr-cursor" color="#38bdf8" fuse="true" fuse-timeout="1200" opacity="0.85" radius-inner="0.008" radius-outer="0.016"
+        raycaster="objects: .clickable, [vr-btn-click]"
         animation__fusing="property: scale; startEvents: fusing; easing: easeInCubic; dur: 1200; from: 1 1 1; to: 0.15 0.15 0.15"
         animation__reset="property: scale; startEvents: mouseleave; easing: easeOutCubic; dur: 200; to: 1 1 1">
       </a-cursor>
     </a-camera>
   </a-entity>
 
-  <!-- Interactive VR Classroom Console in world space (tilted up toward user) -->
-  <a-entity id="vr-hud-console" position="0 0.95 -2.35" rotation="-22 0 0">
-    <a-plane position="0 0 -0.01" width="2.3" height="0.72" material="shader:flat; color:#0b1329; opacity:0.92"></a-plane>
-    <a-plane position="0 0 -0.015" width="2.34" height="0.76" material="shader:flat; color:#38bdf8; opacity:0.35"></a-plane>
-    <a-text value="CLASSROOM CONTROLS" position="0 0.28 0.01" align="center" width="2.8" color="#94a3b8" letter-spacing="2"></a-text>
+  <!-- World-Space Interactive VR Console — Perfectly positioned in student's forward sightline -->
+  <a-entity id="vr-hud-console" position="0 1.05 -2.25" rotation="-14 0 0">
+    <!-- Dark glass console frame -->
+    <a-plane position="0 0 -0.01" width="2.4" height="0.68" material="shader:flat; color:#0b1329; opacity:0.95"></a-plane>
+    <a-plane position="0 0 -0.015" width="2.44" height="0.72" material="shader:flat; color:#38bdf8; opacity:0.4"></a-plane>
+    <a-text value="CLASSROOM CONTROLS" position="0 0.26 0.01" align="center" width="2.8" color="#94a3b8" letter-spacing="2"></a-text>
 
-    <!-- 4 Interactive VR Buttons with distinct Canvas textures -->
-    <a-plane id="vr-btn-mic" vr-btn-click="action: mic" position="-0.78 -0.04 0.02" width="0.46" height="0.46" material="shader:flat; transparent:true; src:#cvs-btn-mic"></a-plane>
-    <a-plane id="vr-btn-hand" vr-btn-click="action: hand" position="-0.26 -0.04 0.02" width="0.46" height="0.46" material="shader:flat; transparent:true; src:#cvs-btn-hand"></a-plane>
-    <a-plane id="vr-btn-screen" vr-btn-click="action: screen" position="0.26 -0.04 0.02" width="0.46" height="0.46" material="shader:flat; transparent:true; src:#cvs-btn-screen"></a-plane>
-    <a-plane id="vr-btn-leave" vr-btn-click="action: leave" position="0.78 -0.04 0.02" width="0.46" height="0.46" material="shader:flat; transparent:true; src:#cvs-btn-leave"></a-plane>
+    <!-- 1. VR Mic Button -->
+    <a-entity id="vr-btn-mic" class="clickable" vr-btn-click="action: mic" position="-0.75 -0.04 0.02">
+      <a-plane id="vr-btn-mic-bg" width="0.44" height="0.44" material="shader:flat; color:#ef4444; opacity:0.95">
+        <a-plane id="vr-btn-mic-tex" width="0.42" height="0.42" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-mic"></a-plane>
+        <a-text id="vr-txt-mic" value="MIC: MUTED" align="center" position="0 -0.16 0.01" width="1.8" color="#fecaca"></a-text>
+      </a-plane>
+    </a-entity>
+
+    <!-- 2. VR Raise Hand Button -->
+    <a-entity id="vr-btn-hand" class="clickable" vr-btn-click="action: hand" position="-0.25 -0.04 0.02">
+      <a-plane id="vr-btn-hand-bg" width="0.44" height="0.44" material="shader:flat; color:#1e293b; opacity:0.95">
+        <a-plane id="vr-btn-hand-tex" width="0.42" height="0.42" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-hand"></a-plane>
+        <a-text id="vr-txt-hand" value="RAISE HAND" align="center" position="0 -0.16 0.01" width="1.8" color="#93c5fd"></a-text>
+      </a-plane>
+    </a-entity>
+
+    <!-- 3. VR Fix Screen Button -->
+    <a-entity id="vr-btn-screen" class="clickable" vr-btn-click="action: screen" position="0.25 -0.04 0.02">
+      <a-plane id="vr-btn-screen-bg" width="0.44" height="0.44" material="shader:flat; color:#0284c7; opacity:0.95">
+        <a-plane id="vr-btn-screen-tex" width="0.42" height="0.42" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-screen"></a-plane>
+        <a-text value="FIX SCREEN" align="center" position="0 -0.16 0.01" width="1.8" color="#bae6fd"></a-text>
+      </a-plane>
+    </a-entity>
+
+    <!-- 4. VR Leave Button -->
+    <a-entity id="vr-btn-leave" class="clickable" vr-btn-click="action: leave" position="0.75 -0.04 0.02">
+      <a-plane id="vr-btn-leave-bg" width="0.44" height="0.44" material="shader:flat; color:#dc2626; opacity:0.95">
+        <a-plane id="vr-btn-leave-tex" width="0.42" height="0.42" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-leave"></a-plane>
+        <a-text value="LEAVE" align="center" position="0 -0.16 0.01" width="1.8" color="#fca5a5"></a-text>
+      </a-plane>
+    </a-entity>
   </a-entity>
 
 </a-scene>
 
 <script>
-// Dedicated 2D Canvases for VR Console Buttons
-// (Rendered synchronously so icons are immediately visible with high sharpness)
-
-
 var jitsiConn = null;
 var jitsiRoom = null;
 var localAudio = null;
@@ -180,8 +217,9 @@ var handRaised = false;
 var pendingCode = null;
 var videoTex = null;
 var videoTexInterval = null;
+var wbTexture = null;
 
-// ── Firebase Whiteboard Sync Fix ────────────────────────────────
+// ── Firebase Whiteboard Sync ────────────────────────────────────
 var fbCfg = {
   apiKey:"AIzaSyD0gjJbKWJpi8UkNispGFHN3jnxZKKshxE",
   databaseURL:"https://immersivevrclassroom-default-rtdb.firebaseio.com",
@@ -196,21 +234,25 @@ wbCtx.fillStyle = '#ffffff';
 wbCtx.fillRect(0, 0, wbCvs.width, wbCvs.height);
 
 function setupWhiteboard(code) {
-  var ref = db.ref('sessions/'+code+'/whiteboard/strokes');
-  ref.once('value').then(function(s){
-    wbCtx.fillStyle='#fff'; wbCtx.fillRect(0,0,wbCvs.width,wbCvs.height);
-    s.forEach(function(c){ drawStroke(c.val()); }); refreshWb();
-  });
-  ref.on('child_added', function(s){ drawStroke(s.val()); refreshWb(); });
-  db.ref('sessions/'+code+'/whiteboard').on('child_removed', function(s){
-    if(s.key==='strokes'){ wbCtx.fillStyle='#fff'; wbCtx.fillRect(0,0,wbCvs.width,wbCvs.height); refreshWb(); }
+  if (!code) return;
+  var ref = db.ref('sessions/' + code + '/whiteboard/strokes');
+  ref.on('value', function(snapshot) {
+    wbCtx.fillStyle = '#ffffff';
+    wbCtx.fillRect(0, 0, wbCvs.width, wbCvs.height);
+    if (snapshot.exists()) {
+      snapshot.forEach(function(child) {
+        drawStroke(child.val());
+      });
+    }
+    refreshWb();
   });
 }
+
 function drawStroke(s) {
   if (!s || !s.points || s.points.length === 0) return;
   wbCtx.beginPath();
-  wbCtx.strokeStyle = s.color || '#000';
-  wbCtx.lineWidth = s.size || 5;
+  wbCtx.strokeStyle = s.color || '#000000';
+  wbCtx.lineWidth = (s.size || 10) * (wbCvs.width / 800);
   wbCtx.lineCap = 'round';
   wbCtx.lineJoin = 'round';
   wbCtx.moveTo(s.points[0].x * wbCvs.width, s.points[0].y * wbCvs.height);
@@ -220,10 +262,25 @@ function drawStroke(s) {
   wbCtx.stroke();
   wbCtx.closePath();
 }
+
 function refreshWb() {
-  var p=document.getElementById('wb-plane');
-  if(p&&p.components.material&&p.components.material.material.map)
-    p.components.material.material.map.needsUpdate=true;
+  var p = document.getElementById('wb-plane');
+  if (!p) return;
+  var mesh = p.getObject3D('mesh');
+  if (!mesh || !mesh.material) {
+    setTimeout(refreshWb, 100);
+    return;
+  }
+  var THREE = AFRAME.THREE || window.THREE;
+  if (!wbTexture && THREE) {
+    wbTexture = new THREE.CanvasTexture(wbCvs);
+    wbTexture.minFilter = THREE.LinearFilter;
+    wbTexture.magFilter = THREE.LinearFilter;
+    mesh.material.map = wbTexture;
+    mesh.material.color.set(0xffffff);
+  }
+  if (wbTexture) wbTexture.needsUpdate = true;
+  mesh.material.needsUpdate = true;
 }
 
 // ── UI / Status helpers ─────────────────────────────────────────
@@ -236,16 +293,22 @@ function setUsers(n){
 
 // ── Android calls this with the room code ────────────────────────
 function updateRoomCode(code) {
+  if (!code) return;
   pendingCode = code;
   var b=document.getElementById('join-btn');    if(b) b.innerText='Join Room '+code;
   var o=document.getElementById('overlay-status'); if(o) o.innerText='Room '+code+' ready';
+  var rl=document.getElementById('room-label'); if(rl) rl.innerText='Room: '+code;
+
+  // Immediately setup real-time whiteboard listener
+  setupWhiteboard(code);
+
+  // Auto-join immediately so student is connected without waiting for extra tap
+  onJoinTap();
 }
 
 function onJoinTap(){
   if(!pendingCode) return;
   document.getElementById('startup-overlay').style.display='none';
-  document.getElementById('hud-info').style.display='block';
-  document.getElementById('hud-controls').style.display='flex';
   document.getElementById('room-label').innerText='Room: '+pendingCode;
   connectJitsi(pendingCode);
 }
@@ -253,7 +316,6 @@ function onJoinTap(){
 // ── Jitsi connection ─────────────────────────────────────────────
 function connectJitsi(code){
   setStatus('CONNECTING');
-  setupWhiteboard(code);
   JitsiMeetJS.init({ disableAudioLevels:true });
   var roomName = ('vrclassroom_'+code).toLowerCase();
   var cfg = window.config||{};
@@ -270,10 +332,18 @@ function joinRoom(roomName){
   jitsiRoom = jitsiConn.initJitsiConference(roomName,{ openBridgeChannel:true });
   jitsiRoom.on(JitsiMeetJS.events.conference.CONFERENCE_JOINED, function(){
     setStatus('IN CLASS'); setUsers(jitsiRoom.getParticipantCount()+1);
+    // Request student mic stream
     JitsiMeetJS.createLocalTracks({ devices:['audio'] }).then(function(t){
-      localAudio=t[0]; jitsiRoom.addTrack(localAudio);
-      localAudio.mute(); isMuted=true; updateMicUI();
-    }).catch(function(e){ console.error('mic:',e); });
+      if (t && t.length > 0) {
+        localAudio = t[0];
+        jitsiRoom.addTrack(localAudio);
+        if (isMuted) localAudio.mute();
+        else localAudio.unmute();
+      }
+      updateMicUI();
+    }).catch(function(e){
+      console.warn('Student mic init warning:', e);
+    });
   });
   jitsiRoom.on(JitsiMeetJS.events.conference.TRACK_ADDED,   handleRemoteTrack);
   jitsiRoom.on(JitsiMeetJS.events.conference.TRACK_REMOVED, handleRemoteTrackRemoved);
@@ -282,7 +352,7 @@ function joinRoom(roomName){
   jitsiRoom.join();
 }
 
-// ── Remote track handler ─────────────────────────────────────────
+// ── Remote track handler (Audio & Video Screen Share) ────────────
 var screenTrk=null, camTrk=null;
 
 function handleRemoteTrack(track){
@@ -310,8 +380,8 @@ function handleRemoteTrack(track){
 }
 
 function applyVideoTexture(vid){
-  var scene = document.querySelector('a-scene');
-  var THREE = AFRAME.THREE;
+  var THREE = AFRAME.THREE || window.THREE;
+  if(!THREE) return;
   if(videoTex){ videoTex.dispose(); }
   videoTex = new THREE.VideoTexture(vid);
   videoTex.minFilter = THREE.LinearFilter; videoTex.magFilter = THREE.LinearFilter; videoTex.format = THREE.RGBFormat;
@@ -353,200 +423,176 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function refreshPlaneTexture(id) {
-  var el = document.getElementById(id);
-  if (el && el.getObject3D('mesh')) {
-    var mesh = el.getObject3D('mesh');
-    if (mesh.material && mesh.material.map) {
+function refreshPlaneTexture(texPlaneId, cvsId) {
+  var el = document.getElementById(texPlaneId);
+  var cvs = document.getElementById(cvsId);
+  if (!el || !cvs) return;
+  var mesh = el.getObject3D('mesh');
+  if (mesh && mesh.material) {
+    var THREE = AFRAME.THREE || window.THREE;
+    if (!mesh.material.map && THREE) {
+      mesh.material.map = new THREE.CanvasTexture(cvs);
+      mesh.material.transparent = true;
+    }
+    if (mesh.material.map) {
       mesh.material.map.needsUpdate = true;
     }
+    mesh.material.needsUpdate = true;
   }
 }
 
 function renderMicCanvas() {
   var cvs = document.getElementById('cvs-btn-mic');
-  if (!cvs) {
-    cvs = document.createElement('canvas');
-    cvs.id = 'cvs-btn-mic'; cvs.width = 256; cvs.height = 256;
-    cvs.style.display = 'none'; document.body.appendChild(cvs);
-  }
+  if (!cvs) return;
   var ctx = cvs.getContext('2d');
   ctx.clearRect(0, 0, 256, 256);
 
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
-  roundRect(ctx, 8, 8, 240, 240, 36);
+  ctx.fillStyle = isMuted ? 'rgba(239, 68, 68, 0.95)' : 'rgba(34, 197, 94, 0.95)';
+  roundRect(ctx, 12, 12, 232, 232, 40);
   ctx.fill();
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = isMuted ? '#ef4444' : '#22c55e';
+
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 8;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Mic body
+  roundRect(ctx, 114, 60, 28, 52, 14);
   ctx.stroke();
 
-  ctx.fillStyle = isMuted ? 'rgba(239, 68, 68, 0.22)' : 'rgba(34, 197, 94, 0.22)';
-  ctx.beginPath(); ctx.arc(128, 100, 50, 0, Math.PI * 2); ctx.fill();
-
-  ctx.strokeStyle = isMuted ? '#f87171' : '#4ade80';
-  ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-
-  roundRect(ctx, 116, 72, 24, 44, 12);
-  ctx.stroke();
-
+  // Mic stand arc
   ctx.beginPath();
-  ctx.arc(128, 98, 24, 0, Math.PI);
+  ctx.arc(128, 92, 28, 0, Math.PI);
   ctx.stroke();
 
+  // Stem & Base
   ctx.beginPath();
-  ctx.moveTo(128, 122); ctx.lineTo(128, 138);
-  ctx.moveTo(112, 138); ctx.lineTo(144, 138);
+  ctx.moveTo(128, 120); ctx.lineTo(128, 145);
+  ctx.moveTo(108, 145); ctx.lineTo(148, 145);
   ctx.stroke();
 
   if (isMuted) {
-    ctx.strokeStyle = '#ef4444';
-    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 10;
     ctx.beginPath();
-    ctx.moveTo(96, 70); ctx.lineTo(160, 140);
+    ctx.moveTo(85, 55); ctx.lineTo(171, 155);
     ctx.stroke();
   }
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 24px sans-serif';
+  ctx.font = 'bold 26px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(isMuted ? 'MIC MUTED' : 'MIC ACTIVE', 128, 192);
+  ctx.fillText(isMuted ? 'MUTED' : 'ACTIVE', 128, 196);
 
-  ctx.fillStyle = isMuted ? '#fca5a5' : '#86efac';
-  ctx.font = '15px sans-serif';
-  ctx.fillText(isMuted ? 'Gaze to unmute' : 'Gaze to mute', 128, 220);
+  ctx.font = '16px sans-serif';
+  ctx.fillText(isMuted ? 'Gaze to unmute' : 'Gaze to mute', 128, 226);
 
-  refreshPlaneTexture('vr-btn-mic');
+  refreshPlaneTexture('vr-btn-mic-tex', 'cvs-btn-mic');
 }
 
 function renderHandCanvas() {
   var cvs = document.getElementById('cvs-btn-hand');
-  if (!cvs) {
-    cvs = document.createElement('canvas');
-    cvs.id = 'cvs-btn-hand'; cvs.width = 256; cvs.height = 256;
-    cvs.style.display = 'none'; document.body.appendChild(cvs);
-  }
+  if (!cvs) return;
   var ctx = cvs.getContext('2d');
   ctx.clearRect(0, 0, 256, 256);
 
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
-  roundRect(ctx, 8, 8, 240, 240, 36);
+  ctx.fillStyle = handRaised ? 'rgba(245, 158, 11, 0.95)' : 'rgba(30, 41, 59, 0.95)';
+  roundRect(ctx, 12, 12, 232, 232, 40);
   ctx.fill();
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = handRaised ? '#f59e0b' : '#3b82f6';
-  ctx.stroke();
 
-  ctx.fillStyle = handRaised ? 'rgba(245, 158, 11, 0.25)' : 'rgba(59, 130, 246, 0.2)';
-  ctx.beginPath(); ctx.arc(128, 100, 50, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 8;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
 
-  ctx.strokeStyle = handRaised ? '#fbbf24' : '#60a5fa';
-  ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-
+  // Hand shape
   ctx.beginPath();
-  ctx.moveTo(110, 135); ctx.lineTo(110, 102);
-  ctx.moveTo(120, 135); ctx.lineTo(120, 78);
-  ctx.moveTo(128, 135); ctx.lineTo(128, 70);
-  ctx.moveTo(136, 135); ctx.lineTo(136, 78);
-  ctx.moveTo(144, 135); ctx.lineTo(144, 92);
+  ctx.moveTo(105, 130); ctx.lineTo(105, 96);
+  ctx.moveTo(116, 130); ctx.lineTo(116, 70);
+  ctx.moveTo(128, 130); ctx.lineTo(128, 62);
+  ctx.moveTo(140, 130); ctx.lineTo(140, 72);
+  ctx.moveTo(151, 130); ctx.lineTo(151, 88);
   ctx.stroke();
-  roundRect(ctx, 112, 112, 32, 28, 8);
+
+  roundRect(ctx, 106, 110, 44, 38, 10);
   ctx.stroke();
 
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 24px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(handRaised ? 'HAND RAISED' : 'RAISE HAND', 128, 192);
+  ctx.fillText(handRaised ? 'HAND UP' : 'RAISE HAND', 128, 196);
 
-  ctx.fillStyle = handRaised ? '#fde68a' : '#93c5fd';
-  ctx.font = '15px sans-serif';
-  ctx.fillText(handRaised ? 'Gaze to lower' : 'Gaze to ask', 128, 220);
+  ctx.font = '16px sans-serif';
+  ctx.fillText(handRaised ? 'Gaze to lower' : 'Gaze to ask', 128, 226);
 
-  refreshPlaneTexture('vr-btn-hand');
+  refreshPlaneTexture('vr-btn-hand-tex', 'cvs-btn-hand');
 }
 
 function renderFixScreenCanvas() {
   var cvs = document.getElementById('cvs-btn-screen');
-  if (!cvs) {
-    cvs = document.createElement('canvas');
-    cvs.id = 'cvs-btn-screen'; cvs.width = 256; cvs.height = 256;
-    cvs.style.display = 'none'; document.body.appendChild(cvs);
-  }
+  if (!cvs) return;
   var ctx = cvs.getContext('2d');
   ctx.clearRect(0, 0, 256, 256);
 
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
-  roundRect(ctx, 8, 8, 240, 240, 36);
+  ctx.fillStyle = 'rgba(2, 132, 199, 0.95)';
+  roundRect(ctx, 12, 12, 232, 232, 40);
   ctx.fill();
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = '#38bdf8';
-  ctx.stroke();
 
-  ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
-  ctx.beginPath(); ctx.arc(128, 100, 50, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 8;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
 
-  ctx.strokeStyle = '#38bdf8';
-  ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-
-  roundRect(ctx, 100, 75, 56, 38, 6);
+  // Crosshair / Monitor
+  roundRect(ctx, 95, 68, 66, 46, 8);
   ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(128, 113); ctx.lineTo(128, 129);
-  ctx.moveTo(114, 129); ctx.lineTo(142, 129);
+  ctx.moveTo(128, 114); ctx.lineTo(128, 134);
+  ctx.moveTo(112, 134); ctx.lineTo(144, 134);
   ctx.stroke();
-
-  ctx.fillStyle = '#38bdf8';
-  ctx.beginPath(); ctx.arc(128, 94, 5, 0, Math.PI * 2); ctx.fill();
 
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 24px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('FIX SCREEN', 128, 192);
+  ctx.fillText('FIX SCREEN', 128, 196);
 
-  ctx.fillStyle = '#bae6fd';
-  ctx.font = '15px sans-serif';
-  ctx.fillText('Center view', 128, 220);
+  ctx.font = '16px sans-serif';
+  ctx.fillText('Center view', 128, 226);
 
-  refreshPlaneTexture('vr-btn-screen');
+  refreshPlaneTexture('vr-btn-screen-tex', 'cvs-btn-screen');
 }
 
 function renderLeaveCanvas() {
   var cvs = document.getElementById('cvs-btn-leave');
-  if (!cvs) {
-    cvs = document.createElement('canvas');
-    cvs.id = 'cvs-btn-leave'; cvs.width = 256; cvs.height = 256;
-    cvs.style.display = 'none'; document.body.appendChild(cvs);
-  }
+  if (!cvs) return;
   var ctx = cvs.getContext('2d');
   ctx.clearRect(0, 0, 256, 256);
 
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
-  roundRect(ctx, 8, 8, 240, 240, 36);
+  ctx.fillStyle = 'rgba(220, 38, 38, 0.95)';
+  roundRect(ctx, 12, 12, 232, 232, 40);
   ctx.fill();
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = '#ef4444';
-  ctx.stroke();
 
-  ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
-  ctx.beginPath(); ctx.arc(128, 100, 50, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 8;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
 
-  ctx.strokeStyle = '#f87171';
-  ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-
-  ctx.strokeRect(108, 76, 28, 48);
+  // Exit door icon
+  ctx.strokeRect(102, 68, 34, 60);
   ctx.beginPath();
-  ctx.moveTo(136, 100); ctx.lineTo(154, 100);
-  ctx.moveTo(146, 90); ctx.lineTo(156, 100); ctx.lineTo(146, 110);
+  ctx.moveTo(136, 98); ctx.lineTo(162, 98);
+  ctx.moveTo(150, 86); ctx.lineTo(164, 98); ctx.lineTo(150, 110);
   ctx.stroke();
 
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 24px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('LEAVE CLASS', 128, 192);
+  ctx.fillText('LEAVE', 128, 196);
 
-  ctx.fillStyle = '#fca5a5';
-  ctx.font = '15px sans-serif';
-  ctx.fillText('Exit session', 128, 220);
+  ctx.font = '16px sans-serif';
+  ctx.fillText('Exit class', 128, 226);
 
-  refreshPlaneTexture('vr-btn-leave');
+  refreshPlaneTexture('vr-btn-leave-tex', 'cvs-btn-leave');
 }
 
 function initVRButtonCanvases() {
@@ -564,39 +610,72 @@ function updateMicUI(){
       ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23" stroke="#fff"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="22"/></svg>'
       : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
   }
+
+  // Update 3D VR Console elements
+  var micBg = document.getElementById('vr-btn-mic-bg');
+  if (micBg) micBg.setAttribute('material', 'color', isMuted ? '#ef4444' : '#22c55e');
+  var micTxt = document.getElementById('vr-txt-mic');
+  if (micTxt) {
+    micTxt.setAttribute('value', isMuted ? 'MIC: MUTED' : 'MIC: ACTIVE');
+    micTxt.setAttribute('color', isMuted ? '#fecaca' : '#bbf7d0');
+  }
+
   renderMicCanvas();
 }
 
 function updateHandUI() {
   var b = document.getElementById('btn-hand');
-  if (b) b.classList.toggle('on', handRaised);
+  if (b) b.className = handRaised ? 'hbtn hand-on' : 'hbtn';
+
+  // Update 3D VR Console elements
+  var handBg = document.getElementById('vr-btn-hand-bg');
+  if (handBg) handBg.setAttribute('material', 'color', handRaised ? '#f59e0b' : '#1e293b');
+  var handTxt = document.getElementById('vr-txt-hand');
+  if (handTxt) {
+    handTxt.setAttribute('value', handRaised ? 'HAND UP' : 'RAISE HAND');
+    handTxt.setAttribute('color', handRaised ? '#fef3c7' : '#93c5fd');
+  }
+
   renderHandCanvas();
 }
 
 function toggleMute(){
   isMuted = !isMuted;
   if (localAudio) {
-    if (isMuted) localAudio.mute();
-    else localAudio.unmute();
+    if (isMuted) {
+      localAudio.mute().catch(function(){});
+    } else {
+      localAudio.unmute().catch(function(){});
+    }
   } else if (!isMuted) {
     JitsiMeetJS.createLocalTracks({ devices: ['audio'] }).then(function(t){
-      localAudio = t[0];
-      if (jitsiRoom) jitsiRoom.addTrack(localAudio);
+      if (t && t.length > 0) {
+        localAudio = t[0];
+        if (jitsiRoom) jitsiRoom.addTrack(localAudio);
+      }
       updateMicUI();
     }).catch(function(e){
       isMuted = true;
       console.warn('Mic error: ' + e.message);
+      updateMicUI();
     });
   }
+
   updateMicUI();
-  if (window.AndroidBridge && window.AndroidBridge.toggleMute) {
-    window.AndroidBridge.toggleMute();
+
+  // Inform native Android and Firebase
+  if (window.AndroidBridge) {
+    if (window.AndroidBridge.setMuteState) {
+      window.AndroidBridge.setMuteState(isMuted);
+    } else if (window.AndroidBridge.toggleMute) {
+      window.AndroidBridge.toggleMute();
+    }
   }
 }
 
 function forceMute() {
   isMuted = true;
-  if (localAudio) localAudio.mute();
+  if (localAudio) localAudio.mute().catch(function(){});
   updateMicUI();
 }
 
@@ -639,10 +718,17 @@ function endClass(){
 }
 
 function updateMuteState(m){
-  if (m !== isMuted) toggleMute();
+  if (m !== isMuted) {
+    isMuted = m;
+    if (localAudio) {
+      if (isMuted) localAudio.mute().catch(function(){});
+      else localAudio.unmute().catch(function(){});
+    }
+    updateMicUI();
+  }
 }
 
-// Cardboard screen touch activates hovered VR button immediately
+// Cardboard touch trigger activates hovered VR button immediately
 window.addEventListener('touchstart', function(e) {
   var cursorEl = document.getElementById('vr-cursor');
   if (cursorEl && cursorEl.components && cursorEl.components.raycaster) {
@@ -655,10 +741,8 @@ window.addEventListener('touchstart', function(e) {
 
 window.addEventListener('load', function(){
   initVRButtonCanvases();
-  if (!window.AndroidBridge && !pendingCode) {
-    var c = prompt('Enter Room Code:');
-    if (c) updateRoomCode(c.trim());
-  }
+  setTimeout(initVRButtonCanvases, 500);
+  setTimeout(refreshWb, 800);
 });
 </script>
 </body>

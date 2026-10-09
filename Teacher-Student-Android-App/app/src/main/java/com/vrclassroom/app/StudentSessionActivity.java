@@ -66,19 +66,28 @@ public class StudentSessionActivity extends AppCompatActivity {
     private void setupWebView() {
         if (webView != null && webView.getParent() != null) return; // already setup
         
+        // Optimize hardware audio routing for WebRTC communication
+        android.media.AudioManager audioManager = (android.media.AudioManager) getSystemService(android.content.Context.AUDIO_SERVICE);
+        if (audioManager != null) {
+            audioManager.setMode(android.media.AudioManager.MODE_IN_COMMUNICATION);
+            audioManager.setSpeakerphoneOn(true);
+        }
+
         webView = new WebView(this);
         setContentView(webView);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setAllowFileAccess(true);
+        settings.setAllowContentAccess(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
 
-        
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
-                request.grant(request.getResources());
+                runOnUiThread(() -> request.grant(request.getResources()));
             }
         });
         
@@ -112,6 +121,16 @@ public class StudentSessionActivity extends AppCompatActivity {
     }
 
     private class WebAppInterface {
+        @JavascriptInterface
+        public void setMuteState(boolean muted) {
+            FirebaseUser user = mAuth.getCurrentUser();
+            if (user != null && roomCode != null) {
+                isMuted = muted;
+                mDatabase.child("sessions").child(roomCode).child("participants")
+                        .child(user.getUid()).child("isMuted").setValue(muted);
+            }
+        }
+
         @JavascriptInterface
         public void raiseHand() {
             FirebaseUser user = mAuth.getCurrentUser();
