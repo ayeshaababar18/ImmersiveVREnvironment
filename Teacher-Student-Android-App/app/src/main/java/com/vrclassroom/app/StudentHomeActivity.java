@@ -93,6 +93,7 @@ public class StudentHomeActivity extends AppCompatActivity {
         String classId;
         String name;
         boolean isLive;
+        String attachedSessionCode;
         View cardView;
     }
     private final Map<String, EnrolledClassItem> enrolledClassMap = new HashMap<>();
@@ -886,9 +887,11 @@ public class StudentHomeActivity extends AppCompatActivity {
 
                 EnrolledClassItem item = enrolledClassMap.get(classId);
                 View card;
+                boolean isNewCard = false;
                 if (item != null && item.cardView != null) {
                     card = item.cardView;
                 } else {
+                    isNewCard = true;
                     card = getLayoutInflater().inflate(R.layout.item_enrolled_class, llMyClasses, false);
                     card.setTag(classId);
                     item = new EnrolledClassItem();
@@ -913,10 +916,13 @@ public class StudentHomeActivity extends AppCompatActivity {
                 boolean expanded = classExpanded.getOrDefault(classId, false);
                 llClassDetails.setVisibility(expanded ? View.VISIBLE : View.GONE);
 
-                StudentListAdapter adapter = new StudentListAdapter();
-                rvStudentList.setLayoutManager(new androidx.recyclerview.widget.LinearLayoutManager(StudentHomeActivity.this));
-                rvStudentList.setAdapter(adapter);
-                rvStudentList.setVisibility(View.VISIBLE);
+                if (isNewCard) {
+                    StudentListAdapter adapter = new StudentListAdapter();
+                    rvStudentList.setLayoutManager(new androidx.recyclerview.widget.LinearLayoutManager(StudentHomeActivity.this));
+                    rvStudentList.setAdapter(adapter);
+                    rvStudentList.setVisibility(View.VISIBLE);
+                    loadEnrolledStudents(classId, card, rvStudentList, adapter);
+                }
 
                 View.OnClickListener toggleListener = v -> {
                     boolean currentlyExpanded = classExpanded.getOrDefault(classId, false);
@@ -950,9 +956,6 @@ public class StudentHomeActivity extends AppCompatActivity {
                                 public void onCancelled(@NonNull DatabaseError e) {}
                             });
                 }
-
-                // Load enrolled students list
-                loadEnrolledStudents(classId, card, rvStudentList, adapter);
 
                 // Bind real-time active status with actual session verification
                 bindClassActiveState(classId, item.name, rawStatus, sessionCode, item, card, tvBadge, btnJoin, toggleListener);
@@ -1012,11 +1015,18 @@ public class StudentHomeActivity extends AppCompatActivity {
                                       View.OnClickListener toggleListener) {
         if (TextUtils.isEmpty(sessionCode)) {
             detachSessionListenerForClass(classId);
+            item.attachedSessionCode = null;
             applyClassStatusUi(classId, className, false, null, item, card, tvBadge, btnJoin, toggleListener);
             return;
         }
 
+        // If listener is already attached to this exact session code, do not re-attach!
+        if (sessionCode.equals(item.attachedSessionCode) && classSessionRefs.containsKey(classId)) {
+            return;
+        }
+
         detachSessionListenerForClass(classId);
+        item.attachedSessionCode = sessionCode;
         final String activeCode = sessionCode;
         DatabaseReference sRef = mDatabase.child("sessions").child(activeCode);
         ValueEventListener sListener = new ValueEventListener() {
@@ -1026,11 +1036,6 @@ public class StudentHomeActivity extends AppCompatActivity {
                 boolean reallyLive = sSnap.exists() && isSessionActive(sStatus);
 
                 if (!reallyLive) {
-                    // Session is closed or non-existent in Firebase! Clean up stale state in class node
-                    if (isLiveClassStatus(rawStatus)) {
-                        mDatabase.child("classes").child(classId).child("status").setValue("idle");
-                        mDatabase.child("classes").child(classId).child("activeSessionCode").removeValue();
-                    }
                     applyClassStatusUi(classId, className, false, null, item, card, tvBadge, btnJoin, toggleListener);
                 } else {
                     applyClassStatusUi(classId, className, true, activeCode, item, card, tvBadge, btnJoin, toggleListener);
@@ -1093,6 +1098,20 @@ public class StudentHomeActivity extends AppCompatActivity {
             String nameB = b.name != null ? b.name : "";
             return nameA.compareToIgnoreCase(nameB);
         });
+
+        // Check if current child order already matches the sorted order
+        if (llMyClasses.getChildCount() == list.size()) {
+            boolean alreadySorted = true;
+            for (int i = 0; i < list.size(); i++) {
+                if (llMyClasses.getChildAt(i) != list.get(i).cardView) {
+                    alreadySorted = false;
+                    break;
+                }
+            }
+            if (alreadySorted) {
+                return; // Order already identical! ZERO removals, ZERO layout churn, ZERO blinking!
+            }
+        }
 
         llMyClasses.removeAllViews();
         for (EnrolledClassItem it : list) {
