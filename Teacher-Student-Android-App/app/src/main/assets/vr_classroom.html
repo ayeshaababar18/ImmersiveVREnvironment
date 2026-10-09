@@ -149,9 +149,9 @@
 
 <video id="teacher-video" autoplay playsinline webkit-playsinline style="position:fixed;top:-9999px;left:-9999px;width:640px;height:360px;opacity:0.01;pointer-events:none;z-index:-100;"></video>
 
-<a-scene antialias="true" background="color:#010810" vr-mode-ui="enabled:true" renderer="colorManagement:true;physicallyCorrectLights:false">
+<a-scene antialias="true" background="color:#010810" vr-mode-ui="enabled:true" renderer="colorManagement:true;physicallyCorrectLights:true">
   <a-assets timeout="30000">
-    <img id="sky-img" src="360view.jpg" crossorigin="anonymous">
+    <a-asset-item id="classroom-model" src="Scaniverse.glb"></a-asset-item>
     <!-- Dedicated off-screen canvases kept valid for WebGL Three.js Texture uploads -->
     <canvas id="wb-canvas" width="1200" height="800" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
     <canvas id="cvs-btn-mic" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
@@ -160,10 +160,12 @@
     <canvas id="cvs-btn-leave" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
   </a-assets>
 
-  <a-sky src="#sky-img" rotation="0 0 0"></a-sky>
+  <!-- 3D Scanned Classroom Environment from yesterday -->
+  <a-entity id="classroom-model-entity" gltf-model="#classroom-model" scale="1 1 1" position="0 0 0" rotation="0 0 0" shadow="receive: true"></a-entity>
 
-  <a-light type="ambient" color="#ffffff" intensity="0.9"></a-light>
-  <a-light type="directional" position="0 4 2" color="#fff" intensity="0.3"></a-light>
+  <a-light type="ambient" color="#ffffff" intensity="0.85"></a-light>
+  <a-light type="directional" position="2 4 3" color="#ffffff" intensity="0.6"></a-light>
+  <a-light type="directional" position="-2 3 -2" color="#93c5fd" intensity="0.25"></a-light>
 
   <!-- Complete Classroom Stage — Centered directly in front of student -->
   <a-entity id="classroom-stage" position="0 0 0" rotation="0 0 0">
@@ -210,17 +212,15 @@
     </a-entity>
   </a-entity>
 
-  <!-- Camera Rig with High-Precision Raycasting Gaze Reticle -->
+  <!-- Camera Rig with Clean Non-Fusing Aim Reticle for Bluetooth VR Controllers -->
   <a-entity id="camera-rig" position="0 1.65 0">
     <a-camera id="main-camera" near="0.05" far="500" look-controls wasd-controls="enabled:false">
       <a-entity id="vr-cursor"
-        cursor="fuse: true; fuseTimeout: 900"
-        raycaster="objects: .clickable; interval: 40"
+        cursor="fuse: false; rayOrigin: entity"
+        raycaster="objects: .clickable; interval: 30"
         position="0 0 -1.2"
-        geometry="primitive: circle; radius: 0.014"
-        material="color: #ffffff; shader: flat; opacity: 0.85; depthTest: false"
-        animation__fusing="property: scale; startEvents: fusing; easing: easeInCubic; dur: 900; from: 1 1 1; to: 0.2 0.2 0.2"
-        animation__reset="property: scale; startEvents: mouseleave; easing: easeOutCubic; dur: 150; to: 1 1 1">
+        geometry="primitive: circle; radius: 0.012"
+        material="color: #ffffff; shader: flat; opacity: 0.85; depthTest: false">
       </a-entity>
     </a-camera>
   </a-entity>
@@ -815,8 +815,8 @@ function updateMuteState(m){
   }
 }
 
-// Cardboard touch trigger activates hovered VR button immediately
-window.addEventListener('touchstart', function(e) {
+// ── Bluetooth VR Controller & Click Handler ─────────────────────
+window.triggerVRClick = function() {
   var cursorEl = document.getElementById('vr-cursor');
   if (cursorEl && cursorEl.components && cursorEl.components.raycaster) {
     var intersected = cursorEl.components.raycaster.intersectedEls;
@@ -825,17 +825,36 @@ window.addEventListener('touchstart', function(e) {
         var target = intersected[i];
         if (target.components && target.components['vr-btn-click']) {
           target.emit('click');
-          return;
+          return true;
         }
         var parent = target.closest('[vr-btn-click]');
         if (parent) {
           parent.emit('click');
-          return;
+          return true;
         }
       }
     }
   }
+  return false;
+};
+
+// Bluetooth VR Controller key buttons (Enter, Space, Button A, DPad Center, etc.)
+window.addEventListener('keydown', function(e) {
+  var code = e.keyCode || e.which;
+  if (code === 13 || code === 32 || code === 66 || code === 96 || code === 23 || 
+      code === 97 || code === 99 || code === 100 || e.key === 'Enter' || e.key === ' ') {
+    window.triggerVRClick();
+  }
+});
+
+// Touch / Cardboard click trigger
+window.addEventListener('touchstart', function(e) {
+  window.triggerVRClick();
 }, { passive: true });
+
+window.addEventListener('click', function(e) {
+  window.triggerVRClick();
+});
 
 window.addEventListener('load', function(){
   initVRButtonCanvases();
