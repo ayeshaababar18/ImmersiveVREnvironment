@@ -4,6 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>VR Classroom</title>
+  <script src="webxr-polyfill.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/webxr-polyfill@latest/build/webxr-polyfill.min.js';"></script>
+  <script>
+    if (typeof WebXRPolyfill !== 'undefined') {
+      try {
+        window._poly = new WebXRPolyfill({ cardboard: true });
+        console.log('WebXRPolyfill initialized for Cardboard stereoscopic VR');
+      } catch(e) { console.warn('WebXRPolyfill init warning:', e); }
+    }
+  </script>
   <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
   <script src="https://alpha.jitsi.net/libs/lib-jitsi-meet.min.js"></script>
   <script src="https://alpha.jitsi.net/config.js"></script>
@@ -139,13 +148,16 @@
   <button class="hbtn screen-fixed" id="btn-screen" onclick="fixScreen()" title="Center / Fix View on Student">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
   </button>
-  <button class="hbtn" id="btn-vr" onclick="enterVR()" title="Toggle VR Cardboard Mode">
+  <button class="hbtn" id="btn-vr" onclick="toggleVR()" title="Toggle VR Cardboard Mode">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 13.5v-3C22 7.46 17.52 3 12 3S2 7.46 2 10.5v3c0 2.21 1.79 4 4 4h1.5c1.1 0 2-.9 2-2v-1c0-1.1.9-2 2-2h1c1.1 0 2 .9 2 2v1c0 1.1.9 2 2 2H18c2.21 0 4-1.79 4-4Z"/></svg>
   </button>
   <button class="hbtn end" onclick="endClass()" title="Leave Class">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="22" y1="2" x2="2" y2="22"/></svg>
   </button>
 </div>
+
+<!-- Center alignment notch for Google Cardboard / stereoscopic headsets -->
+<div id="vr-center-divider" style="display:none;position:fixed;top:0;left:50%;width:2px;height:100%;background:rgba(255,255,255,0.22);transform:translateX(-50%);z-index:9998;pointer-events:none;"></div>
 
 <video id="teacher-video" autoplay muted playsinline webkit-playsinline style="position:fixed;top:-9999px;left:-9999px;width:640px;height:360px;opacity:0.01;pointer-events:none;z-index:-100;"></video>
 
@@ -310,6 +322,30 @@ function setUsers(n){
   var el=document.getElementById('users-label'); if(el) el.innerText='Users: '+n;
 }
 
+function setupScreenShareListener(code) {
+  if (!code) return;
+  var ref = db.ref('sessions/' + code + '/screenShare');
+  ref.on('value', function(snapshot) {
+    var data = snapshot.val();
+    var isActive = data && data.active;
+    var waitText = document.getElementById('wait-text');
+    var screenBoard = document.getElementById('screen-board');
+    if (isActive) {
+      if (waitText && (!videoTex || !screenTrk)) {
+        waitText.setAttribute('value', 'Screen share is active');
+      }
+    } else {
+      if (!screenTrk && !camTrk) {
+        if (waitText) {
+          waitText.setAttribute('value', 'Waiting for screen share...');
+          waitText.setAttribute('visible', 'true');
+        }
+        if (screenBoard) screenBoard.setAttribute('material', 'color', '#111827');
+      }
+    }
+  });
+}
+
 // ── Android calls this with the room code ────────────────────────
 function updateRoomCode(code) {
   if (!code) return;
@@ -318,8 +354,9 @@ function updateRoomCode(code) {
   var o=document.getElementById('overlay-status'); if(o) o.innerText='Room '+code+' ready';
   var rl=document.getElementById('room-label'); if(rl) rl.innerText='Room: '+code;
 
-  // Immediately setup real-time whiteboard listener
+  // Immediately setup real-time whiteboard & screen share listeners
   setupWhiteboard(code);
+  setupScreenShareListener(code);
 
   // Auto-join immediately so student is connected without waiting for extra tap
   onJoinTap();
@@ -801,9 +838,131 @@ function fixScreen(){
   }
 }
 
+var isStereoMode = false;
+var stereoCam = null;
+var prevRender = null;
+
+function toggleVR(){
+  var s = document.querySelector('a-scene');
+  if (!s) return;
+  if (isStereoMode || (s.is && s.is('vr-mode'))) {
+    exitVR();
+  } else {
+    enterVR();
+  }
+}
+
 function enterVR(){
   var s = document.querySelector('a-scene');
-  if (s) s.enterVR();
+  if (!s) return;
+  try {
+    s.enterVR();
+  } catch(e) {
+    console.warn('Native enterVR notice:', e);
+  }
+  setTimeout(function() {
+    enableStereoscopicView(s);
+  }, 100);
+}
+
+function exitVR(){
+  var s = document.querySelector('a-scene');
+  if (s) {
+    try {
+      if (s.is && s.is('vr-mode')) s.exitVR();
+    } catch(e) {}
+  }
+  disableStereoscopicView(s);
+}
+
+function enableStereoscopicView(scene){
+  var THREE = AFRAME.THREE || window.THREE;
+  if (!scene || !THREE) return;
+
+  var divider = document.getElementById('vr-center-divider');
+  if (divider) divider.style.display = 'block';
+
+  var btnVR = document.getElementById('btn-vr');
+  if (btnVR) {
+    btnVR.classList.add('on');
+    btnVR.style.background = '#22c55e';
+    btnVR.style.borderColor = '#4ade80';
+  }
+
+  isStereoMode = true;
+
+  // If A-Frame's WebXR renderer is presenting stereoscopically via WebXRPolyfill Cardboard display:
+  if (scene.renderer && scene.renderer.xr && scene.renderer.xr.isPresenting) {
+    console.log('WebXR Cardboard session active and presenting');
+    return;
+  }
+
+  // Fallback: Dual-lens stereoscopic projection via Three.js StereoCamera
+  if (!stereoCam) {
+    stereoCam = new THREE.StereoCamera();
+    stereoCam.aspect = 0.5;
+    stereoCam.eyeSep = 0.064; // standard 64mm IPD
+  }
+
+  var renderer = scene.renderer;
+  if (!renderer) return;
+
+  if (!prevRender) {
+    prevRender = scene.render.bind(scene);
+  }
+
+  scene.render = function() {
+    if (!isStereoMode) {
+      if (prevRender) prevRender();
+      return;
+    }
+
+    var size = renderer.getSize(new THREE.Vector2());
+    if (!size.x || !size.y) return;
+
+    var halfW = Math.floor(size.x / 2);
+    var h = size.y;
+    var cam = scene.camera;
+    if (!cam) return;
+
+    stereoCam.update(cam);
+
+    renderer.autoClear = false;
+    renderer.clear();
+    renderer.setScissorTest(true);
+
+    // Left Eye (Left lens)
+    renderer.setViewport(0, 0, halfW, h);
+    renderer.setScissor(0, 0, halfW, h);
+    renderer.render(scene.object3D, stereoCam.cameraL);
+
+    // Right Eye (Right lens)
+    renderer.setViewport(halfW, 0, halfW, h);
+    renderer.setScissor(halfW, 0, halfW, h);
+    renderer.render(scene.object3D, stereoCam.cameraR);
+
+    renderer.setScissorTest(false);
+  };
+}
+
+function disableStereoscopicView(scene){
+  isStereoMode = false;
+  var divider = document.getElementById('vr-center-divider');
+  if (divider) divider.style.display = 'none';
+
+  var btnVR = document.getElementById('btn-vr');
+  if (btnVR) {
+    btnVR.classList.remove('on');
+    btnVR.style.background = '';
+    btnVR.style.borderColor = '';
+  }
+
+  if (scene && scene.renderer) {
+    var renderer = scene.renderer;
+    renderer.setScissorTest(false);
+    var size = renderer.getSize(new THREE.Vector2());
+    renderer.setViewport(0, 0, size.x, size.y);
+  }
 }
 
 function endClass(){
@@ -880,7 +1039,11 @@ window.addEventListener('load', function(){
   var scene = document.querySelector('a-scene');
   if (scene) {
     scene.addEventListener('enter-vr', function() {
-      setTimeout(fixScreen, 400);
+      setTimeout(fixScreen, 300);
+      enableStereoscopicView(scene);
+    });
+    scene.addEventListener('exit-vr', function() {
+      disableStereoscopicView(scene);
     });
   }
 });

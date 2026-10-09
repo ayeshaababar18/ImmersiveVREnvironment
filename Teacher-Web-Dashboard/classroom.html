@@ -1099,6 +1099,15 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             const btn = document.getElementById('btn-share');
             btn.classList.toggle('active');
             btn.innerHTML = isShareOn ? icons.shareOn : icons.shareOff;
+            
+            // Broadcast screen share status to Firebase so student VR views
+            // can detect it and show the stream on the 3D whiteboard plane
+            if (currentRoomCode) {
+                db.ref('sessions/' + currentRoomCode + '/screenShare').set({
+                    active: isShareOn,
+                    timestamp: firebase.database.ServerValue.TIMESTAMP
+                });
+            }
         }
 
         let isMutedAll = false;
@@ -1307,6 +1316,7 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                         const updates = {};
                         updates['sessions/' + currentRoomCode + '/status'] = 'closed';
                         updates['sessions/' + currentRoomCode + '/closedAt'] = Date.now();
+                        updates['sessions/' + currentRoomCode + '/screenShare'] = null; // cleanup screen share state
                         if (sData && sData.classId) {
                             updates['classes/' + sData.classId + '/status'] = 'idle';
                             updates['classes/' + sData.classId + '/activeSessionCode'] = null;

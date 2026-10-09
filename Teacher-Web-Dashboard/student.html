@@ -4,6 +4,15 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Immersive VR Classroom</title>
+    <!-- WebXR Polyfill for Cardboard stereoscopic split-screen on mobile -->
+    <script src="webxr-polyfill.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/webxr-polyfill@latest/build/webxr-polyfill.min.js';"></script>
+    <script>
+      if (typeof WebXRPolyfill !== 'undefined') {
+        try {
+          window._poly = new WebXRPolyfill({ cardboard: true });
+        } catch(e) { console.warn(e); }
+      }
+    </script>
     <!-- A-Frame for 360 VR Environment -->
     <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
     <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
@@ -20,78 +29,25 @@
         overflow: hidden; font-family: 'Inter', sans-serif; background: #000; 
       }
       
-      /* --- JITSI SCREEN SHARE & AUDIO CONTAINER --- */
+      /* --- HIDDEN JITSI CONTAINER (only for WebRTC audio/video transport) --- */
       #meet-container {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        width: 82vw;
-        height: 74vh;
-        z-index: 500;
-        border-radius: 20px;
-        background: rgba(15, 23, 42, 0.95);
-        border: 2px solid rgba(255, 255, 255, 0.15);
-        box-shadow: 0 25px 60px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.05);
-        overflow: hidden;
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        pointer-events: auto;
-      }
-
-      #meet-container.minimized {
-        top: 24px;
-        right: 24px;
-        left: auto;
-        transform: none;
-        width: 280px;
-        height: 160px;
-        border-radius: 14px;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
-      }
-
-      #meet-container.fullscreen {
-        top: 0;
-        left: 0;
-        transform: none;
-        width: 100vw;
-        height: 100vh;
-        border-radius: 0;
-        border: none;
-      }
-
-      /* Screen Header Bar with size controls */
-      .screen-bar {
-        position: absolute;
-        top: -44px;
-        left: 0;
+        position: fixed;
+        bottom: 0;
         right: 0;
-        height: 40px;
-        background: rgba(15, 23, 42, 0.85);
-        backdrop-filter: blur(12px);
-        border-radius: 12px 12px 0 0;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-bottom: none;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 0 16px;
-        color: white;
-        font-size: 13px;
-        font-weight: 600;
-        z-index: 501;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+        z-index: -1;
+        overflow: hidden;
       }
-      .screen-bar-btn {
-        background: rgba(255, 255, 255, 0.1);
-        border: none;
-        color: white;
-        padding: 4px 10px;
-        border-radius: 6px;
-        font-size: 11px;
-        font-weight: 600;
-        cursor: pointer;
-        transition: 0.2s;
+
+      /* Hidden video element to capture Jitsi screen share stream */
+      #screen-share-video {
+        display: none;
+        width: 1280;
+        height: 720;
       }
-      .screen-bar-btn:hover { background: rgba(255, 255, 255, 0.25); }
 
       /* --- TOP INFO HUD --- */
       .info-panel {
@@ -108,6 +64,23 @@
       .info-row.highlight { background: rgba(59, 130, 246, 0.15); padding: 6px 10px; border-radius: 10px; color: #60a5fa; margin-top: 10px; border: 1px solid rgba(59, 130, 246, 0.3); }
       #status { color: #4ade80; font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; }
 
+      /* --- SCREEN MODE INDICATOR (shown when screen share is active) --- */
+      .screen-mode-indicator {
+        position: absolute; top: 20px; right: 20px; z-index: 1000;
+        background: rgba(59, 130, 246, 0.2);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(59, 130, 246, 0.3);
+        padding: 10px 16px; border-radius: 12px; color: #93c5fd;
+        font-size: 12px; font-weight: 600; letter-spacing: 0.5px;
+        display: none; pointer-events: auto;
+        animation: fadeIn 0.5s ease;
+      }
+      .screen-mode-indicator.active { display: flex; align-items: center; gap: 8px; }
+      .screen-mode-indicator .live-dot { 
+        width: 8px; height: 8px; background: #3b82f6; border-radius: 50%;
+        box-shadow: 0 0 10px #3b82f6; animation: pulse 1.5s infinite;
+      }
+
       /* --- BOTTOM CONTROLS HUD --- */
       .hud-bottom-bar {
         position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 1000;
@@ -120,6 +93,7 @@
         width: 50px; height: 50px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.1);
         background: rgba(255, 255, 255, 0.08); color: white; font-size: 22px; display: flex; align-items: center; justify-content: center;
         cursor: pointer; transition: all 0.25s ease; outline: none;
+        position: relative;
       }
       .hud-btn:hover { background: rgba(255, 255, 255, 0.25); transform: translateY(-3px) scale(1.05); }
       .hud-btn:active { transform: translateY(0) scale(0.95); }
@@ -127,7 +101,23 @@
       .hud-btn.danger { background: #ef4444; border-color: #f87171; box-shadow: 0 6px 16px rgba(239, 68, 68, 0.4); }
       .hud-btn.danger-call { width: 70px; border-radius: 35px; background: #ef4444; }
 
+      /* Tooltip on hover */
+      .hud-btn::after {
+        content: attr(data-tooltip);
+        position: absolute; bottom: 110%; left: 50%; transform: translateX(-50%);
+        background: rgba(15, 23, 42, 0.9); color: white; font-size: 11px; font-weight: 600;
+        padding: 6px 10px; border-radius: 8px; white-space: nowrap;
+        opacity: 0; pointer-events: none; transition: opacity 0.2s;
+      }
+      .hud-btn:hover::after { opacity: 1; }
+
+      /* Divider between button groups */
+      .hud-divider {
+        width: 1px; height: 32px; background: rgba(255, 255, 255, 0.15);
+      }
+
       @keyframes pulse { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.4); } 100% { opacity: 1; transform: scale(1); } }
+      @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
     </style>
   </head>
   <body>
@@ -148,38 +138,48 @@
       </div>
     </div>
 
-    <!-- Jitsi Screen Share & Audio Container -->
-    <div id="meet-container">
-      <div class="screen-bar">
-        <span>Teacher's Broadcast & Shared Screen</span>
-        <div style="display:flex; gap:6px;">
-          <button class="screen-bar-btn" onclick="toggleScreenMode('minimize')">Pip</button>
-          <button class="screen-bar-btn" onclick="toggleScreenMode('normal')">Window</button>
-          <button class="screen-bar-btn" onclick="toggleScreenMode('fullscreen')">Max</button>
-        </div>
-      </div>
+    <!-- Screen Share Active Indicator -->
+    <div class="screen-mode-indicator" id="screen-share-indicator">
+      <div class="live-dot"></div>
+      <span>SCREEN SHARE ACTIVE</span>
     </div>
+
+    <!-- Hidden Jitsi container (audio/video WebRTC transport only) -->
+    <div id="meet-container"></div>
+
+    <!-- Hidden video element for capturing Jitsi screen share -->
+    <video id="screen-share-video" autoplay playsinline muted crossorigin="anonymous"></video>
 
     <!-- Bottom HUD Bar -->
     <div class="hud-bottom-bar">
       <!-- Microphone -->
-      <button class="hud-btn" id="btn-mic" onclick="toggleMute()" title="Toggle Microphone">
+      <button class="hud-btn" id="btn-mic" onclick="toggleMute()" data-tooltip="Mic Toggle">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>
       </button>
       <!-- Raise Hand -->
-      <button class="hud-btn" id="btn-hand" onclick="raiseHand()" title="Raise Hand">
+      <button class="hud-btn" id="btn-hand" onclick="raiseHand()" data-tooltip="Raise Hand">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v1.5"></path><path d="M14 7.5V5a2 2 0 0 0-4 0v2"></path><path d="M10 7V3a2 2 0 0 0-4 0v8.5"></path><path d="M6 11.5V10a2 2 0 0 0-4 0v6.2A7 7 0 0 0 9 23h2.3a7 7 0 0 0 5-2.2L20 17l-2-2-4 2"></path></svg>
       </button>
-      <!-- Toggle Screen View / 3D Focus -->
-      <button class="hud-btn" onclick="toggleScreenVisibility()" title="Toggle Screen/3D View">
+
+      <div class="hud-divider"></div>
+
+      <!-- Toggle Board Mode: Screen Share / Whiteboard -->
+      <button class="hud-btn" id="btn-toggle-board" onclick="toggleBoardMode()" data-tooltip="Screen / Whiteboard">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
       </button>
+      <!-- Fix / Re-center Screen -->
+      <button class="hud-btn" id="btn-fix-screen" onclick="fixScreen()" data-tooltip="Fix Screen">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="4"></circle><line x1="12" y1="2" x2="12" y2="6"></line><line x1="12" y1="18" x2="12" y2="22"></line><line x1="2" y1="12" x2="6" y2="12"></line><line x1="18" y1="12" x2="22" y2="12"></line></svg>
+      </button>
       <!-- Enter Cardboard VR -->
-      <button class="hud-btn" onclick="enterVRMode()" title="Enter VR Split-Screen">
+      <button class="hud-btn" onclick="enterVRMode()" data-tooltip="Enter VR">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 13.5v-3C22 7.46 17.52 3 12 3S2 7.46 2 10.5v3c0 2.21 1.79 4 4 4h1.5c1.1 0 2-.9 2-2v-1c0-1.1.9-2 2-2h1c1.1 0 2 .9 2 2v1c0 1.1.9 2 2 2H18c2.21 0 4-1.79 4-4Z"></path></svg>
       </button>
+
+      <div class="hud-divider"></div>
+
       <!-- Leave Session -->
-      <button class="hud-btn danger-call" onclick="endClass()" title="Leave Class">
+      <button class="hud-btn danger-call" onclick="endClass()" data-tooltip="Leave Class">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"></path><line x1="22" y1="2" x2="2" y2="22"></line></svg>
       </button>
     </div>
@@ -189,16 +189,52 @@
       <a-assets>
         <img id="classroom-360" src="360view.jpg">
         <canvas id="whiteboard-canvas" width="1200" height="800" style="display:none; background: #ffffff;"></canvas>
+        <video id="screen-share-asset" autoplay playsinline crossorigin="anonymous"></video>
       </a-assets>
 
       <!-- 360 Photosphere Classroom (Crisp, real classroom with zero polygon mesh artifacts) -->
       <a-sky src="#classroom-360" rotation="0 -90 0"></a-sky>
 
-      <!-- Synchronized 3D Whiteboard -->
-      <a-entity position="0 1.8 -3.5" rotation="0 0 0">
-        <a-plane id="wb-plane" width="3.6" height="2.0" color="#ffffff" material="shader: flat; src: #whiteboard-canvas">
-        </a-plane>
-        <a-box width="3.7" height="2.1" depth="0.08" position="0 0 -0.05" color="#0f172a"></a-box>
+      <!--
+        BOARD ENTITY: positioned to overlay the physical whiteboard in the 360° photo.
+        
+        In the equirectangular image (8704×4352), the whiteboard is roughly
+        centered at pixel x≈2000, y≈1900.
+        
+        Equirectangular mapping:
+        - azimuth = (x / width - 0.5) * 360° = (2000/8704 - 0.5) * 360° ≈ -97°
+        - With sky rotation="0 -90 0", the effective yaw from camera forward ≈ -97° + 90° = -7°
+        - So the board is almost directly ahead, just slightly to the left
+        
+        The board in the photo is slightly above eye level (seated student perspective).
+        The existing position="0 1.8 -3.5" is very close to correct.
+        
+        We fine-tune position and size to match the physical whiteboard dimensions:
+        - Position: slightly left (-0.3) to align with the slightly off-center board
+        - Height: 1.85m (center of the board) — slightly above eye level at 1.6m camera
+        - Depth: -3.5m forward
+        - Width: ~3.2m to match the whiteboard width in the photo
+        - Height: ~1.8m to match the aspect ratio
+      -->
+      <a-entity id="board-anchor" position="-0.3 1.85 -3.5" rotation="0 0 0">
+        <!-- Dark backing frame (slightly larger than the board planes) -->
+        <a-box id="board-frame" width="3.5" height="2.1" depth="0.06" position="0 0 -0.04" color="#1a1a2e"
+               material="shader: flat"></a-box>
+
+        <!-- WHITEBOARD PLANE (visible by default) -->
+        <a-plane id="wb-plane" width="3.3" height="1.9" color="#ffffff"
+                 material="shader: flat; src: #whiteboard-canvas"
+                 visible="true"></a-plane>
+
+        <!-- SCREEN SHARE PLANE (hidden until screen share starts) -->
+        <a-plane id="screen-plane" width="3.3" height="1.9" color="#000000"
+                 material="shader: flat; src: #screen-share-asset; side: front"
+                 visible="false"></a-plane>
+
+        <!-- Subtle glow border when screen share is active -->
+        <a-box id="screen-glow" width="3.4" height="2.0" depth="0.02" position="0 0 -0.02"
+               material="shader: flat; color: #3b82f6; opacity: 0.0; transparent: true"
+               visible="false"></a-box>
       </a-entity>
 
       <!-- Ambient and directional light -->
@@ -218,6 +254,9 @@
       let currentRoomCode = null;
       let isAudioMuted = true;
       let isHandRaised = false;
+      let boardMode = 'whiteboard'; // 'whiteboard' or 'screenshare'
+      let isScreenShareActive = false;
+      let screenShareUpdateInterval = null;
 
       // --- FIREBASE WHITEBOARD SYNC ---
       const firebaseConfig = {
@@ -274,6 +313,240 @@
           }
       }
 
+      // --- SCREEN SHARE VIDEO TEXTURE UPDATER ---
+      function startScreenShareTextureUpdate() {
+          if (screenShareUpdateInterval) return;
+          // Update the video texture at ~30fps to keep the 3D plane in sync
+          screenShareUpdateInterval = setInterval(() => {
+              const screenPlane = document.getElementById('screen-plane');
+              if (screenPlane && screenPlane.components.material && screenPlane.components.material.material.map) {
+                  screenPlane.components.material.material.map.needsUpdate = true;
+              }
+          }, 33); // ~30fps
+      }
+
+      function stopScreenShareTextureUpdate() {
+          if (screenShareUpdateInterval) {
+              clearInterval(screenShareUpdateInterval);
+              screenShareUpdateInterval = null;
+          }
+      }
+
+      // --- SCREEN SHARE DETECTION & VIDEO CAPTURE ---
+      function setupScreenShareCapture() {
+          if (!jitsiApi) return;
+
+          // Listen for screen sharing events from Jitsi
+          jitsiApi.addEventListeners({
+              screenSharingStatusChanged: (event) => {
+                  console.log('[VR] Screen sharing status changed:', event);
+                  // This fires when the LOCAL user shares — we need to detect remote shares too
+              }
+          });
+
+          // Poll for the large video (screen share) track from the Jitsi iframe
+          // When a teacher shares their screen, Jitsi promotes it to the "large" video
+          pollForScreenShareTrack();
+      }
+
+      function pollForScreenShareTrack() {
+          // We monitor the Jitsi iframe for video tracks
+          // The approach: use Jitsi's getAvailableDevices and track listeners
+          // Also try to grab the video element from inside the Jitsi iframe
+
+          const checkInterval = setInterval(() => {
+              if (!jitsiApi) { clearInterval(checkInterval); return; }
+
+              try {
+                  // Try to access Jitsi's iframe and find the large/screen share video
+                  const iframe = document.querySelector('#meet-container iframe');
+                  if (!iframe || !iframe.contentDocument) return;
+
+                  // Look for the large video element (screen share is displayed as large video in Jitsi)
+                  const largeVideo = iframe.contentDocument.querySelector('#largeVideo') ||
+                                     iframe.contentDocument.querySelector('video[id*="large"]') ||
+                                     iframe.contentDocument.querySelector('.videocontainer video');
+                  
+                  if (largeVideo && largeVideo.srcObject && largeVideo.videoWidth > 0) {
+                      captureScreenShareStream(largeVideo.srcObject);
+                      clearInterval(checkInterval);
+                  }
+              } catch (e) {
+                  // Cross-origin restriction — fallback to alternative approach below
+                  console.log('[VR] Cannot access Jitsi iframe (cross-origin). Using alternative screen capture method.');
+                  clearInterval(checkInterval);
+                  setupAlternativeScreenCapture();
+              }
+          }, 2000);
+      }
+
+      function captureScreenShareStream(mediaStream) {
+          const videoEl = document.getElementById('screen-share-asset');
+          if (!videoEl) return;
+
+          videoEl.srcObject = mediaStream;
+          videoEl.play().then(() => {
+              console.log('[VR] Screen share stream captured onto 3D board plane.');
+              onScreenShareStarted();
+          }).catch(e => console.warn('[VR] Video play error:', e));
+      }
+
+      // Alternative: Instead of accessing iframe internals, we monitor Firebase
+      // for a screen-share-active flag set by the teacher dashboard
+      function setupAlternativeScreenCapture() {
+          if (!currentRoomCode) return;
+          
+          // Listen for teacher's screen share status in Firebase
+          const screenShareRef = db.ref('sessions/' + currentRoomCode + '/screenShare');
+          screenShareRef.on('value', (snap) => {
+              const data = snap.val();
+              if (data && data.active) {
+                  console.log('[VR] Teacher screen share detected via Firebase');
+                  onScreenShareStarted();
+              } else {
+                  console.log('[VR] Teacher screen share ended via Firebase');
+                  onScreenShareEnded();
+              }
+          });
+
+          // Also: The Jitsi API itself provides events for track changes
+          // We can listen for participant video track additions
+          if (jitsiApi) {
+              // When a new video track is added (could be screen share)
+              jitsiApi.addEventListeners({
+                  incomingMessage: () => {}, // keep alive
+                  participantJoined: () => {},
+              });
+
+              // Use the Jitsi external API to get the large video participant
+              // and check if they are sharing screen
+              setInterval(() => {
+                  try {
+                      if (!jitsiApi) return;
+                      // Check if there's an active screen share by looking at participants
+                      jitsiApi.getParticipantsInfo().then(participants => {
+                          // If teacher is sharing screen, the Jitsi UI will show it
+                          // We detect this from the participant info
+                      }).catch(() => {});
+                  } catch(e) {}
+              }, 5000);
+          }
+      }
+
+      function onScreenShareStarted() {
+          isScreenShareActive = true;
+          
+          // Show the screen share indicator
+          const indicator = document.getElementById('screen-share-indicator');
+          if (indicator) indicator.classList.add('active');
+
+          // Auto-switch to screen share mode on the 3D board
+          setBoardMode('screenshare');
+          startScreenShareTextureUpdate();
+
+          // Pulse the screen glow border
+          const glow = document.getElementById('screen-glow');
+          if (glow) {
+              glow.setAttribute('visible', 'true');
+              glow.setAttribute('material', 'opacity', 0.3);
+          }
+      }
+
+      function onScreenShareEnded() {
+          isScreenShareActive = false;
+          
+          // Hide the screen share indicator
+          const indicator = document.getElementById('screen-share-indicator');
+          if (indicator) indicator.classList.remove('active');
+
+          // Switch back to whiteboard mode
+          setBoardMode('whiteboard');
+          stopScreenShareTextureUpdate();
+
+          // Hide screen glow
+          const glow = document.getElementById('screen-glow');
+          if (glow) {
+              glow.setAttribute('visible', 'false');
+              glow.setAttribute('material', 'opacity', 0);
+          }
+      }
+
+      // --- BOARD MODE MANAGEMENT ---
+      function setBoardMode(mode) {
+          boardMode = mode;
+          const wbPlane = document.getElementById('wb-plane');
+          const screenPlane = document.getElementById('screen-plane');
+          const btn = document.getElementById('btn-toggle-board');
+
+          if (mode === 'screenshare') {
+              if (wbPlane) wbPlane.setAttribute('visible', 'false');
+              if (screenPlane) screenPlane.setAttribute('visible', 'true');
+              if (btn) btn.classList.add('active');
+          } else {
+              if (wbPlane) wbPlane.setAttribute('visible', 'true');
+              if (screenPlane) screenPlane.setAttribute('visible', 'false');
+              if (btn) btn.classList.remove('active');
+          }
+      }
+
+      function toggleBoardMode() {
+          if (boardMode === 'whiteboard' && isScreenShareActive) {
+              setBoardMode('screenshare');
+          } else if (boardMode === 'whiteboard') {
+              // No screen share active, flash a message
+              showToast('No screen share active — showing whiteboard');
+          } else {
+              setBoardMode('whiteboard');
+          }
+      }
+
+      // --- TOAST NOTIFICATIONS ---
+      function showToast(message) {
+          let toast = document.getElementById('vr-toast');
+          if (!toast) {
+              toast = document.createElement('div');
+              toast.id = 'vr-toast';
+              toast.style.cssText = `
+                  position: absolute; top: 80px; left: 50%; transform: translateX(-50%);
+                  z-index: 2000; background: rgba(15, 23, 42, 0.9); color: white;
+                  padding: 12px 24px; border-radius: 12px; font-size: 14px; font-weight: 600;
+                  backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.15);
+                  box-shadow: 0 10px 30px rgba(0,0,0,0.5); opacity: 0; transition: opacity 0.3s;
+                  pointer-events: none; font-family: 'Inter', sans-serif;
+              `;
+              document.body.appendChild(toast);
+          }
+          toast.textContent = message;
+          toast.style.opacity = '1';
+          setTimeout(() => { toast.style.opacity = '0'; }, 2500);
+      }
+
+      // --- FIX / RE-CENTER SCREEN ---
+      function fixScreen() {
+          // Re-center the camera to look directly at the board
+          const camera = document.getElementById('vr-camera');
+          const cameraRig = document.getElementById('camera-rig');
+          
+          if (camera) {
+              // Reset look-controls to face the board anchor position
+              const lookControls = camera.components['look-controls'];
+              if (lookControls) {
+                  // Reset pitch and yaw to face the board
+                  lookControls.pitchObject.rotation.x = 0.05; // slight upward tilt to face the board
+                  lookControls.yawObject.rotation.y = 0.05;   // slight left offset to match board position
+              }
+          }
+          
+          showToast('🖥️ Screen re-centered');
+          
+          // Briefly pulse the Fix Screen button
+          const btn = document.getElementById('btn-fix-screen');
+          if (btn) {
+              btn.classList.add('active');
+              setTimeout(() => btn.classList.remove('active'), 1000);
+          }
+      }
+
       function updateStatus(message) {
           document.getElementById('status').innerText = message.toUpperCase();
       }
@@ -304,23 +577,25 @@
                   startWithVideoMuted: true,
                   prejoinConfig: { enabled: false },
                   disableDeepLinking: true,
-                  toolbarButtons: [
-                      'microphone', 'raisehand', 'tileview'
-                  ],
-                  mainToolbarButtons: ['microphone', 'raisehand'],
+                  toolbarButtons: [],
+                  mainToolbarButtons: [],
                   disableInviteFunctions: true,
                   hideConferenceSubject: true,
                   hideConferenceTimer: true,
                   hideParticipantsStats: true,
                   disableThirdPartyRequests: true,
-                  subject: ' '
+                  subject: ' ',
+                  filmstripEnabled: false,
+                  tileViewEnabled: false,
               },
               interfaceConfigOverwrite: {
-                  TOOLBAR_BUTTONS: ['microphone', 'raisehand', 'tileview'],
+                  TOOLBAR_BUTTONS: [],
                   SHOW_JITSI_WATERMARK: false,
                   SHOW_POWERED_BY: false,
                   HIDE_INVITE_MORE_HEADER: true,
-                  DISPLAY_WELCOME_FOOTER: false
+                  DISPLAY_WELCOME_FOOTER: false,
+                  FILM_STRIP_MAX_HEIGHT: 0,
+                  DISABLE_VIDEO_BACKGROUND: true,
               }
           };
 
@@ -336,6 +611,9 @@
                   jitsiApi.getParticipantsInfo().then(participants => {
                       updateParticipantCount(participants.length + 1);
                   }).catch(e => updateParticipantCount(1));
+                  
+                  // Start monitoring for screen share tracks
+                  setupScreenShareCapture();
               },
               participantJoined: (e) => {
                   jitsiApi.getParticipantsInfo().then(participants => {
@@ -361,21 +639,6 @@
                   }
               }
           });
-      }
-
-      // --- SCREEN CONTAINER SIZING MODES ---
-      function toggleScreenMode(mode) {
-          const container = document.getElementById('meet-container');
-          container.classList.remove('minimized', 'fullscreen');
-          if (mode === 'minimize') container.classList.add('minimized');
-          if (mode === 'fullscreen') container.classList.add('fullscreen');
-      }
-
-      let isScreenVisible = true;
-      function toggleScreenVisibility() {
-          isScreenVisible = !isScreenVisible;
-          const container = document.getElementById('meet-container');
-          container.style.display = isScreenVisible ? 'block' : 'none';
       }
 
       function enterVRMode() {
@@ -408,6 +671,7 @@
       function endClass() {
           if (confirm("Are you sure you want to leave the classroom?")) {
               if (window.AndroidBridge) window.AndroidBridge.endClass();
+              stopScreenShareTextureUpdate();
               if (jitsiApi) jitsiApi.dispose();
               window.location.href = "about:blank";
           }

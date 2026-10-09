@@ -105,7 +105,10 @@
 
         <activity
             android:name=".StudentSessionActivity"
-            android:exported="false" />
+            android:configChanges="keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/Theme.VRClassroom.Immersive" />
 
         <activity
             android:name=".AttendanceReportActivity"

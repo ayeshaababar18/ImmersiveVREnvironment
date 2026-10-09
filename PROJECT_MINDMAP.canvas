@@ -1,0 +1,98 @@
+{
+  "nodes": [
+    {
+      "id": "root",
+      "type": "text",
+      "text": "# 🎓 Immersive VR Classroom\n### Final Year Project — Complete System Architecture\n- **WebRTC**: Real-time voice & desktop screen sharing\n- **Firebase**: Realtime Database sync & authentication\n- **A-Frame / Three.js**: 3D Photogrammetry Auditorium\n- **Cardboard VR**: Hardware-accelerated stereoscopic 3D",
+      "x": -220,
+      "y": -100,
+      "width": 460,
+      "height": 220,
+      "color": "1"
+    },
+    {
+      "id": "teacher_web",
+      "type": "text",
+      "text": "## 👨‍🏫 Teacher Web Dashboard\n**Directory**: `Teacher-Web-Dashboard/`\n\n### Core Files:\n- `index.html`: Dashboard authentication, classes, roster, code creation\n- `classroom.html`: Live lecture console & controls\n- `run_dashboard_locally.sh`: Local web development server\n\n### Key Features:\n- 🎙️ Two-way WebRTC audio broadcaster\n- 🖥️ One-click Screen Share broadcast to `sessions/<code>/screenShare`\n- 🖊️ Synchronized vector whiteboard with live stroke streaming\n- 👥 Student moderation (Individual/Global Mute, Hand Raise alerts, Live Attendance)",
+      "x": 380,
+      "y": -420,
+      "width": 540,
+      "height": 300,
+      "color": "2"
+    },
+    {
+      "id": "student_app",
+      "type": "text",
+      "text": "## 🧑‍🎓 Student Android Portal\n**Directory**: `Teacher-Student-Android-App/`\n\n### Core Activities:\n- `LoginActivity.java` & `RegisterActivity.java`: Firebase Auth\n- `StudentHomeActivity.java`: Enrolled classes & schedules\n- `JoinSessionActivity.java`: 6-digit code validation & roster admission\n- `StudentSessionActivity.java`: High-performance WebView host\n\n### Native VR Safeguards:\n- `enterImmersiveMode()`: Sticky fullscreen (hides status & nav bars)\n- `FLAG_KEEP_SCREEN_ON`: Screen never sleeps during class\n- `sensorLandscape` & `configChanges`: Zero activity recreation when placed horizontally into VR headset\n- `AndroidBridge`: Two-way native JavaScript bridge for mic, hand, and exit",
+      "x": 380,
+      "y": -80,
+      "width": 540,
+      "height": 310,
+      "color": "3"
+    },
+    {
+      "id": "vr_engine",
+      "type": "text",
+      "text": "## 🏛️ 3D Virtual Classroom Engine\n**File**: `Teacher-Student-Android-App/app/src/main/assets/vr_classroom.html`\n\n### 3D Environment:\n- `Scaniverse.glb`: Photogrammetry 3D scanned real lecture hall\n- `#screen-board`: Presentation board for teacher's screen share stream\n- `#wb-plane`: Dynamic Three.js canvas texture receiving real-time whiteboard strokes\n- `#classroom-stage`: Rotatable container centered to student orientation via `fixScreen()`\n\n### Lighting & Shaders:\n- Flat shaders for high-contrast reading of text and slides\n- Ambient and directional lighting matching realistic auditorium illumination",
+      "x": 380,
+      "y": 270,
+      "width": 540,
+      "height": 280,
+      "color": "4"
+    },
+    {
+      "id": "stereo_vr",
+      "type": "text",
+      "text": "## 🥽 Stereoscopic VR & Cardboard Engine\n**Dual-Engine Fail-Safe Architecture**\n\n### 1. WebXR Polyfill Layer:\n- `webxr-polyfill.min.js`: Bundled locally in Android assets\n- Emulates WebXR Device API on Android WebViews\n- CardboardVRDisplay profile with barrel distortion & lens mapping\n\n### 2. Dual-Camera Stereo Fallback:\n- `THREE.StereoCamera`: Standard 64mm Interpupillary Distance (IPD)\n- Viewport Scissor Splitting:\n  - Left Eye: Viewport `[0, 0, width/2, height]`\n  - Right Eye: Viewport `[width/2, 0, width/2, height]`\n- Guaranteed stereoscopic 3D on ANY phone, browser, or webview\n\n### 3. Physical Ergonomics:\n- `#vr-center-divider`: Vertical notch marking physical Cardboard lens divider\n- `fixScreen()`: Aligns stage yaw with student gaze yaw to eliminate neck strain",
+      "x": -940,
+      "y": -420,
+      "width": 540,
+      "height": 330,
+      "color": "5"
+    },
+    {
+      "id": "webrtc",
+      "type": "text",
+      "text": "## 📡 Real-Time WebRTC Media Pipeline\n**Server Infrastructure**: `alpha.jitsi.net`\n\n### Connectivity:\n- **No 5-Minute Kick Limit**: Unlimited lecture duration\n- **Zero Login / Paywall**: Free open WebRTC room allocation\n- **Dual Transport Protocols**:\n  - Primary: WebSocket `wss://alpha.jitsi.net/xmpp-websocket?room=VRClassroom_<code >`\n  - Fallback: BOSH HTTP `https://alpha.jitsi.net/http-bind?room=VRClassroom_<code >`\n\n### Media Pipelines:\n- **Voice Audio**: Low-latency bidirectional audio routing\n- **Teacher Screen Share**: Desktop/Window capture streamed as WebRTC desktop video track\n- **Texture Binding**: Captured track fed to hidden `<video>`, updated via 30fps `THREE.VideoTexture` onto `#screen-board`",
+      "x": -940,
+      "y": -50,
+      "width": 540,
+      "height": 320,
+      "color": "6"
+    },
+    {
+      "id": "firebase",
+      "type": "text",
+      "text": "## 🔥 Firebase Cloud Backend\n**URL**: `https://immersivevrclassroom-default-rtdb.firebaseio.com/`\n\n### Realtime Database Schema:\n- `users/<uid>`: `{ email, fullName, role, avatarId }`\n- `classes/<classId>`: Persistent subject details & roster\n- `enrollments/<studentUid>/<classId>`: Access control index\n- `sessions/<roomCode>`:\n  - `status`: `\"active\"` | `\"closed\"`\n  - `isMuted`: Global teacher mute flag\n  - `screenShare`: `{ active: boolean, timestamp: number }`\n  - `whiteboard/strokes/<id>`: Vector stroke `{ points, color, size }`\n  - `participants/<uid>`: Live attendance, mic state, hand raise\n  - `participantHistory/<uid>`: Permanent attendance audit log\n- `attendance/<roomCode>`: Session attendance records\n\n### Security Rules (`database.rules.json`):\n- Enforces teacher ownership over classes and sessions\n- Allows students to write only their own participant and attendance nodes",
+      "x": -940,
+      "y": 310,
+      "width": 540,
+      "height": 360,
+      "color": "1"
+    },
+    {
+      "id": "interaction",
+      "type": "text",
+      "text": "## 🎮 In-VR Interaction & Bluetooth Controllers\n**Floating 3D Console (`#vr-hud-console` @ [0, 1.05, -2.4])**\n\n### 3D Interactive Buttons:\n- 🎤 **Mic Button**: Toggles student voice; red/green dynamic canvas texture\n- ✋ **Hand Raise Button**: Writes `raisedHand: true` to Firebase; amber highlight\n- 🎯 **Fix Screen Button**: Rotates classroom stage to student yaw\n- 🚪 **Leave Button**: Safely terminates Jitsi and calls `AndroidBridge.endClass()`\n\n### Input Mechanisms:\n- **Gaze Reticle**: Non-fusing circular reticle (`vr-cursor` @ 1.2m, 30ms raycaster)\n- **Touch Trigger**: Screen tap fires action on current reticle target\n- **Bluetooth Gamepad**: Key listener captures `Enter`, `Space`, `KeyCode 66`, `KeyCode 96`, `KeyCode 23` for VR remote controllers",
+      "x": -250,
+      "y": 480,
+      "width": 520,
+      "height": 290,
+      "color": "2"
+    }
+  ],
+  "edges": [
+    {"id": "e1", "fromNode": "root", "fromSide": "right", "toNode": "teacher_web", "toSide": "left"},
+    {"id": "e2", "fromNode": "root", "fromSide": "right", "toNode": "student_app", "toSide": "left"},
+    {"id": "e3", "fromNode": "root", "fromSide": "right", "toNode": "vr_engine", "toSide": "left"},
+    {"id": "e4", "fromNode": "root", "fromSide": "left", "toNode": "stereo_vr", "toSide": "right"},
+    {"id": "e5", "fromNode": "root", "fromSide": "left", "toNode": "webrtc", "toSide": "right"},
+    {"id": "e6", "fromNode": "root", "fromSide": "left", "toNode": "firebase", "toSide": "right"},
+    {"id": "e7", "fromNode": "root", "fromSide": "bottom", "toNode": "interaction", "toSide": "top"},
+    {"id": "e8", "fromNode": "teacher_web", "fromSide": "left", "toNode": "webrtc", "toSide": "top"},
+    {"id": "e9", "fromNode": "teacher_web", "fromSide": "left", "toNode": "firebase", "toSide": "top"},
+    {"id": "e10", "fromNode": "student_app", "fromSide": "bottom", "toNode": "vr_engine", "toSide": "top"},
+    {"id": "e11", "fromNode": "vr_engine", "fromSide": "left", "toNode": "stereo_vr", "toSide": "right"},
+    {"id": "e12", "fromNode": "vr_engine", "fromSide": "bottom", "toNode": "interaction", "toSide": "right"}
+  ]
+}
