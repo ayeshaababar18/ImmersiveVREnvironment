@@ -16,8 +16,9 @@
     <!-- A-Frame for 360 VR Environment -->
     <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
     <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
-    <!-- Public stable Jitsi API from alpha.jitsi.net (Full 2-way WebRTC audio & screen share) -->
-    <script src="https://alpha.jitsi.net/external_api.js"></script>
+    <!-- High-performance lib-jitsi-meet for direct WebRTC video track access without iframe CORS blocks -->
+    <script src="https://alpha.jitsi.net/libs/lib-jitsi-meet.min.js"></script>
+    <script src="https://alpha.jitsi.net/config.js"></script>
     <!-- Firebase SDKs for Whiteboard sync -->
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
@@ -172,11 +173,14 @@
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="4"></circle><line x1="12" y1="2" x2="12" y2="6"></line><line x1="12" y1="18" x2="12" y2="22"></line><line x1="2" y1="12" x2="6" y2="12"></line><line x1="18" y1="12" x2="22" y2="12"></line></svg>
       </button>
       <!-- Enter Cardboard VR -->
-      <button class="hud-btn" onclick="enterVRMode()" data-tooltip="Enter VR">
+      <button class="hud-btn" id="btn-vr" onclick="toggleVRMode()" data-tooltip="Enter VR">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 13.5v-3C22 7.46 17.52 3 12 3S2 7.46 2 10.5v3c0 2.21 1.79 4 4 4h1.5c1.1 0 2-.9 2-2v-1c0-1.1.9-2 2-2h1c1.1 0 2 .9 2 2v1c0 1.1.9 2 2 2H18c2.21 0 4-1.79 4-4Z"></path></svg>
       </button>
 
       <div class="hud-divider"></div>
+
+      <!-- Center alignment notch for Google Cardboard / stereoscopic headsets -->
+      <div id="vr-center-divider" style="display:none;position:fixed;top:0;left:50%;width:2px;height:100%;background:rgba(255,255,255,0.22);transform:translateX(-50%);z-index:9998;pointer-events:none;"></div>
 
       <!-- Leave Session -->
       <button class="hud-btn danger-call" onclick="endClass()" data-tooltip="Leave Class">
@@ -316,13 +320,15 @@
       // --- SCREEN SHARE VIDEO TEXTURE UPDATER ---
       function startScreenShareTextureUpdate() {
           if (screenShareUpdateInterval) return;
-          // Update the video texture at ~30fps to keep the 3D plane in sync
           screenShareUpdateInterval = setInterval(() => {
+              if (videoTex) {
+                  videoTex.needsUpdate = true;
+              }
               const screenPlane = document.getElementById('screen-plane');
               if (screenPlane && screenPlane.components.material && screenPlane.components.material.material.map) {
                   screenPlane.components.material.material.map.needsUpdate = true;
               }
-          }, 33); // ~30fps
+          }, 33);
       }
 
       function stopScreenShareTextureUpdate() {
@@ -332,119 +338,14 @@
           }
       }
 
-      // --- SCREEN SHARE DETECTION & VIDEO CAPTURE ---
-      function setupScreenShareCapture() {
-          if (!jitsiApi) return;
-
-          // Listen for screen sharing events from Jitsi
-          jitsiApi.addEventListeners({
-              screenSharingStatusChanged: (event) => {
-                  console.log('[VR] Screen sharing status changed:', event);
-                  // This fires when the LOCAL user shares — we need to detect remote shares too
-              }
-          });
-
-          // Poll for the large video (screen share) track from the Jitsi iframe
-          // When a teacher shares their screen, Jitsi promotes it to the "large" video
-          pollForScreenShareTrack();
-      }
-
-      function pollForScreenShareTrack() {
-          // We monitor the Jitsi iframe for video tracks
-          // The approach: use Jitsi's getAvailableDevices and track listeners
-          // Also try to grab the video element from inside the Jitsi iframe
-
-          const checkInterval = setInterval(() => {
-              if (!jitsiApi) { clearInterval(checkInterval); return; }
-
-              try {
-                  // Try to access Jitsi's iframe and find the large/screen share video
-                  const iframe = document.querySelector('#meet-container iframe');
-                  if (!iframe || !iframe.contentDocument) return;
-
-                  // Look for the large video element (screen share is displayed as large video in Jitsi)
-                  const largeVideo = iframe.contentDocument.querySelector('#largeVideo') ||
-                                     iframe.contentDocument.querySelector('video[id*="large"]') ||
-                                     iframe.contentDocument.querySelector('.videocontainer video');
-                  
-                  if (largeVideo && largeVideo.srcObject && largeVideo.videoWidth > 0) {
-                      captureScreenShareStream(largeVideo.srcObject);
-                      clearInterval(checkInterval);
-                  }
-              } catch (e) {
-                  // Cross-origin restriction — fallback to alternative approach below
-                  console.log('[VR] Cannot access Jitsi iframe (cross-origin). Using alternative screen capture method.');
-                  clearInterval(checkInterval);
-                  setupAlternativeScreenCapture();
-              }
-          }, 2000);
-      }
-
-      function captureScreenShareStream(mediaStream) {
-          const videoEl = document.getElementById('screen-share-asset');
-          if (!videoEl) return;
-
-          videoEl.srcObject = mediaStream;
-          videoEl.play().then(() => {
-              console.log('[VR] Screen share stream captured onto 3D board plane.');
-              onScreenShareStarted();
-          }).catch(e => console.warn('[VR] Video play error:', e));
-      }
-
-      // Alternative: Instead of accessing iframe internals, we monitor Firebase
-      // for a screen-share-active flag set by the teacher dashboard
-      function setupAlternativeScreenCapture() {
-          if (!currentRoomCode) return;
-          
-          // Listen for teacher's screen share status in Firebase
-          const screenShareRef = db.ref('sessions/' + currentRoomCode + '/screenShare');
-          screenShareRef.on('value', (snap) => {
-              const data = snap.val();
-              if (data && data.active) {
-                  console.log('[VR] Teacher screen share detected via Firebase');
-                  onScreenShareStarted();
-              } else {
-                  console.log('[VR] Teacher screen share ended via Firebase');
-                  onScreenShareEnded();
-              }
-          });
-
-          // Also: The Jitsi API itself provides events for track changes
-          // We can listen for participant video track additions
-          if (jitsiApi) {
-              // When a new video track is added (could be screen share)
-              jitsiApi.addEventListeners({
-                  incomingMessage: () => {}, // keep alive
-                  participantJoined: () => {},
-              });
-
-              // Use the Jitsi external API to get the large video participant
-              // and check if they are sharing screen
-              setInterval(() => {
-                  try {
-                      if (!jitsiApi) return;
-                      // Check if there's an active screen share by looking at participants
-                      jitsiApi.getParticipantsInfo().then(participants => {
-                          // If teacher is sharing screen, the Jitsi UI will show it
-                          // We detect this from the participant info
-                      }).catch(() => {});
-                  } catch(e) {}
-              }, 5000);
-          }
-      }
-
       function onScreenShareStarted() {
           isScreenShareActive = true;
-          
-          // Show the screen share indicator
           const indicator = document.getElementById('screen-share-indicator');
           if (indicator) indicator.classList.add('active');
 
-          // Auto-switch to screen share mode on the 3D board
           setBoardMode('screenshare');
           startScreenShareTextureUpdate();
 
-          // Pulse the screen glow border
           const glow = document.getElementById('screen-glow');
           if (glow) {
               glow.setAttribute('visible', 'true');
@@ -454,16 +355,12 @@
 
       function onScreenShareEnded() {
           isScreenShareActive = false;
-          
-          // Hide the screen share indicator
           const indicator = document.getElementById('screen-share-indicator');
           if (indicator) indicator.classList.remove('active');
 
-          // Switch back to whiteboard mode
           setBoardMode('whiteboard');
           stopScreenShareTextureUpdate();
 
-          // Hide screen glow
           const glow = document.getElementById('screen-glow');
           if (glow) {
               glow.setAttribute('visible', 'false');
@@ -493,7 +390,6 @@
           if (boardMode === 'whiteboard' && isScreenShareActive) {
               setBoardMode('screenshare');
           } else if (boardMode === 'whiteboard') {
-              // No screen share active, flash a message
               showToast('No screen share active — showing whiteboard');
           } else {
               setBoardMode('whiteboard');
@@ -523,23 +419,13 @@
 
       // --- FIX / RE-CENTER SCREEN ---
       function fixScreen() {
-          // Re-center the camera to look directly at the board
           const camera = document.getElementById('vr-camera');
-          const cameraRig = document.getElementById('camera-rig');
-          
-          if (camera) {
-              // Reset look-controls to face the board anchor position
+          if (camera && camera.components['look-controls']) {
               const lookControls = camera.components['look-controls'];
-              if (lookControls) {
-                  // Reset pitch and yaw to face the board
-                  lookControls.pitchObject.rotation.x = 0.05; // slight upward tilt to face the board
-                  lookControls.yawObject.rotation.y = 0.05;   // slight left offset to match board position
-              }
+              lookControls.pitchObject.rotation.x = 0.05;
+              lookControls.yawObject.rotation.y = 0.05;
           }
-          
           showToast('🖥️ Screen re-centered');
-          
-          // Briefly pulse the Fix Screen button
           const btn = document.getElementById('btn-fix-screen');
           if (btn) {
               btn.classList.add('active');
@@ -548,134 +434,381 @@
       }
 
       function updateStatus(message) {
-          document.getElementById('status').innerText = message.toUpperCase();
+          const el = document.getElementById('status');
+          if (el) el.innerText = message.toUpperCase();
       }
 
       function updateParticipantCount(count) {
-          document.getElementById('participants').innerText = "Users: " + count;
+          const el = document.getElementById('participants');
+          if (el) el.innerText = "Users: " + count;
       }
 
-      // --- JITSI INTEGRATION (ALPHA.JITSI.NET) ---
-      // Called natively by StudentSessionActivity.java onPageFinished
+      // --- JITSI INTEGRATION (ALPHA.JITSI.NET) VIA LIB-JITSI-MEET ---
+      let jitsiConn = null;
+      let jitsiRoom = null;
+      let localAudioTrack = null;
+      let screenTrk = null;
+      let camTrk = null;
+      let videoTex = null;
+
       function updateRoomCode(code) {
+          if (!code) return;
           currentRoomCode = code;
-          document.getElementById('room-code').innerText = "Room ID: " + code;
-          updateStatus('CONNECTING...');
+          const rEl = document.getElementById('room-code');
+          if (rEl) rEl.innerText = "Room ID: " + code;
           
           setupWhiteboardSync(code);
+          setupScreenShareListener(code);
+          connectJitsi(code);
+      }
 
-          const domain = 'alpha.jitsi.net';
-          const roomName = 'VRClassroom_' + code;
-          const options = {
-              roomName: roomName,
-              width: '100%',
-              height: '100%',
-              parentNode: document.querySelector('#meet-container'),
-              userInfo: { displayName: 'Student' },
-              configOverwrite: {
-                  startWithAudioMuted: false,
-                  startWithVideoMuted: true,
-                  prejoinConfig: { enabled: false },
-                  disableDeepLinking: true,
-                  toolbarButtons: [],
-                  mainToolbarButtons: [],
-                  disableInviteFunctions: true,
-                  hideConferenceSubject: true,
-                  hideConferenceTimer: true,
-                  hideParticipantsStats: true,
-                  disableThirdPartyRequests: true,
-                  subject: ' ',
-                  filmstripEnabled: false,
-                  tileViewEnabled: false,
-              },
-              interfaceConfigOverwrite: {
-                  TOOLBAR_BUTTONS: [],
-                  SHOW_JITSI_WATERMARK: false,
-                  SHOW_POWERED_BY: false,
-                  HIDE_INVITE_MORE_HEADER: true,
-                  DISPLAY_WELCOME_FOOTER: false,
-                  FILM_STRIP_MAX_HEIGHT: 0,
-                  DISABLE_VIDEO_BACKGROUND: true,
-              }
-          };
-
-          if (jitsiApi) {
-              try { jitsiApi.dispose(); } catch(e) {}
-          }
-          
-          jitsiApi = new JitsiMeetExternalAPI(domain, options);
-          
-          jitsiApi.addEventListeners({
-              videoConferenceJoined: (e) => {
-                  updateStatus('IN CLASS');
-                  jitsiApi.getParticipantsInfo().then(participants => {
-                      updateParticipantCount(participants.length + 1);
-                  }).catch(e => updateParticipantCount(1));
-                  
-                  // Start monitoring for screen share tracks
-                  setupScreenShareCapture();
-              },
-              participantJoined: (e) => {
-                  jitsiApi.getParticipantsInfo().then(participants => {
-                      updateParticipantCount(participants.length + 1);
-                  }).catch(e => {});
-              },
-              participantLeft: (e) => {
-                  jitsiApi.getParticipantsInfo().then(participants => {
-                      updateParticipantCount(participants.length + 1);
-                  }).catch(e => {});
-              },
-              audioMuteStatusChanged: (e) => {
-                  isAudioMuted = e.muted;
-                  const btn = document.getElementById('btn-mic');
-                  if (btn) {
-                      if (isAudioMuted) {
-                          btn.classList.remove('active');
-                          btn.classList.add('danger');
-                      } else {
-                          btn.classList.add('active');
-                          btn.classList.remove('danger');
-                      }
+      function setupScreenShareListener(code) {
+          if (!code) return;
+          const ref = db.ref('sessions/' + code + '/screenShare');
+          ref.on('value', (snap) => {
+              const data = snap.val();
+              if (data && data.active) {
+                  console.log('[VR] Teacher screen share active in Firebase');
+                  onScreenShareStarted();
+              } else {
+                  if (!screenTrk && !camTrk) {
+                      onScreenShareEnded();
                   }
               }
           });
       }
 
+      function connectJitsi(code) {
+          updateStatus('CONNECTING...');
+          try { JitsiMeetJS.init({ disableAudioLevels: true }); } catch(e){}
+
+          const roomName = 'VRClassroom_' + code;
+          const cfg = window.config || {};
+          const hosts = (cfg.hosts && cfg.hosts.domain) ? Object.assign({}, cfg.hosts) : {
+              domain: 'alpha.jitsi.net',
+              muc: 'conference.alpha.jitsi.net'
+          };
+          delete hosts.focus;
+
+          function doConnect(serviceUrl, isFallback) {
+              const c = Object.assign({}, cfg, {
+                  hosts: hosts,
+                  serviceUrl: serviceUrl,
+                  bosh: 'https://alpha.jitsi.net/http-bind?room=' + roomName,
+                  websocket: 'wss://alpha.jitsi.net/xmpp-websocket?room=' + roomName
+              });
+
+              if (jitsiConn) {
+                  try { jitsiConn.disconnect(); } catch(e){}
+                  jitsiConn = null;
+              }
+
+              jitsiConn = new JitsiMeetJS.JitsiConnection(null, null, c);
+              jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_ESTABLISHED, () => {
+                  console.log('[VR] Connected via ' + serviceUrl);
+                  joinConference(roomName);
+              });
+              jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_FAILED, (err) => {
+                  console.warn('[VR] Jitsi connection failed on ' + serviceUrl, err);
+                  if (!isFallback) {
+                      doConnect('https://alpha.jitsi.net/http-bind?room=' + roomName, true);
+                  } else {
+                      updateStatus('FAILED');
+                  }
+              });
+              jitsiConn.connect();
+          }
+
+          doConnect('wss://alpha.jitsi.net/xmpp-websocket?room=' + roomName, false);
+      }
+
+      function joinConference(roomName) {
+          updateStatus('JOINING...');
+          const confOptions = Object.assign({}, window.config || {}, {
+              openBridgeChannel: true,
+              p2p: { enabled: true }
+          });
+          jitsiRoom = jitsiConn.initJitsiConference(roomName, confOptions);
+
+          jitsiRoom.on(JitsiMeetJS.events.conference.CONFERENCE_JOINED, () => {
+              updateStatus('IN CLASS');
+              updateParticipantCount(jitsiRoom.getParticipantCount() + 1);
+
+              JitsiMeetJS.createLocalTracks({ devices: ['audio'] }).then((tracks) => {
+                  if (tracks && tracks.length > 0) {
+                      localAudioTrack = tracks[0];
+                      jitsiRoom.addTrack(localAudioTrack);
+                      if (isAudioMuted) localAudioTrack.mute();
+                      else localAudioTrack.unmute();
+                  }
+              }).catch((e) => console.warn('[VR] Student mic init note:', e));
+          });
+
+          jitsiRoom.on(JitsiMeetJS.events.conference.TRACK_ADDED, handleRemoteTrack);
+          jitsiRoom.on(JitsiMeetJS.events.conference.TRACK_REMOVED, handleRemoteTrackRemoved);
+          jitsiRoom.on(JitsiMeetJS.events.conference.USER_JOINED, () => updateParticipantCount(jitsiRoom.getParticipantCount() + 1));
+          jitsiRoom.on(JitsiMeetJS.events.conference.USER_LEFT, () => updateParticipantCount(Math.max(1, jitsiRoom.getParticipantCount())));
+
+          jitsiRoom.join();
+      }
+
+      function handleRemoteTrack(track) {
+          if (track.isLocal()) return;
+
+          if (track.getType() === 'audio') {
+              const a = document.createElement('audio');
+              a.autoplay = true;
+              a.style.display = 'none';
+              document.body.appendChild(a);
+              track.attach(a);
+              a.play().catch(() => {});
+              return;
+          }
+
+          if (track.getType() === 'video') {
+              const vtype = track.getVideoType();
+              console.log('[VR] Remote video track received. Type:', vtype);
+              if (vtype === 'desktop') screenTrk = track;
+              else camTrk = track;
+              const active = screenTrk || camTrk;
+
+              const vid = document.getElementById('screen-share-asset');
+              if (!vid) return;
+
+              active.attach(vid);
+              vid.muted = true;
+              setTimeout(() => {
+                  vid.play().then(() => {
+                      applyScreenShareTexture(vid);
+                      onScreenShareStarted();
+                  }).catch(() => {
+                      setTimeout(() => {
+                          vid.play().then(() => {
+                              applyScreenShareTexture(vid);
+                              onScreenShareStarted();
+                          }).catch(e => console.error(e));
+                      }, 400);
+                  });
+              }, 200);
+          }
+      }
+
+      function applyScreenShareTexture(vid) {
+          const THREE = AFRAME.THREE || window.THREE;
+          if (!THREE) return;
+
+          if (videoTex) { videoTex.dispose(); }
+          videoTex = new THREE.VideoTexture(vid);
+          videoTex.minFilter = THREE.LinearFilter;
+          videoTex.magFilter = THREE.LinearFilter;
+          if (THREE.RGBAFormat) videoTex.format = THREE.RGBAFormat;
+
+          const screenPlane = document.getElementById('screen-plane');
+          if (!screenPlane) return;
+
+          function bindToMesh() {
+              const mesh = screenPlane.getObject3D('mesh');
+              if (!mesh || !mesh.material) {
+                  setTimeout(bindToMesh, 100);
+                  return;
+              }
+              mesh.material.map = videoTex;
+              mesh.material.color.set(0xffffff);
+              mesh.material.needsUpdate = true;
+          }
+          bindToMesh();
+          startScreenShareTextureUpdate();
+      }
+
+      function handleRemoteTrackRemoved(track) {
+          if (track.getType() === 'video') {
+              if (track.getVideoType() === 'desktop') screenTrk = null;
+              else camTrk = null;
+              const vid = document.getElementById('screen-share-asset');
+              if (vid) track.detach(vid);
+              if (!screenTrk && !camTrk) {
+                  onScreenShareEnded();
+              }
+          }
+      }
+
+      // --- STEREOSCOPIC VR CARDBOARD MODE ---
+      let isStereoMode = false;
+      let stereoCam = null;
+      let prevRender = null;
+
+      function toggleVRMode() {
+          const scene = document.querySelector('a-scene');
+          if (!scene) return;
+          if (isStereoMode || (scene.is && scene.is('vr-mode'))) {
+              exitVRMode();
+          } else {
+              enterVRMode();
+          }
+      }
+
       function enterVRMode() {
           const scene = document.querySelector('a-scene');
-          if (scene) scene.enterVR();
+          if (!scene) return;
+          try {
+              scene.enterVR();
+          } catch(e) {
+              console.warn('[VR] Native enterVR notice:', e);
+          }
+          setTimeout(() => {
+              enableStereoscopicView(scene);
+          }, 100);
+      }
+
+      function exitVRMode() {
+          const scene = document.querySelector('a-scene');
+          if (scene) {
+              try { if (scene.is && scene.is('vr-mode')) scene.exitVR(); } catch(e){}
+          }
+          disableStereoscopicView(scene);
+      }
+
+      function enableStereoscopicView(scene) {
+          const THREE = AFRAME.THREE || window.THREE;
+          if (!scene || !THREE) return;
+
+          const divider = document.getElementById('vr-center-divider');
+          if (divider) divider.style.display = 'block';
+
+          const btnVR = document.getElementById('btn-vr');
+          if (btnVR) {
+              btnVR.classList.add('active');
+          }
+
+          isStereoMode = true;
+
+          if (scene.renderer && scene.renderer.xr && scene.renderer.xr.isPresenting) {
+              console.log('[VR] WebXR presenting in stereo');
+              return;
+          }
+
+          if (!stereoCam) {
+              stereoCam = new THREE.StereoCamera();
+              stereoCam.aspect = 0.5;
+              stereoCam.eyeSep = 0.064; // 64mm IPD
+          }
+
+          const renderer = scene.renderer;
+          if (!renderer) return;
+
+          if (!prevRender) {
+              prevRender = scene.render.bind(scene);
+          }
+
+          scene.render = function() {
+              if (!isStereoMode) {
+                  if (prevRender) prevRender();
+                  return;
+              }
+
+              const size = renderer.getSize(new THREE.Vector2());
+              if (!size.x || !size.y) return;
+
+              const halfW = Math.floor(size.x / 2);
+              const h = size.y;
+              const cam = scene.camera;
+              if (!cam) return;
+
+              stereoCam.update(cam);
+
+              renderer.autoClear = false;
+              renderer.clear();
+              renderer.setScissorTest(true);
+
+              // Left Eye
+              renderer.setViewport(0, 0, halfW, h);
+              renderer.setScissor(0, 0, halfW, h);
+              renderer.render(scene.object3D, stereoCam.cameraL);
+
+              // Right Eye
+              renderer.setViewport(halfW, 0, halfW, h);
+              renderer.setScissor(halfW, 0, halfW, h);
+              renderer.render(scene.object3D, stereoCam.cameraR);
+
+              renderer.setScissorTest(false);
+          };
+      }
+
+      function disableStereoscopicView(scene) {
+          isStereoMode = false;
+          const divider = document.getElementById('vr-center-divider');
+          if (divider) divider.style.display = 'none';
+
+          const btnVR = document.getElementById('btn-vr');
+          if (btnVR) {
+              btnVR.classList.remove('active');
+          }
+
+          if (scene && scene.renderer) {
+              const renderer = scene.renderer;
+              renderer.setScissorTest(false);
+              const size = renderer.getSize(new THREE.Vector2());
+              renderer.setViewport(0, 0, size.x, size.y);
+          }
       }
 
       // --- HUD ACTIONS & ANDROID BRIDGE ---
       function toggleMute() {
-          if (jitsiApi) jitsiApi.executeCommand('toggleAudio');
-          if (window.AndroidBridge) window.AndroidBridge.toggleMute();
+          isAudioMuted = !isAudioMuted;
+          if (localAudioTrack) {
+              if (isAudioMuted) localAudioTrack.mute().catch(() => {});
+              else localAudioTrack.unmute().catch(() => {});
+          }
+          const btn = document.getElementById('btn-mic');
+          if (btn) {
+              btn.classList.toggle('danger', isAudioMuted);
+              btn.classList.toggle('active', !isAudioMuted);
+          }
+          if (window.AndroidBridge && window.AndroidBridge.toggleMute) {
+              window.AndroidBridge.toggleMute();
+          }
       }
 
       function raiseHand() {
-          if (jitsiApi) jitsiApi.executeCommand('toggleRaiseHand');
           isHandRaised = !isHandRaised;
           const btn = document.getElementById('btn-hand');
           if (btn) btn.classList.toggle('active', isHandRaised);
-          if (window.AndroidBridge) window.AndroidBridge.raiseHand();
-      }
-
-      function updateMuteState(muted) {
-          if (jitsiApi) {
-              jitsiApi.isAudioMuted().then(isMuted => {
-                  if (isMuted !== muted) jitsiApi.executeCommand('toggleAudio');
-              });
+          if (window.AndroidBridge && window.AndroidBridge.raiseHand) {
+              window.AndroidBridge.raiseHand();
           }
       }
 
       function endClass() {
           if (confirm("Are you sure you want to leave the classroom?")) {
-              if (window.AndroidBridge) window.AndroidBridge.endClass();
+              if (window.AndroidBridge && window.AndroidBridge.endClass) {
+                  window.AndroidBridge.endClass();
+              }
               stopScreenShareTextureUpdate();
-              if (jitsiApi) jitsiApi.dispose();
+              if (jitsiRoom) jitsiRoom.leave();
+              if (jitsiConn) jitsiConn.disconnect();
               window.location.href = "about:blank";
           }
       }
+
+      // Read room code on load from URL param or evaluateJavascript
+      window.addEventListener('load', () => {
+          const urlParams = new URLSearchParams(window.location.search);
+          const roomFromUrl = urlParams.get('room') || window.location.hash.replace('#', '');
+          if (roomFromUrl) {
+              updateRoomCode(roomFromUrl);
+          }
+
+          const scene = document.querySelector('a-scene');
+          if (scene) {
+              scene.addEventListener('enter-vr', () => {
+                  setTimeout(fixScreen, 300);
+                  enableStereoscopicView(scene);
+              });
+              scene.addEventListener('exit-vr', () => {
+                  disableStereoscopicView(scene);
+              });
+          }
+      });
     </script>
   </body>
 </html>
