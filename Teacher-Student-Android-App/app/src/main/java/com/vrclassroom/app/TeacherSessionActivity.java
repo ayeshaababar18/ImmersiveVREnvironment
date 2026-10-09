@@ -29,6 +29,8 @@ import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.ValueEventListener;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.util.HashMap;
+import java.util.Map;
 
 public class TeacherSessionActivity extends AppCompatActivity {
 
@@ -66,19 +68,27 @@ public class TeacherSessionActivity extends AppCompatActivity {
     private void setupWebView() {
         if (webView != null && webView.getParent() != null) return; // already setup
         
+        android.media.AudioManager audioManager = (android.media.AudioManager) getSystemService(android.content.Context.AUDIO_SERVICE);
+        if (audioManager != null) {
+            audioManager.setMode(android.media.AudioManager.MODE_IN_COMMUNICATION);
+            audioManager.setSpeakerphoneOn(true);
+        }
+
         webView = new WebView(this);
         setContentView(webView);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setAllowFileAccess(true);
+        settings.setAllowContentAccess(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
 
-        
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
-                request.grant(request.getResources());
+                runOnUiThread(() -> request.grant(request.getResources()));
             }
         });
         
@@ -223,7 +233,19 @@ public class TeacherSessionActivity extends AppCompatActivity {
         @JavascriptInterface
         public void endClass() {
             if (roomCode != null) {
-                mDatabase.child("sessions").child(roomCode).child("status").setValue("closed");
+                mDatabase.child("sessions").child(roomCode).child("classId").get().addOnSuccessListener(snap -> {
+                    String cid = snap.getValue(String.class);
+                    Map<String, Object> updates = new HashMap<>();
+                    updates.put("sessions/" + roomCode + "/status", "closed");
+                    updates.put("sessions/" + roomCode + "/closedAt", System.currentTimeMillis());
+                    if (cid != null) {
+                        updates.put("classes/" + cid + "/status", "idle");
+                        updates.put("classes/" + cid + "/activeSessionCode", null);
+                    }
+                    mDatabase.updateChildren(updates);
+                }).addOnFailureListener(e -> {
+                    mDatabase.child("sessions").child(roomCode).child("status").setValue("closed");
+                });
             }
             runOnUiThread(() -> finish());
         }

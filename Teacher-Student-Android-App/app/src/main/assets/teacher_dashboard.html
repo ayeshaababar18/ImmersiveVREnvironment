@@ -1186,8 +1186,21 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
 
         function endClass() {
             if (confirm("Are you sure you want to end the session for everyone?")) {
-                if (window.AndroidBridge) window.AndroidBridge.endClass();
-                else if (currentRoomCode) db.ref('sessions/' + currentRoomCode + '/status').set('closed');
+                if (window.AndroidBridge) {
+                    window.AndroidBridge.endClass();
+                } else if (currentRoomCode) {
+                    db.ref('sessions/' + currentRoomCode).once('value').then(snap => {
+                        const sData = snap.val();
+                        const updates = {};
+                        updates['sessions/' + currentRoomCode + '/status'] = 'closed';
+                        updates['sessions/' + currentRoomCode + '/closedAt'] = Date.now();
+                        if (sData && sData.classId) {
+                            updates['classes/' + sData.classId + '/status'] = 'idle';
+                            updates['classes/' + sData.classId + '/activeSessionCode'] = null;
+                        }
+                        db.ref().update(updates);
+                    });
+                }
                 
                 if (jitsiApi) jitsiApi.dispose();
                 document.getElementById('vr-background').style.display = 'none';

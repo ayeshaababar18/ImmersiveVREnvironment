@@ -351,7 +351,8 @@
                 let teacherName = currentUser.displayName;
                 if (!teacherName) teacherName = currentUser.email.split('@')[0];
 
-                db.ref('sessions/' + code).set({
+                const updates = {};
+                updates['sessions/' + code] = {
                     teacherId: currentUser.uid,
                     teacherName: teacherName,
                     status: 'active',
@@ -362,7 +363,11 @@
                     participantCount: 0,
                     classId: classId,
                     createdAt: new Date().toISOString()
-                }).then(() => {
+                };
+                updates['classes/' + classId + '/activeSessionCode'] = code;
+                updates['classes/' + classId + '/status'] = 'in_session';
+
+                db.ref().update(updates).then(() => {
                     window.location.href = `classroom.html?code=${code}&email=${encodeURIComponent(currentUser.email)}`;
                 });
             });

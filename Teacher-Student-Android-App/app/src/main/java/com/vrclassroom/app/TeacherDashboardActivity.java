@@ -215,23 +215,43 @@ public class TeacherDashboardActivity extends AppCompatActivity {
     }
 
     private void findUniqueRoomCode(FirebaseUser currentUser, String classId, int attempt) {
-        mDatabase.child("classes").child(classId).child("roomCode").get().addOnSuccessListener(snap -> {
-            String existingCode = snap.getValue(String.class);
-            if (existingCode != null) {
-                // Check if this session already exists (edge case)
-                mDatabase.child("sessions").child(existingCode).get().addOnSuccessListener(sessionSnap -> {
-                    saveRoomCode(currentUser, existingCode, classId);
-                });
-            } else {
-                // FALLBACK: Generate one for old classes that don't have it yet
-                String potentialCode = String.valueOf(100000 + new Random().nextInt(900000));
-                mDatabase.child("classes").child(classId).child("roomCode").setValue(potentialCode)
-                        .addOnSuccessListener(aVoid -> saveRoomCode(currentUser, potentialCode, classId));
+        if (classId != null) {
+            mDatabase.child("classes").child(classId).child("roomCode").get().addOnSuccessListener(snap -> {
+                String existingCode = snap.getValue(String.class);
+                if (existingCode != null) {
+                    // Check if this session already exists (edge case)
+                    mDatabase.child("sessions").child(existingCode).get().addOnSuccessListener(sessionSnap -> {
+                        saveRoomCode(currentUser, existingCode, classId);
+                    });
+                } else {
+                    // FALLBACK: Generate one for old classes that don't have it yet
+                    String potentialCode = String.valueOf(100000 + new Random().nextInt(900000));
+                    mDatabase.child("classes").child(classId).child("roomCode").setValue(potentialCode)
+                            .addOnSuccessListener(aVoid -> saveRoomCode(currentUser, potentialCode, classId));
+                }
+            }).addOnFailureListener(e -> {
+                btnGenerateCode.setEnabled(true);
+                Toast.makeText(this, "Failed to retrieve room code: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            });
+        } else {
+            // Instant room code generation without a pre-saved class
+            if (attempt >= 10) {
+                btnGenerateCode.setEnabled(true);
+                Toast.makeText(this, "Could not generate unique room code. Try again.", Toast.LENGTH_SHORT).show();
+                return;
             }
-        }).addOnFailureListener(e -> {
-            btnGenerateCode.setEnabled(true);
-            Toast.makeText(this, "Failed to retrieve room code: " + e.getMessage(), Toast.LENGTH_LONG).show();
-        });
+            String potentialCode = String.valueOf(100000 + new Random().nextInt(900000));
+            mDatabase.child("sessions").child(potentialCode).child("status").get().addOnSuccessListener(snap -> {
+                if (snap.exists() && "active".equals(snap.getValue(String.class))) {
+                    findUniqueRoomCode(currentUser, null, attempt + 1);
+                } else {
+                    saveRoomCode(currentUser, potentialCode, null);
+                }
+            }).addOnFailureListener(e -> {
+                btnGenerateCode.setEnabled(true);
+                Toast.makeText(this, "Error generating code: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            });
+        }
     }
 
     private void saveRoomCode(FirebaseUser currentUser, String roomCodeStr, String classId) {
@@ -928,7 +948,7 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                                 TextView tvParticipants = sessionView.findViewById(R.id.tvSessionParticipants);
 
                                 String code = sessionSnapshot.getKey();
-                                Long createdAt = sessionSnapshot.child("createdAt").getValue(Long.class);
+                                Long createdAt = safeGetLong(sessionSnapshot.child("createdAt"));
                                 
                                 tvCode.setText(code);
                                 if (createdAt != null) {
@@ -993,6 +1013,20 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         // Refresh class status/counts when returning from a session while the
         // method itself guarantees that only one Firebase listener stays live.
         loadTeacherClasses();
+    }
+
+    private Long safeGetLong(DataSnapshot snapshot) {
+        if (snapshot == null || !snapshot.exists()) return null;
+        Object val = snapshot.getValue();
+        if (val instanceof Long) return (Long) val;
+        if (val instanceof Integer) return ((Integer) val).longValue();
+        if (val instanceof Double) return ((Double) val).longValue();
+        if (val instanceof String) {
+            try {
+                return Long.parseLong((String) val);
+            } catch (Exception ignored) {}
+        }
+        return null;
     }
 
     @Override

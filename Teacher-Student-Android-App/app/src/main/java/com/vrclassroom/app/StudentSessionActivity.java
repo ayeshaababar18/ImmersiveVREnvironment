@@ -66,19 +66,35 @@ public class StudentSessionActivity extends AppCompatActivity {
     private void setupWebView() {
         if (webView != null && webView.getParent() != null) return; // already setup
         
+        // Optimize hardware audio routing for WebRTC communication
+        android.media.AudioManager audioManager = (android.media.AudioManager) getSystemService(android.content.Context.AUDIO_SERVICE);
+        if (audioManager != null) {
+            audioManager.setMode(android.media.AudioManager.MODE_IN_COMMUNICATION);
+            audioManager.setSpeakerphoneOn(true);
+        }
+
         webView = new WebView(this);
         setContentView(webView);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setAllowFileAccess(true);
+        settings.setAllowContentAccess(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
 
-        
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
-                request.grant(request.getResources());
+                runOnUiThread(() -> request.grant(request.getResources()));
+            }
+
+            @Override
+            public boolean onConsoleMessage(android.webkit.ConsoleMessage message) {
+                android.util.Log.d("VR_STUDENT", message.message() + " -- Line " + message.lineNumber() + " of " + message.sourceId());
+                return true;
             }
         });
         
@@ -112,6 +128,16 @@ public class StudentSessionActivity extends AppCompatActivity {
     }
 
     private class WebAppInterface {
+        @JavascriptInterface
+        public void setMuteState(boolean muted) {
+            FirebaseUser user = mAuth.getCurrentUser();
+            if (user != null && roomCode != null) {
+                isMuted = muted;
+                mDatabase.child("sessions").child(roomCode).child("participants")
+                        .child(user.getUid()).child("isMuted").setValue(muted);
+            }
+        }
+
         @JavascriptInterface
         public void raiseHand() {
             FirebaseUser user = mAuth.getCurrentUser();
@@ -204,5 +230,29 @@ public class StudentSessionActivity extends AppCompatActivity {
                 @Override
                 public void onCancelled(com.google.firebase.database.DatabaseError error) {}
             });
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        int action = event.getAction();
+        int keyCode = event.getKeyCode();
+        if (action == android.view.KeyEvent.ACTION_DOWN) {
+            if (keyCode == android.view.KeyEvent.KEYCODE_BUTTON_A ||
+                keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
+                keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
+                keyCode == android.view.KeyEvent.KEYCODE_SPACE ||
+                keyCode == android.view.KeyEvent.KEYCODE_BUTTON_X ||
+                keyCode == android.view.KeyEvent.KEYCODE_BUTTON_Y ||
+                keyCode == android.view.KeyEvent.KEYCODE_BUTTON_B ||
+                keyCode == android.view.KeyEvent.KEYCODE_BUTTON_START ||
+                keyCode == android.view.KeyEvent.KEYCODE_BUTTON_R1 ||
+                keyCode == android.view.KeyEvent.KEYCODE_BUTTON_L1) {
+                if (webView != null) {
+                    webView.evaluateJavascript("if(window.triggerVRClick) window.triggerVRClick();", null);
+                    return true;
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event);
     }
 }
