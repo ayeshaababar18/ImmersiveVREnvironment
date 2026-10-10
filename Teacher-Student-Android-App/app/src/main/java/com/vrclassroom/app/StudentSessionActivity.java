@@ -50,8 +50,8 @@ public class StudentSessionActivity extends AppCompatActivity {
         
         roomCode = getIntent().getStringExtra("roomCode");
         
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+        // Explicitly check and request OS-level RECORD_AUDIO permission before entering VR activity
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA}, 1234);
         } else {
             setupWebView();
@@ -62,6 +62,21 @@ public class StudentSessionActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         enterImmersiveMode();
+        android.media.AudioManager audioManager = (android.media.AudioManager) getSystemService(android.content.Context.AUDIO_SERVICE);
+        if (audioManager != null) {
+            audioManager.setMode(android.media.AudioManager.MODE_IN_COMMUNICATION);
+            audioManager.setSpeakerphoneOn(true);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        android.media.AudioManager audioManager = (android.media.AudioManager) getSystemService(android.content.Context.AUDIO_SERVICE);
+        if (audioManager != null) {
+            audioManager.setMode(android.media.AudioManager.MODE_NORMAL);
+            audioManager.setSpeakerphoneOn(false);
+        }
     }
 
     @Override
@@ -73,21 +88,25 @@ public class StudentSessionActivity extends AppCompatActivity {
     }
 
     private void enterImmersiveMode() {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-            final android.view.WindowInsetsController controller = getWindow().getInsetsController();
+        try {
+            android.view.View decorView = getWindow().getDecorView();
+            androidx.core.view.WindowInsetsControllerCompat controller =
+                    androidx.core.view.WindowCompat.getInsetsController(getWindow(), decorView);
             if (controller != null) {
-                controller.hide(android.view.WindowInsets.Type.statusBars() | android.view.WindowInsets.Type.navigationBars());
-                controller.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+                controller.setSystemBarsBehavior(androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            } else {
+                decorView.setSystemUiVisibility(
+                        android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        | android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
+                );
             }
-        } else {
-            getWindow().getDecorView().setSystemUiVisibility(
-                    android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                    | android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                    | android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                    | android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                    | android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                    | android.view.View.SYSTEM_UI_FLAG_FULLSCREEN
-            );
+        } catch (Throwable t) {
+            android.util.Log.w("VR_STUDENT", "Error entering immersive mode: " + t.getMessage());
         }
     }
     
@@ -124,7 +143,17 @@ public class StudentSessionActivity extends AppCompatActivity {
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
-                runOnUiThread(() -> request.grant(request.getResources()));
+                runOnUiThread(() -> {
+                    String[] resources = request.getResources();
+                    if (resources == null || resources.length == 0) {
+                        request.grant(new String[]{
+                                PermissionRequest.RESOURCE_AUDIO_CAPTURE,
+                                PermissionRequest.RESOURCE_VIDEO_CAPTURE
+                        });
+                    } else {
+                        request.grant(resources);
+                    }
+                });
             }
 
             @Override
@@ -169,6 +198,11 @@ public class StudentSessionActivity extends AppCompatActivity {
         });
         
         webView.addJavascriptInterface(new WebAppInterface(), "AndroidBridge");
+        
+        // Ensure OS-level RECORD_AUDIO permission is verified before loading the WebView URL
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, 1234);
+        }
         
         webView.loadUrl("https://appassets.androidplatform.net/assets/vr_classroom.html");
         

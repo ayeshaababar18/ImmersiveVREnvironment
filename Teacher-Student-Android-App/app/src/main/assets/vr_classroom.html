@@ -19,8 +19,55 @@
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 
-  <!-- Component to handle VR button gaze clicks reliably -->
+  <!-- Custom A-Frame component to force THREE.VideoTexture binding for dynamic WebRTC streams -->
   <script>
+    AFRAME.registerComponent('webrtc-video', {
+      schema: { src: { type: 'selector' } },
+      init: function () {
+        this.videoTexture = null;
+        this.mesh = null;
+      },
+      resetTexture: function () {
+        if (this.videoTexture) {
+          try { this.videoTexture.dispose(); } catch(e){}
+          this.videoTexture = null;
+        }
+      },
+      tick: function () {
+        var vid = this.data.src || document.getElementById('teacher-video');
+        if (!vid) return;
+
+        var hasData = (vid.readyState >= 2) || (vid.currentTime > 0 && !vid.paused);
+        if (hasData) {
+          if (!this.mesh) {
+            this.mesh = this.el.getObject3D('mesh');
+          }
+          if (this.mesh && this.mesh.material) {
+            if (!this.videoTexture) {
+              var THREE = AFRAME.THREE || window.THREE;
+              this.videoTexture = new THREE.VideoTexture(vid);
+              this.videoTexture.minFilter = THREE.LinearFilter;
+              this.videoTexture.magFilter = THREE.LinearFilter;
+              this.videoTexture.format = THREE.RGBAFormat;
+              this.videoTexture.generateMipmaps = false;
+              this.mesh.material.map = this.videoTexture;
+              this.mesh.material.color.set(0xffffff);
+              this.mesh.material.needsUpdate = true;
+              var wt = document.getElementById('wait-text');
+              if (wt) wt.setAttribute('visible', 'false');
+            }
+
+            // CRITICAL FOR WEBVIEW: Force WebGL to update the texture every frame
+            if (this.videoTexture) {
+              this.videoTexture.needsUpdate = true;
+            }
+            this.mesh.material.needsUpdate = true;
+          }
+        }
+      }
+    });
+
+    // Component to handle VR button gaze clicks & fusing reliably
     AFRAME.registerComponent('vr-btn-click', {
       schema: { action: {type: 'string'} },
       init: function () {
@@ -31,7 +78,7 @@
         function doAction(evt) {
           if (evt && evt.stopPropagation) evt.stopPropagation();
           var now = Date.now();
-          if (now - lastTrigger < 600) return; // Prevent double firing
+          if (now - lastTrigger < 500) return; // Prevent double firing
           lastTrigger = now;
 
           el.setAttribute('scale', '0.88 0.88 0.88');
@@ -45,21 +92,28 @@
         }
 
         el.addEventListener('mouseenter', function() {
-          el.setAttribute('scale', '1.1 1.1 1.1');
+          el.setAttribute('scale', '1.08 1.08 1.08');
         });
         el.addEventListener('mouseleave', function() {
           el.setAttribute('scale', '1 1 1');
         });
+        el.addEventListener('fusing', function() {
+          el.setAttribute('scale', '1.14 1.14 1.14');
+        });
         el.addEventListener('click', doAction);
 
-        // Ensure child elements trigger the button action
+        // Ensure all child planes and texts forward clicks
         setTimeout(function() {
-          for (var i = 0; i < el.children.length; i++) {
-            var c = el.children[i];
+          var children = el.querySelectorAll('*');
+          for (var i = 0; i < children.length; i++) {
+            var c = children[i];
             c.classList.add('clickable');
-            c.addEventListener('click', function(e) { doAction(e); });
+            c.addEventListener('click', function(e) {
+              if (e && e.stopPropagation) e.stopPropagation();
+              doAction(e);
+            });
           }
-        }, 150);
+        }, 200);
       }
     });
   </script>
@@ -126,7 +180,7 @@
   <div class="logo">🏫</div>
   <h1>VR Classroom</h1>
   <p>Connecting to live class...</p>
-  <button class="join-btn" id="join-btn" onclick="onJoinTap()">Enter Class</button>
+  <button class="join-btn" id="join-btn" onclick="onJoinTap(true)">Enter Class</button>
   <p id="overlay-status"></p>
 </div>
 
@@ -159,7 +213,9 @@
 <!-- Center alignment notch for Google Cardboard / stereoscopic headsets -->
 <div id="vr-center-divider" style="display:none;position:fixed;top:0;left:50%;width:2px;height:100%;background:rgba(255,255,255,0.22);transform:translateX(-50%);z-index:9998;pointer-events:none;"></div>
 
-<video id="teacher-video" autoplay muted playsinline webkit-playsinline style="position:fixed;top:-9999px;left:-9999px;width:640px;height:360px;opacity:0.01;pointer-events:none;z-index:-100;"></video>
+<!-- video and audio elements kept inside viewport with near-zero opacity to avoid Chromium frame decoding throttling -->
+<video id="teacher-video" autoplay muted playsinline webkit-playsinline crossorigin="anonymous" style="position:fixed;bottom:0;left:0;width:320px;height:180px;opacity:0.001;pointer-events:none;z-index:-999;"></video>
+<audio id="teacher-audio" autoplay playsinline webkit-playsinline style="display:none;"></audio>
 
 <a-scene antialias="true" background="color:#010810" vr-mode-ui="enabled:true" renderer="colorManagement:true;physicallyCorrectLights:true">
   <a-assets timeout="30000">
@@ -181,59 +237,59 @@
 
   <!-- Complete Classroom Stage — Centered directly in front of student -->
   <a-entity id="classroom-stage" position="0 0 0" rotation="0 0 0">
-    <!-- 1. Presentation Screen (Teacher Screen Share) -->
-    <a-plane id="screen-board" position="0 1.95 -3.8" width="5.2" height="2.9" material="shader:flat; color:#111827">
+    <!-- Fix 1: Screen board flush against front wall of Scaniverse model -->
+    <!-- Border / backing frame sits 2mm behind the screen plane -->
+    <a-plane position="0 2.05 -5.48" width="5.36" height="3.06" material="shader:flat; color:#1e293b"></a-plane>
+    <!-- Main screen plane with custom WebRTC video texture binder -->
+    <a-plane id="screen-board" webrtc-video="src: #teacher-video" position="0 2.05 -5.46" width="5.2" height="2.9" material="shader:flat; color:#111827">
       <a-text id="wait-text" value="Waiting for screen share..." align="center" position="0 0 0.02" width="6" color="#64748b"></a-text>
     </a-plane>
-    <a-plane position="0 1.95 -3.83" width="5.28" height="2.98" material="shader:flat; color:#1e293b"></a-plane>
-    <a-text value="TEACHER'S SCREEN" position="0 0.38 -3.78" align="center" width="5" color="#3b82f6" letter-spacing="3"></a-text>
+    <a-text value="TEACHER'S SCREEN" position="0 3.62 -5.44" align="center" width="5" color="#3b82f6" letter-spacing="3"></a-text>
 
     <!-- 2. Synchronized Whiteboard -->
     <a-plane id="wb-plane" position="3.6 1.9 -3.0" rotation="0 -32 0" width="3.2" height="2.0" material="shader:flat; color:#ffffff"></a-plane>
     <a-plane position="3.62 1.9 -3.03" rotation="0 -32 0" width="3.28" height="2.08" material="shader:flat; color:#1e293b"></a-plane>
     <a-text value="WHITEBOARD" position="3.3 0.82 -2.95" rotation="0 -32 0" align="center" width="3.5" color="#3b82f6" letter-spacing="2"></a-text>
-
-    <!-- 3. Interactive VR Controls Console -->
-    <a-entity id="vr-hud-console" position="0 1.05 -2.4" rotation="-15 0 0">
-      <a-plane position="0 0 -0.01" width="2.3" height="0.65" material="shader:flat; color:#0b1329; opacity:0.95"></a-plane>
-      <a-text value="CLASSROOM CONTROLS" position="0 0.25 0.01" align="center" width="2.8" color="#94a3b8" letter-spacing="2"></a-text>
-
-      <!-- Button 1: VR Mic Button -->
-      <a-plane id="vr-btn-mic" class="clickable" vr-btn-click="action: mic" position="-0.75 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#ef4444; opacity:0.95">
-        <a-plane id="vr-btn-mic-tex" class="clickable" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-mic"></a-plane>
-        <a-text id="vr-txt-mic" value="MIC: MUTED" align="center" position="0 -0.15 0.01" width="1.8" color="#ffffff"></a-text>
-      </a-plane>
-
-      <!-- Button 2: VR Raise Hand Button -->
-      <a-plane id="vr-btn-hand" class="clickable" vr-btn-click="action: hand" position="-0.25 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#1e293b; opacity:0.95">
-        <a-plane id="vr-btn-hand-tex" class="clickable" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-hand"></a-plane>
-        <a-text id="vr-txt-hand" value="RAISE HAND" align="center" position="0 -0.15 0.01" width="1.8" color="#93c5fd"></a-text>
-      </a-plane>
-
-      <!-- Button 3: VR Fix Screen Button -->
-      <a-plane id="vr-btn-screen" class="clickable" vr-btn-click="action: screen" position="0.25 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#0284c7; opacity:0.95">
-        <a-plane id="vr-btn-screen-tex" class="clickable" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-screen"></a-plane>
-        <a-text id="vr-txt-screen" value="FIX SCREEN" align="center" position="0 -0.15 0.01" width="1.8" color="#bae6fd"></a-text>
-      </a-plane>
-
-      <!-- Button 4: VR Leave Button -->
-      <a-plane id="vr-btn-leave" class="clickable" vr-btn-click="action: leave" position="0.75 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#dc2626; opacity:0.95">
-        <a-plane id="vr-btn-leave-tex" class="clickable" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-leave"></a-plane>
-        <a-text value="LEAVE" align="center" position="0 -0.15 0.01" width="1.8" color="#fca5a5"></a-text>
-      </a-plane>
-    </a-entity>
   </a-entity>
 
-  <!-- Camera Rig with Clean Non-Fusing Aim Reticle for Bluetooth VR Controllers -->
+  <!-- Camera Rig with Non-Fusing Gaze Reticle for Bluetooth VR Controllers -->
+
   <a-entity id="camera-rig" position="0 1.65 0">
     <a-camera id="main-camera" near="0.05" far="500" look-controls wasd-controls="enabled:false">
-      <a-entity id="vr-cursor"
-        cursor="fuse: false; rayOrigin: entity"
-        raycaster="objects: .clickable; interval: 30"
-        position="0 0 -1.2"
-        geometry="primitive: circle; radius: 0.012"
-        material="color: #ffffff; shader: flat; opacity: 0.85; depthTest: false">
+
+      <!-- HUD: scaled down and pushed to bottom of FOV — does not block the board -->
+      <a-entity id="vr-hud-console" position="0 -0.8 -2.5" scale="0.5 0.5 0.5" rotation="0 0 0">
+        <!-- Background panel -->
+        <a-plane position="0 0 -0.01" width="2.3" height="0.65" material="shader:flat; color:#0b1329; opacity:0.95"></a-plane>
+        <a-text value="CLASSROOM CONTROLS" position="0 0.25 0.01" align="center" width="2.8" color="#94a3b8" letter-spacing="2"></a-text>
+
+        <!-- Button 1: VR Mic Button -->
+        <a-plane id="vr-btn-mic" class="clickable" vr-btn-click="action: mic" position="-0.75 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#ef4444; opacity:0.95">
+          <a-plane id="vr-btn-mic-tex" class="clickable" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-mic"></a-plane>
+          <a-text id="vr-txt-mic" class="clickable" value="MIC: MUTED" align="center" position="0 -0.15 0.01" width="1.8" color="#ffffff"></a-text>
+        </a-plane>
+
+        <!-- Button 2: VR Raise Hand Button -->
+        <a-plane id="vr-btn-hand" class="clickable" vr-btn-click="action: hand" position="-0.25 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#1e293b; opacity:0.95">
+          <a-plane id="vr-btn-hand-tex" class="clickable" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-hand"></a-plane>
+          <a-text id="vr-txt-hand" class="clickable" value="RAISE HAND" align="center" position="0 -0.15 0.01" width="1.8" color="#93c5fd"></a-text>
+        </a-plane>
+
+        <!-- Button 3: VR Fix Screen Button -->
+        <a-plane id="vr-btn-screen" class="clickable" vr-btn-click="action: screen" position="0.25 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#0284c7; opacity:0.95">
+          <a-plane id="vr-btn-screen-tex" class="clickable" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-screen"></a-plane>
+          <a-text id="vr-txt-screen" class="clickable" value="FIX SCREEN" align="center" position="0 -0.15 0.01" width="1.8" color="#bae6fd"></a-text>
+        </a-plane>
+
+        <!-- Button 4: VR Leave Button -->
+        <a-plane id="vr-btn-leave" class="clickable" vr-btn-click="action: leave" position="0.75 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#dc2626; opacity:0.95">
+          <a-plane id="vr-btn-leave-tex" class="clickable" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-leave"></a-plane>
+          <a-text class="clickable" value="LEAVE" align="center" position="0 -0.15 0.01" width="1.8" color="#fca5a5"></a-text>
+        </a-plane>
       </a-entity>
+
+      <!-- Standard A-Frame cursor for VR raycasting & gaze clicking -->
+      <a-cursor id="vr-cursor" raycaster="objects: .clickable" fuse="true" fuse-timeout="1200" color="#FFFFFF" material="shader: flat; opacity: 0.85"></a-cursor>
     </a-camera>
   </a-entity>
 
@@ -362,7 +418,42 @@ function updateRoomCode(code) {
   onJoinTap();
 }
 
-function onJoinTap(){
+var userHasInteracted = true;
+var localAudioPending = false;
+
+function initLocalAudio(unmuteAfter) {
+  if (localAudio || localAudioPending) return;
+  localAudioPending = true;
+  console.log('[VR] Requesting local audio track for conference...');
+  JitsiMeetJS.createLocalTracks({ devices: ['audio'] }).then(function(tracks){
+    localAudioPending = false;
+    if (!tracks || tracks.length === 0) {
+      console.warn('[VR] No local audio tracks returned');
+      return;
+    }
+    localAudio = tracks[0];
+    console.log('[VR] Local audio track created successfully, adding to room...');
+    if (jitsiRoom) {
+      var addResult = jitsiRoom.addTrack(localAudio);
+      if (addResult && addResult.catch) {
+        addResult.catch(function(e){ console.error('[VR] addTrack failed:', e); });
+      }
+    }
+    if (unmuteAfter) {
+      isMuted = false;
+      localAudio.unmute().catch(function(){});
+    } else {
+      isMuted = true;
+      localAudio.mute().catch(function(){});
+    }
+    updateMicUI();
+  }).catch(function(e){
+    localAudioPending = false;
+    console.warn('[VR] createLocalTracks warning:', e && (e.message || e));
+  });
+}
+
+function onJoinTap(isUserClick){
   if(!pendingCode) return;
   document.getElementById('startup-overlay').style.display='none';
   document.getElementById('room-label').innerText='Room: '+pendingCode;
@@ -427,18 +518,8 @@ function joinRoom(roomName){
   jitsiRoom.on(JitsiMeetJS.events.conference.CONFERENCE_JOINED, function(){
     setStatus('IN CLASS');
     setUsers(jitsiRoom.getParticipantCount() + 1);
-    // Request student mic stream
-    JitsiMeetJS.createLocalTracks({ devices:['audio'] }).then(function(t){
-      if (t && t.length > 0) {
-        localAudio = t[0];
-        jitsiRoom.addTrack(localAudio);
-        if (isMuted) localAudio.mute();
-        else localAudio.unmute();
-      }
-      updateMicUI();
-    }).catch(function(e){
-      console.warn('Student mic init warning:', e);
-    });
+    console.log('[VR] Conference joined, initializing local audio track...');
+    initLocalAudio(!isMuted);
   });
 
   jitsiRoom.on(JitsiMeetJS.events.conference.CONFERENCE_FAILED, function(err){
@@ -462,67 +543,67 @@ var screenTrk=null, camTrk=null;
 function handleRemoteTrack(track){
   if(track.isLocal()) return;
   if(track.getType()==='audio'){
-    var a=document.createElement('audio'); a.autoplay=true; a.style.display='none';
-    document.body.appendChild(a); track.attach(a);
-    a.play().catch(function(){});
+    console.log('[VR] Remote audio track received, attaching to teacher-audio element');
+    var a = document.getElementById('teacher-audio');
+    if (!a) {
+      a = document.createElement('audio');
+      a.id = 'teacher-audio';
+      a.autoplay = true;
+      a.setAttribute('playsinline', '');
+      a.setAttribute('webkit-playsinline', '');
+      document.body.appendChild(a);
+    }
+    track.attach(a);
+    var p = a.play();
+    if (p && p.catch) {
+      p.catch(function(e){ console.warn('[VR] Remote audio play() warning:', e); });
+    }
     return;
   }
   if(track.getType()==='video'){
-    var vtype=track.getVideoType();
+    var vtype = track.getVideoType ? track.getVideoType() : 'camera';
+    console.log('[VR] Remote video track received. Type:', vtype);
     if(vtype==='desktop') screenTrk=track; else camTrk=track;
-    var active = screenTrk||camTrk;
+    var active = screenTrk || camTrk;
     var vid = document.getElementById('teacher-video');
-    if(screenTrk && active!==screenTrk) screenTrk.detach(vid);
-    if(camTrk    && active!==camTrk)    camTrk.detach(vid);
+    if (!vid) return;
+
+    try { if(screenTrk && active!==screenTrk) screenTrk.detach(vid); } catch(e){}
+    try { if(camTrk    && active!==camTrk)    camTrk.detach(vid);    } catch(e){}
+
+    vid.muted = true;
+    vid.defaultMuted = true;
     active.attach(vid);
-    setTimeout(function(){
-      vid.play().then(function(){ applyVideoTexture(vid); }).catch(function(){
-        setTimeout(function(){ vid.play().then(function(){ applyVideoTexture(vid); }).catch(function(e2){ console.error(e2); }); }, 500);
+
+    var playP = vid.play();
+    if (playP && playP.catch) {
+      playP.catch(function(e){
+        console.warn('[VR] vid.play() first attempt:', e);
+        setTimeout(function(){
+          vid.play().catch(function(e2){ console.warn('[VR] vid.play() retry:', e2); });
+        }, 300);
       });
-    }, 200);
-  }
-}
+    }
 
-function applyVideoTexture(vid){
-  var THREE = AFRAME.THREE || window.THREE;
-  if(!THREE) return;
-  if(videoTex){ videoTex.dispose(); }
-  videoTex = new THREE.VideoTexture(vid);
-  videoTex.minFilter = THREE.LinearFilter;
-  videoTex.magFilter = THREE.LinearFilter;
-  if (THREE.RGBAFormat) videoTex.format = THREE.RGBAFormat;
-
-  var plane = document.getElementById('screen-board');
-  if (plane) {
-    try {
-      plane.setAttribute('material', 'shader: flat; src: #teacher-video');
-    } catch(e){}
+    var sb = document.getElementById('screen-board');
+    if (sb && sb.components && sb.components['webrtc-video']) {
+      sb.components['webrtc-video'].resetTexture();
+    }
   }
-
-  function bindToMesh(){
-    var mesh = plane ? plane.getObject3D('mesh') : null;
-    if(!mesh || !mesh.material){ setTimeout(bindToMesh, 100); return; }
-    mesh.material.map = videoTex;
-    mesh.material.color.set(0xffffff);
-    mesh.material.needsUpdate = true;
-    if(videoTexInterval) clearInterval(videoTexInterval);
-    videoTexInterval = setInterval(function(){
-      if(videoTex && vid && !vid.paused && vid.readyState>=2){
-        videoTex.needsUpdate = true;
-        if(mesh && mesh.material) mesh.material.needsUpdate = true;
-      }
-    }, 33);
-    var wt=document.getElementById('wait-text'); if(wt) wt.setAttribute('visible','false');
-  }
-  bindToMesh();
 }
 
 function handleRemoteTrackRemoved(track){
   if(track.getType()==='video'){
     if(track.getVideoType()==='desktop') screenTrk=null; else camTrk=null;
-    track.detach(document.getElementById('teacher-video'));
+    var vid = document.getElementById('teacher-video');
+    if (vid) {
+      try { track.detach(vid); } catch(e){}
+    }
     if(!screenTrk && !camTrk){
-      if(videoTexInterval){ clearInterval(videoTexInterval); videoTexInterval=null; }
+      var sb = document.getElementById('screen-board');
+      if (sb && sb.components && sb.components['webrtc-video']) {
+        sb.components['webrtc-video'].resetTexture();
+      }
       var wt=document.getElementById('wait-text'); if(wt) wt.setAttribute('visible','true');
     }
   }
@@ -758,36 +839,31 @@ function updateHandUI() {
 }
 
 function toggleMute(){
+  userHasInteracted = true;
   isMuted = !isMuted;
-  if (localAudio) {
+
+  if (!localAudio) {
+    // Acquire and set mic state now that user has interacted with VR HUD
+    initLocalAudio(!isMuted);
+  } else {
     if (isMuted) {
       localAudio.mute().catch(function(){});
     } else {
       localAudio.unmute().catch(function(){});
     }
-  } else if (!isMuted) {
-    JitsiMeetJS.createLocalTracks({ devices: ['audio'] }).then(function(t){
-      if (t && t.length > 0) {
-        localAudio = t[0];
-        if (jitsiRoom) jitsiRoom.addTrack(localAudio);
-      }
-      updateMicUI();
-    }).catch(function(e){
-      isMuted = true;
-      console.warn('Mic error: ' + e.message);
-      updateMicUI();
-    });
   }
 
   updateMicUI();
 
-  // Inform native Android and Firebase
+  // Sync mute state to Android native layer (Firebase write happens there)
   if (window.AndroidBridge) {
-    if (window.AndroidBridge.setMuteState) {
-      window.AndroidBridge.setMuteState(isMuted);
-    } else if (window.AndroidBridge.toggleMute) {
-      window.AndroidBridge.toggleMute();
-    }
+    try {
+      if (window.AndroidBridge.setMuteState) {
+        window.AndroidBridge.setMuteState(isMuted);
+      } else if (window.AndroidBridge.toggleMute) {
+        window.AndroidBridge.toggleMute();
+      }
+    } catch(e) { console.warn('AndroidBridge.mute error:', e); }
   }
 }
 
@@ -990,20 +1066,23 @@ function updateMuteState(m){
 
 // ── Bluetooth VR Controller & Click Handler ─────────────────────
 window.triggerVRClick = function() {
-  var cursorEl = document.getElementById('vr-cursor');
-  if (cursorEl && cursorEl.components && cursorEl.components.raycaster) {
-    var intersected = cursorEl.components.raycaster.intersectedEls;
-    if (intersected && intersected.length > 0) {
-      for (var i = 0; i < intersected.length; i++) {
-        var target = intersected[i];
-        if (target.components && target.components['vr-btn-click']) {
-          target.emit('click');
-          return true;
-        }
-        var parent = target.closest('[vr-btn-click]');
-        if (parent) {
-          parent.emit('click');
-          return true;
+  var cursorEl = document.getElementById('vr-cursor') || document.querySelector('a-cursor');
+  if (cursorEl) {
+    if (cursorEl.emit) cursorEl.emit('click');
+    if (cursorEl.components && cursorEl.components.raycaster) {
+      var intersected = cursorEl.components.raycaster.intersectedEls;
+      if (intersected && intersected.length > 0) {
+        for (var i = 0; i < intersected.length; i++) {
+          var target = intersected[i];
+          if (target.components && target.components['vr-btn-click']) {
+            target.emit('click');
+            return true;
+          }
+          var parent = target.closest && target.closest('[vr-btn-click]');
+          if (parent) {
+            parent.emit('click');
+            return true;
+          }
         }
       }
     }
