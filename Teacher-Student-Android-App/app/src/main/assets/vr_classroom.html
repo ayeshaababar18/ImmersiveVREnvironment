@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
@@ -153,7 +153,7 @@
     .irow.hl{background:rgba(59,130,246,.15);padding:5px 8px;border-radius:8px;color:#60a5fa;margin-top:6px;border:1px solid rgba(59,130,246,.3)}
     #status-text{color:#4ade80;font-weight:700;text-transform:uppercase;font-size:10px;letter-spacing:.5px}
 
-    /* 2D HUD Controls — Always visible on screen */
+    /* 2D HUD Controls â€” Always visible on screen */
     .hud-controls{
       position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:9999;
       background:rgba(9,14,29,.92);backdrop-filter:blur(16px);
@@ -177,7 +177,7 @@
 <body>
 
 <div id="startup-overlay">
-  <div class="logo">🏫</div>
+  <div class="logo">ðŸ«</div>
   <h1>VR Classroom</h1>
   <p>Connecting to live class...</p>
   <button class="join-btn" id="join-btn" onclick="onJoinTap(true)">Enter Class</button>
@@ -186,7 +186,7 @@
 
 <div class="hud-info" id="hud-info">
   <h2><div class="live-dot"></div>VR Classroom</h2>
-  <div class="irow"><span id="room-label">Room: —</span></div>
+  <div class="irow"><span id="room-label">Room: â€”</span></div>
   <div class="irow"><span id="status-text">CONNECTING</span></div>
   <div class="irow hl"><span id="users-label">Users: 1</span></div>
 </div>
@@ -235,7 +235,7 @@
   <a-light type="directional" position="2 4 3" color="#ffffff" intensity="0.6"></a-light>
   <a-light type="directional" position="-2 3 -2" color="#93c5fd" intensity="0.25"></a-light>
 
-  <!-- Complete Classroom Stage — Centered directly in front of student -->
+  <!-- Complete Classroom Stage â€” Centered directly in front of student -->
   <a-entity id="classroom-stage" position="0 0 0" rotation="0 0 0">
     <!-- Fix 1: Screen board flush against front wall of Scaniverse model -->
     <!-- Border / backing frame sits 2mm behind the screen plane -->
@@ -257,7 +257,7 @@
   <a-entity id="camera-rig" position="0 1.65 0">
     <a-camera id="main-camera" near="0.05" far="500" look-controls wasd-controls="enabled:false">
 
-      <!-- HUD: scaled down and pushed to bottom of FOV — does not block the board -->
+      <!-- HUD: scaled down and pushed to bottom of FOV â€” does not block the board -->
       <a-entity id="vr-hud-console" position="0 -0.8 -2.5" scale="0.5 0.5 0.5" rotation="0 0 0">
         <!-- Background panel -->
         <a-plane position="0 0 -0.01" width="2.3" height="0.65" material="shader:flat; color:#0b1329; opacity:0.95"></a-plane>
@@ -306,7 +306,7 @@ var videoTex = null;
 var videoTexInterval = null;
 var wbTexture = null;
 
-// ── Firebase Whiteboard Sync ────────────────────────────────────
+// â”€â”€ Firebase Whiteboard Sync â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 var fbCfg = {
   apiKey:"AIzaSyD0gjJbKWJpi8UkNispGFHN3jnxZKKshxE",
   databaseURL:"https://immersivevrclassroom-default-rtdb.firebaseio.com",
@@ -370,7 +370,7 @@ function refreshWb() {
   mesh.material.needsUpdate = true;
 }
 
-// ── UI / Status helpers ─────────────────────────────────────────
+// â”€â”€ UI / Status helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function setStatus(s){
   var el=document.getElementById('status-text'); if(el) el.innerText=s.toUpperCase();
 }
@@ -402,7 +402,7 @@ function setupScreenShareListener(code) {
   });
 }
 
-// ── Android calls this with the room code ────────────────────────
+// â”€â”€ Android calls this with the room code â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function updateRoomCode(code) {
   if (!code) return;
   pendingCode = code;
@@ -460,12 +460,13 @@ function onJoinTap(isUserClick){
   connectJitsi(pendingCode);
 }
 
-// ── Jitsi connection ─────────────────────────────────────────────
+// â”€â”€ Jitsi connection â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function connectJitsi(code){
   setStatus('CONNECTING');
   try { JitsiMeetJS.init({ disableAudioLevels: true }); } catch(e){}
   
-  var roomName = 'VRClassroom_' + code;
+  var roomName = ('vrclassroom_' + code).toLowerCase();
+  console.log('[VR-JOIN] Room name lowercased:', roomName);
   var cfg = window.config || {};
   // Use official hosts without non-existent focus host (fixes conference join hang)
   var hosts = (cfg.hosts && cfg.hosts.domain) ? Object.assign({}, cfg.hosts) : {
@@ -488,12 +489,14 @@ function connectJitsi(code){
     }
 
     jitsiConn = new JitsiMeetJS.JitsiConnection(null, null, c);
+    console.log('[VR-JOIN] Jitsi connection created for room:', roomName);
     jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_ESTABLISHED, function(){
-      console.log('Jitsi connected via ' + serviceUrl);
+      console.log('[VR-JOIN] CONNECTION_ESTABLISHED via ' + serviceUrl);
+      console.log('[VR-JOIN] Hosts config:', hosts);
       joinRoom(roomName);
     });
     jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_FAILED, function(e){
-      console.warn('Jitsi conn failed on ' + serviceUrl, e);
+      console.warn('[VR-JOIN] CONNECTION_FAILED on ' + serviceUrl, e);
       if (!isFallback) {
         console.log('Retrying connection via BOSH...');
         doConnect('https://alpha.jitsi.net/http-bind?room=' + roomName, true);
@@ -513,12 +516,21 @@ function joinRoom(roomName){
     openBridgeChannel: true,
     p2p: { enabled: true }
   });
-  jitsiRoom = jitsiConn.initJitsiConference(roomName, confOptions);
+  try {
+    console.log('[VR-JOIN] Attempting initJitsiConference with room:', roomName);
+    jitsiRoom = jitsiConn.initJitsiConference(roomName, confOptions);
+    console.log('[VR-JOIN] Conference object created successfully');
+  } catch(err) {
+    console.error('[VR-JOIN] initJitsiConference FAILED:', err.message || err);
+    setStatus('FAILED: ' + (err.message || err));
+    return;
+  }
 
   jitsiRoom.on(JitsiMeetJS.events.conference.CONFERENCE_JOINED, function(){
     setStatus('IN CLASS');
     setUsers(jitsiRoom.getParticipantCount() + 1);
-    console.log('[VR] Conference joined, initializing local audio track...');
+    console.log('[VR-JOIN] CONFERENCE_JOINED, participant count:', jitsiRoom.getParticipantCount() + 1);
+    console.log('[VR-AUDIO] Initializing local audio track...');
     initLocalAudio(!isMuted);
   });
 
@@ -537,7 +549,7 @@ function joinRoom(roomName){
   jitsiRoom.join();
 }
 
-// ── Remote track handler (Audio & Video Screen Share) ────────────
+// â”€â”€ Remote track handler (Audio & Video Screen Share) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 var screenTrk=null, camTrk=null;
 
 function handleRemoteTrack(track){
@@ -609,7 +621,7 @@ function handleRemoteTrackRemoved(track){
   }
 }
 
-// ── UI Actions & Canvas Button Renderers ─────────────────────────
+// â”€â”€ UI Actions & Canvas Button Renderers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function roundRect(ctx, x, y, w, h, r) {
   if (w < 2 * r) r = w / 2;
   if (h < 2 * r) r = h / 2;
@@ -881,7 +893,7 @@ function toggleHand(){
   }
 }
 
-// ── FIX SCREEN: Centers the Classroom Stage Directly in Front of the Student ──
+// â”€â”€ FIX SCREEN: Centers the Classroom Stage Directly in Front of the Student â”€â”€
 function fixScreen(){
   var cam = document.getElementById('main-camera');
   var stage = document.getElementById('classroom-stage');
@@ -1064,7 +1076,7 @@ function updateMuteState(m){
   }
 }
 
-// ── Bluetooth VR Controller & Click Handler ─────────────────────
+// â”€â”€ Bluetooth VR Controller & Click Handler â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 window.triggerVRClick = function() {
   var cursorEl = document.getElementById('vr-cursor') || document.querySelector('a-cursor');
   if (cursorEl) {
@@ -1129,3 +1141,4 @@ window.addEventListener('load', function(){
 </script>
 </body>
 </html>
+
