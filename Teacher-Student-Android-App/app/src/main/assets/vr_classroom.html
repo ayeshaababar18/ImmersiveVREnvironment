@@ -220,11 +220,11 @@
 <video id="teacher-video" autoplay muted playsinline webkit-playsinline crossorigin="anonymous" style="position:fixed;bottom:0;left:0;width:320px;height:180px;opacity:0.001;pointer-events:none;z-index:-999;"></video>
 <audio id="teacher-audio" autoplay playsinline webkit-playsinline style="display:none;"></audio>
 
-<a-scene antialias="true" background="color:#010810" vr-mode-ui="enabled:true" renderer="colorManagement:true;physicallyCorrectLights:true">
+<a-scene antialias="true" background="color:#010810" vr-mode-ui="enabled:true" renderer="antialias: true; colorManagement: true; precision: highp; physicallyCorrectLights: true; gammaOutput: true; gammaFactor: 2.2; highRefreshRate: true">
   <a-assets timeout="30000">
     <a-asset-item id="classroom-model" src="Scaniverse.glb"></a-asset-item>
     <!-- Dedicated off-screen canvases kept valid for WebGL Three.js Texture uploads -->
-    <canvas id="wb-canvas" width="1200" height="800" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
+    <canvas id="wb-canvas" width="2048" height="1536" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
     <canvas id="cvs-btn-mic" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
     <canvas id="cvs-btn-hand" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
     <canvas id="cvs-btn-screen" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
@@ -238,29 +238,30 @@
   <a-entity id="classroom-model-entity" visible="false"></a-entity>
 
   <a-light type="ambient" color="#ffffff" intensity="1.0"></a-light>
-  <a-light type="directional" position="2 4 3" color="#ffffff" intensity="0.6"></a-light>
-  <a-light type="directional" position="-2 3 -2" color="#93c5fd" intensity="0.25"></a-light>
+  <a-light type="directional" position="0 3 2" color="#ffffff" intensity="0.7"></a-light>
+  <a-light type="directional" position="-3 2 1" color="#93c5fd" intensity="0.3"></a-light>
+  <a-light type="directional" position="3 2 1" color="#87ceeb" intensity="0.3"></a-light>
 
   <!-- Complete Classroom Stage â€” Centered directly in front of student -->
   <a-entity id="classroom-stage" position="0 0 0" rotation="0 0 0">
     <!-- Fix 1: Screen board flush against front wall of Scaniverse model -->
     <!-- Border / backing frame sits 2mm behind the screen plane -->
-    <a-plane position="0 1.65 -3.82" width="6.16" height="3.5" material="shader:flat; color:#1e293b"></a-plane>
+      <a-plane position="-2.0 1.8 -3.52" width="5.16" height="3.1" material="shader:flat; color:#1e293b"></a-plane>
     <!-- Main screen plane with custom WebRTC video texture binder -->
-    <a-plane id="screen-board" class="clickable raycastable" webrtc-video="src: #teacher-video" screen-aspect-fitter position="0 1.65 -3.8" width="6.0" height="3.4" material="shader:flat; color:#111827; emissive:#ffffff; emissiveIntensity:0.3">
+    <a-plane id="screen-board" class="clickable raycastable" webrtc-video="src: #teacher-video" screen-aspect-fitter position="-2.0 1.8 -3.5" width="5.0" height="3.0" material="shader:flat; color:#111827; emissive:#ffffff; emissiveIntensity:0.3">
       <a-text id="wait-text" value="Waiting for screen share..." align="center" position="0 0 0.02" width="6" color="#64748b"></a-text>
     </a-plane>
-    <a-text value="TEACHER'S SCREEN" position="0 2.25 -3.8" align="center" width="5" color="#3b82f6" letter-spacing="3"></a-text>
+      <a-text value="TEACHER'S SCREEN" position="-2.0 2.5 -3.5" align="center" width="5" color="#3b82f6" letter-spacing="3"></a-text>
 
     <!-- 2. Synchronized Whiteboard -->
-    <a-plane id="wb-plane" class="clickable raycastable" position="-2.8 0.8 -2.5" rotation="0 0 0" width="3.0" height="2.0" material="shader:flat; color:#eeeeee; opacity:0.95"></a-plane>
-    <a-plane position="-2.82 0.8 -2.52" rotation="0 0 0" width="3.1" height="2.1" material="shader:flat; color:#1e293b"></a-plane>
-    <a-text value="WHITEBOARD" position="-2.8 2.1 -2.5" rotation="0 0 0" align="center" width="3.5" color="#3b82f6" letter-spacing="2"></a-text>
+    <a-plane id="wb-plane" class="clickable raycastable" position="2.0 1.8 -3.5" rotation="0 0 0" width="4.5" height="3.0" material="shader:flat; color:#eeeeee; opacity:0.95"></a-plane>
+    <a-plane position="2.02 1.8 -3.52" rotation="0 0 0" width="4.66" height="3.1" material="shader:flat; color:#1e293b"></a-plane>
+    <a-text value="WHITEBOARD" position="2.0 2.5 -3.5" rotation="0 0 0" align="center" width="3.5" color="#3b82f6" letter-spacing="2"></a-text>
   </a-entity>
 
   <!-- Camera Rig with Non-Fusing Gaze Reticle for Bluetooth VR Controllers -->
 
-  <a-entity id="camera-rig" position="0 1.65 0">
+  <a-entity id="camera-rig" position="0 1.8 0">
     <a-camera id="main-camera" near="0.05" far="500" look-controls wasd-controls="enabled:false">
 
       <!-- HUD: scaled down and pushed to bottom of FOV â€” does not block the board -->
@@ -295,7 +296,7 @@
       </a-entity>
 
       <!-- Standard A-Frame cursor for VR raycasting & gaze clicking -->
-      <a-cursor id="vr-cursor" raycaster="objects: .clickable" fuse="true" fuse-timeout="1200" color="#FFFFFF" material="shader: flat; opacity: 0.85"></a-cursor>
+      <a-entity id="vr-cursor" cursor="fuse: true; fuseTimeout: 1200" position="0 0 -1" geometry="primitive: ring; radiusInner: 0.02; radiusOuter: 0.03" material="color: #FF5722; shader: flat; opacity: 0.9" raycaster="objects: .clickable, .raycastable; interval: 100"></a-entity>
     </a-camera>
   </a-entity>
 
@@ -1160,6 +1161,8 @@ window.addEventListener('load', function(){
   var scene = document.querySelector('a-scene');
   if (scene) {
     scene.addEventListener('enter-vr', function() {
+      console.log('[VR-STEREO] Entered VR mode - stereoscopic rendering active');
+      console.log('[VR-STEREO] Renderer: antialias=true, precision=highp, gamma enabled');
       setTimeout(fixScreen, 300);
       enableStereoscopicView(scene);
     });
@@ -1171,6 +1174,21 @@ window.addEventListener('load', function(){
 </script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
