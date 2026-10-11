@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
@@ -217,9 +217,10 @@
 <video id="teacher-video" autoplay muted playsinline webkit-playsinline crossorigin="anonymous" style="position:fixed;bottom:0;left:0;width:320px;height:180px;opacity:0.001;pointer-events:none;z-index:-999;"></video>
 <audio id="teacher-audio" autoplay playsinline webkit-playsinline style="display:none;"></audio>
 
-<a-scene antialias="true" background="color:#010810" vr-mode-ui="enabled:true" renderer="colorManagement:true;physicallyCorrectLights:true">
+<a-scene antialias="true" background="color:#0a0e27" vr-mode-ui="enabled:true" renderer="colorManagement:true;physicallyCorrectLights:true">
+    <a-sky color="#0a1428" radius="5000"></a-sky>
   <a-assets timeout="30000">
-    <a-asset-item id="classroom-model" src="Scaniverse.glb"></a-asset-item>
+    <!-- removed classroom 3D model asset -->
     <!-- Dedicated off-screen canvases kept valid for WebGL Three.js Texture uploads -->
     <canvas id="wb-canvas" width="1200" height="800" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
     <canvas id="cvs-btn-mic" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
@@ -229,7 +230,7 @@
   </a-assets>
 
   <!-- 3D Scanned Classroom Environment from yesterday -->
-  <a-entity id="classroom-model-entity" gltf-model="#classroom-model" scale="1 1 1" position="0 0 0" rotation="0 0 0" shadow="receive: true"></a-entity>
+  <!-- <a-entity id="classroom-model-entity" gltf-model="#classroom-model" scale="1 1 1" position="0 0 0" rotation="0 0 0" shadow="receive: true"></a-entity> -->
 
   <a-light type="ambient" color="#ffffff" intensity="0.85"></a-light>
   <a-light type="directional" position="2 4 3" color="#ffffff" intensity="0.6"></a-light>
