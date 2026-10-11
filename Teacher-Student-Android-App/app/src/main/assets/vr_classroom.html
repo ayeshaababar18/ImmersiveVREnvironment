@@ -51,6 +51,7 @@
               this.videoTexture.format = THREE.RGBAFormat;
               this.videoTexture.generateMipmaps = false;
               this.videoTexture.encoding = THREE.sRGBEncoding;
+              this.videoTexture.anisotropy = this.el.sceneEl.renderer.capabilities.getMaxAnisotropy();
               this.mesh.material = new THREE.MeshBasicMaterial({ map: this.videoTexture, toneMapped: false });
               this.mesh.material.color.set(0xffffff);
               this.mesh.material.needsUpdate = true;
@@ -231,9 +232,12 @@
   </a-assets>
 
   <!-- 3D Scanned Classroom Environment from yesterday -->
-  <a-entity id="classroom-model-entity" gltf-model="#classroom-model" scale="1 1 1" position="0 0 0" rotation="0 0 0" shadow="receive: true"></a-entity>
+  <!-- 360 Photosphere Classroom Background -->
+  <a-sky src="360view.jpg" radius="400" rotation="0 -90 0"></a-sky>
 
-  <a-light type="ambient" color="#ffffff" intensity="0.85"></a-light>
+  <a-entity id="classroom-model-entity" visible="false"></a-entity>
+
+  <a-light type="ambient" color="#ffffff" intensity="1.0"></a-light>
   <a-light type="directional" position="2 4 3" color="#ffffff" intensity="0.6"></a-light>
   <a-light type="directional" position="-2 3 -2" color="#93c5fd" intensity="0.25"></a-light>
 
@@ -241,17 +245,17 @@
   <a-entity id="classroom-stage" position="0 0 0" rotation="0 0 0">
     <!-- Fix 1: Screen board flush against front wall of Scaniverse model -->
     <!-- Border / backing frame sits 2mm behind the screen plane -->
-    <a-plane position="0 2.05 -5.48" width="5.36" height="3.06" material="shader:flat; color:#1e293b"></a-plane>
+    <a-plane position="0 1.65 -3.82" width="6.16" height="3.5" material="shader:flat; color:#1e293b"></a-plane>
     <!-- Main screen plane with custom WebRTC video texture binder -->
-    <a-plane id="screen-board" webrtc-video="src: #teacher-video" position="0 2.05 -5.46" width="5.2" height="2.9" material="shader:flat; color:#111827">
+    <a-plane id="screen-board" class="clickable raycastable" webrtc-video="src: #teacher-video" screen-aspect-fitter position="0 1.65 -3.8" width="6.0" height="3.4" material="shader:flat; color:#111827; emissive:#ffffff; emissiveIntensity:0.3">
       <a-text id="wait-text" value="Waiting for screen share..." align="center" position="0 0 0.02" width="6" color="#64748b"></a-text>
     </a-plane>
-    <a-text value="TEACHER'S SCREEN" position="0 3.62 -5.44" align="center" width="5" color="#3b82f6" letter-spacing="3"></a-text>
+    <a-text value="TEACHER'S SCREEN" position="0 2.25 -3.8" align="center" width="5" color="#3b82f6" letter-spacing="3"></a-text>
 
     <!-- 2. Synchronized Whiteboard -->
-    <a-plane id="wb-plane" position="3.6 1.9 -3.0" rotation="0 -32 0" width="3.2" height="2.0" material="shader:flat; color:#ffffff"></a-plane>
-    <a-plane position="3.62 1.9 -3.03" rotation="0 -32 0" width="3.28" height="2.08" material="shader:flat; color:#1e293b"></a-plane>
-    <a-text value="WHITEBOARD" position="3.3 0.82 -2.95" rotation="0 -32 0" align="center" width="3.5" color="#3b82f6" letter-spacing="2"></a-text>
+    <a-plane id="wb-plane" class="clickable raycastable" position="-2.8 0.8 -2.5" rotation="0 0 0" width="3.0" height="2.0" material="shader:flat; color:#eeeeee; opacity:0.95"></a-plane>
+    <a-plane position="-2.82 0.8 -2.52" rotation="0 0 0" width="3.1" height="2.1" material="shader:flat; color:#1e293b"></a-plane>
+    <a-text value="WHITEBOARD" position="-2.8 2.1 -2.5" rotation="0 0 0" align="center" width="3.5" color="#3b82f6" letter-spacing="2"></a-text>
   </a-entity>
 
   <!-- Camera Rig with Non-Fusing Gaze Reticle for Bluetooth VR Controllers -->
@@ -260,7 +264,7 @@
     <a-camera id="main-camera" near="0.05" far="500" look-controls wasd-controls="enabled:false">
 
       <!-- HUD: scaled down and pushed to bottom of FOV â€” does not block the board -->
-      <a-entity id="vr-hud-console" position="0 -0.8 -2.5" scale="0.5 0.5 0.5" rotation="0 0 0">
+      <a-entity id="vr-hud-console" position="0 -1.2 -3.0" scale="0.45 0.45 0.45" rotation="0 0 0">
         <!-- Background panel -->
         <a-plane position="0 0 -0.01" width="2.3" height="0.65" material="shader:flat; color:#0b1329; opacity:0.95"></a-plane>
         <a-text value="CLASSROOM CONTROLS" position="0 0.25 0.01" align="center" width="2.8" color="#94a3b8" letter-spacing="2"></a-text>
@@ -1140,6 +1144,14 @@ window.addEventListener('click', function(e) {
 
 window.addEventListener('load', function(){
   initVRButtonCanvases();
+  console.log('[VR-LAYOUT] Screen-board: position=(0, 1.65, -3.8), size=(6.0 x 3.4), z=front-closer');
+  console.log('[VR-LAYOUT] Whiteboard: position=(-2.8, 0.8, -2.5), size=(3.0 x 2.0), side=left-lower, flat');
+  console.log('[VR-LAYOUT] Camera: position=(0, 1.65, 0), eye-level');
+  console.log('[VR-LAYOUT] Classroom-model: visible=false (occlusion prevented)');
+  var scr = document.getElementById('screen-board');
+  var wb = document.getElementById('wb-plane');
+  if (scr && scr.object3D) console.log('[VR-LAYOUT] screen-board loaded, mesh:', scr.object3D.children.length, 'children');
+  if (wb && wb.object3D) console.log('[VR-LAYOUT] whiteboard loaded, mesh:', wb.object3D.children.length, 'children');
   setTimeout(initVRButtonCanvases, 400);
   setTimeout(refreshWb, 800);
   setTimeout(fixScreen, 900);
@@ -1159,4 +1171,11 @@ window.addEventListener('load', function(){
 </script>
 </body>
 </html>
+
+
+
+
+
+
+
 

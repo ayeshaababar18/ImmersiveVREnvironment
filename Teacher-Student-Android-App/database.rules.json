@@ -21,6 +21,13 @@
           "$studentUid": {
             ".write": "auth != null && (auth.uid === $studentUid || root.child('sessions').child($roomCode).child('teacherId').val() === auth.uid)"
           }
+        },
+        "whiteboard": {
+          ".read": true,
+          "strokes": {
+            ".read": true,
+            ".write": "auth != null && root.child('sessions').child($roomCode).child('teacherId').val() === auth.uid"
+          }
         }
       }
     },
@@ -39,7 +46,6 @@
         }
       }
     },
-    
     "attendance": {
       "$roomCode": {
         ".read": "auth != null && root.child('sessions').child($roomCode).child('teacherId').val() === auth.uid",
