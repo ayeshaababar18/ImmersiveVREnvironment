@@ -37,7 +37,7 @@
         var vid = this.data.src || document.getElementById('teacher-video');
         if (!vid) return;
 
-        var hasData = (vid.readyState >= 2) || (vid.currentTime > 0 && !vid.paused);
+        var hasData = (vid.readyState >= 2) || (vid.videoWidth > 0);
         if (hasData) {
           if (!this.mesh) {
             this.mesh = this.el.getObject3D('mesh');
@@ -50,9 +50,11 @@
               this.videoTexture.magFilter = THREE.LinearFilter;
               this.videoTexture.format = THREE.RGBAFormat;
               this.videoTexture.generateMipmaps = false;
-              this.mesh.material.map = this.videoTexture;
+              this.videoTexture.encoding = THREE.sRGBEncoding;
+              this.mesh.material = new THREE.MeshBasicMaterial({ map: this.videoTexture, toneMapped: false });
               this.mesh.material.color.set(0xffffff);
               this.mesh.material.needsUpdate = true;
+              console.log('[VR-SCREENSHARE] texture created, readyState:', vid.readyState, 'videoWidth:', vid.videoWidth);
               var wt = document.getElementById('wait-text');
               if (wt) wt.setAttribute('visible', 'false');
             }
@@ -586,16 +588,32 @@ function handleRemoteTrack(track){
     vid.muted = true;
     vid.defaultMuted = true;
     active.attach(vid);
+    vid.setAttribute('autoplay', '');
+    vid.setAttribute('playsinline', '');
 
-    var playP = vid.play();
-    if (playP && playP.catch) {
-      playP.catch(function(e){
-        console.warn('[VR] vid.play() first attempt:', e);
-        setTimeout(function(){
-          vid.play().catch(function(e2){ console.warn('[VR] vid.play() retry:', e2); });
-        }, 300);
-      });
-    }
+    var attemptPlay = function (attempt) {
+      var playP = vid.play();
+      if (playP && playP.catch) {
+        playP.catch(function (e) {
+          console.warn('[VR-SCREENSHARE] vid.play() attempt ' + attempt + ' failed:', e);
+          if (attempt < 5) {
+            setTimeout(function () { attemptPlay(attempt + 1); }, 300 * attempt);
+          } else {
+            console.warn('[VR-SCREENSHARE] vid.play() giving up after ' + attempt + ' attempts, waiting for user interaction');
+          }
+        });
+      } else {
+        console.log('[VR-SCREENSHARE] vid.play() attempt ' + attempt + ' resolved (no promise)');
+      }
+    };
+    attemptPlay(1);
+
+    var retryOnTouch = function () {
+      console.log('[VR-SCREENSHARE] user interaction detected, retrying vid.play()');
+      vid.play().catch(function (e) { console.warn('[VR-SCREENSHARE] vid.play() on touch failed:', e); });
+    };
+    document.addEventListener('touchstart', retryOnTouch, { once: true });
+    document.addEventListener('click', retryOnTouch, { once: true });
 
     var sb = document.getElementById('screen-board');
     if (sb && sb.components && sb.components['webrtc-video']) {

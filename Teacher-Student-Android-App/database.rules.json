@@ -39,6 +39,7 @@
         }
       }
     },
+    
     "attendance": {
       "$roomCode": {
         ".read": "auth != null && root.child('sessions').child($roomCode).child('teacherId').val() === auth.uid",
