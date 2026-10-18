@@ -332,18 +332,18 @@
 
   <!-- ClassroomAnchor: at origin 0 0 0 (no double offset) -->
   <a-entity id="classroom-anchor" position="0 0 0" rotation="0 0 0">
-    <!-- SCREEN SHARE panel on projector screen (px 248–415, y 100–250) -->
-    <a-entity id="screen-container" position="0.03 4.12 -24.95" rotation="0 -0.07 0">
-      <a-plane position="0 0 -0.02" width="10.25" height="9.30" material="shader:flat; color:#1e293b; opacity:1; side:double"></a-plane>
-      <a-plane id="screen-board" webrtc-video="src: #teacher-video" position="0 0 0" width="10.09" height="9.15" material="shader:flat; color:#ffffff; opacity:1; transparent:false; side:double">
+    <!-- SCREEN SHARE panel on projector screen (px 248–415, y 98–249, center: 331.5, 173.5) -->
+    <a-entity id="screen-container" position="0.03 4.21 -24.95" rotation="0 -0.07 0">
+      <a-plane id="screen-back" position="0 0 -0.02" width="10.25" height="9.36" material="shader:flat; color:#1e293b; opacity:1; side:double"></a-plane>
+      <a-plane id="screen-board" webrtc-video="src: #teacher-video" position="0 0 0" width="10.09" height="9.21" material="shader:flat; color:#ffffff; opacity:1; transparent:false; side:double">
         <a-text id="wait-text" value="Waiting for screen share..." align="center" position="0 0 0.02" width="10" color="#64748b" scale="1 1 1"></a-text>
       </a-plane>
       <a-text value="TEACHER'S SCREEN" position="0 5.2 0" align="center" width="12" color="#3b82f6" letter-spacing="2" scale="1 1 1"></a-text>
     </a-entity>
-    <!-- WHITEBOARD panel on left whiteboard (px 130–248, py 148–252) -->
-    <a-entity id="whiteboard-container" position="-8.47 2.60 -23.47" rotation="0 19.84 0">
-      <a-plane position="0 0 -0.02" width="7.32" height="6.50" material="shader:flat; color:#1e293b; opacity:1; side:double"></a-plane>
-      <a-plane id="wb-plane" position="0 0 0" width="7.16" height="6.34" material="shader:flat; color:#ffffff; opacity:1; transparent:false; side:double"></a-plane>
+    <!-- WHITEBOARD panel on left whiteboard (px 129–248, y 149–249, center: 188.5, 199.0) -->
+    <a-entity id="whiteboard-container" position="-8.49 2.66 -23.46" rotation="0 19.89 0">
+      <a-plane id="wb-back" position="0 0 -0.02" width="7.38" height="6.25" material="shader:flat; color:#1e293b; opacity:1; side:double"></a-plane>
+      <a-plane id="wb-plane" position="0 0 0" width="7.22" height="6.10" material="shader:flat; color:#ffffff; opacity:1; transparent:false; side:double"></a-plane>
       <a-text value="WHITEBOARD" position="0 3.7 0" align="center" width="10" color="#3b82f6" letter-spacing="1" scale="1 1 1"></a-text>
     </a-entity>
   </a-entity>
@@ -361,8 +361,8 @@
   <a-entity id="camera-rig" position="0 1.65 0" rotation="0 0 0">
     <a-camera id="main-camera" near="0.05" far="500" look-controls wasd-controls="enabled:false" camera-pitch-clamp>
 
-      <!-- HUD: scaled down and pushed to bottom of FOV – sits directly below screen panel -->
-      <a-entity id="vr-hud-console" position="0 -0.8 -2.5" scale="0.5 0.5 0.5" rotation="0 0 0">
+      <!-- HUD: positioned comfortably in student field of view (0 -0.6 -1.8) -->
+      <a-entity id="vr-hud-console" position="0 -0.6 -1.8" scale="0.55 0.55 0.55" rotation="10 0 0">
         <!-- Background panel -->
         <a-plane position="0 0 -0.01" width="2.3" height="0.65" material="shader:flat; color:#0b1329; opacity:0.95"></a-plane>
         <a-text value="CLASSROOM CONTROLS" position="0 0.25 0.01" align="center" width="2.8" color="#94a3b8" letter-spacing="2"></a-text>
@@ -392,9 +392,13 @@
         </a-plane>
       </a-entity>
 
-      <!-- Standard A-Frame cursor for VR raycasting & gaze clicking -->
-      <a-cursor id="vr-cursor" raycaster="objects: .clickable" fuse="true" fuse-timeout="1200" color="#FFFFFF" material="shader: flat; opacity: 0.85"></a-cursor>
+      <!-- Standard A-Frame cursor for VR raycasting & gaze clicking (fuse: 1000ms with interval check) -->
+      <a-cursor id="vr-cursor" raycaster="objects: .clickable; interval: 50" fuse="true" fuse-timeout="1000" color="#38bdf8" material="shader: flat; opacity: 0.95" animation__fusing="property: scale; startEvents: fusing; easing: easeInCubic; dur: 1000; from: 1 1 1; to: 0.1 0.1 0.1" animation__mouseleave="property: scale; startEvents: mouseleave; easing: easeOutCubic; dur: 300; to: 1 1 1"></a-cursor>
     </a-camera>
+
+    <!-- VR Hand Controllers: 6DoF / 3DoF controller support with laser raycasting -->
+    <a-entity id="leftHand" laser-controls="hand: left" raycaster="objects: .clickable; far: 30"></a-entity>
+    <a-entity id="rightHand" laser-controls="hand: right" raycaster="objects: .clickable; far: 30"></a-entity>
   </a-entity>
 
 </a-scene>
@@ -412,7 +416,7 @@ var wbTexture = null;
 
 var SCENE_CONFIG = {
   panorama: { horizontalFOV: 360, verticalFOV: 60, yawOffset: -133.74, radius: 25 },
-  classroom: { anchorDistance: 0, cameraElevation: 1.65, screenWidth: 10.09, screenHeight: 9.15, whiteboardWidth: 7.16, whiteboardHeight: 6.34 }
+  classroom: { anchorDistance: 0, cameraElevation: 1.65, screenWidth: 10.09, screenHeight: 9.21, whiteboardWidth: 7.22, whiteboardHeight: 6.10 }
 };
 function updatePanoramaConfig(newConfig) {
   if (newConfig.panorama) {
@@ -1203,24 +1207,56 @@ function updateMuteState(m){
 }
 
 // â”€â”€ Bluetooth VR Controller & Click Handler â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Helper to fire click on a targeted entity or its vr-btn-click ancestor/descendant
+function executeVRClickOnElement(el) {
+  if (!el) return false;
+  if (el.components && el.components['vr-btn-click']) {
+    el.emit('click');
+    return true;
+  }
+  var p = el.closest ? el.closest('[vr-btn-click]') : null;
+  if (p) {
+    p.emit('click');
+    return true;
+  }
+  var c = el.querySelector ? el.querySelector('[vr-btn-click]') : null;
+  if (c) {
+    c.emit('click');
+    return true;
+  }
+  return false;
+}
+
 window.triggerVRClick = function() {
+  // 1. Check laser controllers (right hand, then left hand)
+  var rightHand = document.getElementById('rightHand');
+  var leftHand = document.getElementById('leftHand');
+  var hands = [rightHand, leftHand];
+  for (var h = 0; h < hands.length; h++) {
+    var hand = hands[h];
+    if (hand && hand.components && hand.components.raycaster) {
+      var hIntersected = hand.components.raycaster.intersectedEls;
+      if (hIntersected && hIntersected.length > 0) {
+        for (var j = 0; j < hIntersected.length; j++) {
+          if (executeVRClickOnElement(hIntersected[j])) return true;
+        }
+      }
+    }
+  }
+
+  // 2. Check gaze cursor (cardboard reticle)
   var cursorEl = document.getElementById('vr-cursor') || document.querySelector('a-cursor');
   if (cursorEl) {
     if (cursorEl.emit) cursorEl.emit('click');
     if (cursorEl.components && cursorEl.components.raycaster) {
+      // Force raycaster refresh to guarantee immediate intersection test
+      if (cursorEl.components.raycaster.checkIntersections) {
+        cursorEl.components.raycaster.checkIntersections();
+      }
       var intersected = cursorEl.components.raycaster.intersectedEls;
       if (intersected && intersected.length > 0) {
         for (var i = 0; i < intersected.length; i++) {
-          var target = intersected[i];
-          if (target.components && target.components['vr-btn-click']) {
-            target.emit('click');
-            return true;
-          }
-          var parent = target.closest && target.closest('[vr-btn-click]');
-          if (parent) {
-            parent.emit('click');
-            return true;
-          }
+          if (executeVRClickOnElement(intersected[i])) return true;
         }
       }
     }
@@ -1228,16 +1264,35 @@ window.triggerVRClick = function() {
   return false;
 };
 
-// Bluetooth VR Controller key buttons (Enter, Space, Button A, DPad Center, etc.)
+// Wire laser-controls triggerdown / click / selectstart events
+function setupControllerListeners() {
+  ['rightHand', 'leftHand'].forEach(function(id) {
+    var handEl = document.getElementById(id);
+    if (!handEl) return;
+    ['triggerdown', 'gripdown', 'selectstart', 'click'].forEach(function(evtName) {
+      handEl.addEventListener(evtName, function(e) {
+        window.triggerVRClick();
+      });
+    });
+  });
+}
+window.addEventListener('load', function() {
+  setupControllerListeners();
+  setTimeout(setupControllerListeners, 500);
+  setTimeout(setupControllerListeners, 1500);
+});
+
+// Bluetooth VR Controller key buttons (Enter, Space, Button A/B/X/Y, DPad Center, Volume triggers, etc.)
 window.addEventListener('keydown', function(e) {
   var code = e.keyCode || e.which;
   if (code === 13 || code === 32 || code === 66 || code === 96 || code === 23 || 
-      code === 97 || code === 99 || code === 100 || e.key === 'Enter' || e.key === ' ') {
+      code === 97 || code === 99 || code === 100 || code === 24 || code === 25 ||
+      e.key === 'Enter' || e.key === ' ' || e.key === 'Select') {
     window.triggerVRClick();
   }
 });
 
-// Touch / Cardboard click trigger
+// Touch / Cardboard screen tap trigger (triggers VR click immediately on tap)
 window.addEventListener('touchstart', function(e) {
   window.triggerVRClick();
 }, { passive: true });
@@ -1294,41 +1349,53 @@ function updateClassroomPanels() {
   var r_panel = r - 0.05; // 0.05m inside cylinder
   var cylinderHeight = 2 * Math.PI * r * (431 / 2576);
 
-  // 1. SCREEN SHARE panel on projector screen: x 248–415, y 100–250 (center: px 331.5, py 175)
+  // 1. SCREEN SHARE panel on projector screen: x 248–415, y 98–249 (center: px 331.5, py 173.5)
   var dTheta_screen = ((415 - 248) / 2576) * 2 * Math.PI;
   var screenW = 2 * r_panel * Math.sin(dTheta_screen / 2);
-  var screenH = ((250 - 100) / 431) * cylinderHeight;
-  var screen = pixelToWorld(331.5, 175, r_panel);
+  var screenH = ((249 - 98) / 431) * cylinderHeight;
+  var screen = pixelToWorld(331.5, 173.5, r_panel);
 
   var screenCont = document.getElementById('screen-container');
   var screenBoard = document.getElementById('screen-board');
+  var screenBack = document.getElementById('screen-back') || (screenCont ? screenCont.querySelector('a-plane[position="0 0 -0.02"]') : null);
   if (screenCont) {
     screenCont.setAttribute('position', screen.pos.map(function(v){ return v.toFixed(3); }).join(' '));
     screenCont.setAttribute('rotation', '0 ' + screen.rot[1].toFixed(2) + ' 0');
   }
   if (screenBoard) {
+    screenBoard.setAttribute('width', screenW.toFixed(2));
+    screenBoard.setAttribute('height', screenH.toFixed(2));
     if (screenBoard.object3D) screenBoard.object3D.renderOrder = 2;
-    var screenBack = screenCont ? screenCont.querySelector('a-plane[position="0 0 -0.02"]') : null;
-    if (screenBack && screenBack.object3D) screenBack.object3D.renderOrder = 1;
+    if (screenBack) {
+      screenBack.setAttribute('width', (screenW + 0.16).toFixed(2));
+      screenBack.setAttribute('height', (screenH + 0.15).toFixed(2));
+      if (screenBack.object3D) screenBack.object3D.renderOrder = 1;
+    }
     console.log('[SCREEN] pos=' + screen.pos.map(function(v){ return v.toFixed(2); }).join(',') + ' az=' + screen.azimuth.toFixed(2) + '° w=' + screenW.toFixed(2) + 'm h=' + screenH.toFixed(2) + 'm');
   }
 
-  // 2. WHITEBOARD panel on left whiteboard: x 130–248, y 148–252 (center: px 189, py 200)
-  var dTheta_wb = ((248 - 130) / 2576) * 2 * Math.PI;
+  // 2. WHITEBOARD panel on left whiteboard: x 129–248, y 149–249 (center: px 188.5, py 199.0)
+  var dTheta_wb = ((248 - 129) / 2576) * 2 * Math.PI;
   var wbW = 2 * r_panel * Math.sin(dTheta_wb / 2);
-  var wbH = ((252 - 148) / 431) * cylinderHeight;
-  var wb = pixelToWorld(189, 200, r_panel);
+  var wbH = ((249 - 149) / 431) * cylinderHeight;
+  var wb = pixelToWorld(188.5, 199.0, r_panel);
 
   var wbCont = document.getElementById('whiteboard-container');
   var wbPlane = document.getElementById('wb-plane');
+  var wbBack = document.getElementById('wb-back') || (wbCont ? wbCont.querySelector('a-plane[position="0 0 -0.02"]') : null);
   if (wbCont) {
     wbCont.setAttribute('position', wb.pos.map(function(v){ return v.toFixed(3); }).join(' '));
     wbCont.setAttribute('rotation', '0 ' + wb.rot[1].toFixed(2) + ' 0');
   }
   if (wbPlane) {
+    wbPlane.setAttribute('width', wbW.toFixed(2));
+    wbPlane.setAttribute('height', wbH.toFixed(2));
     if (wbPlane.object3D) wbPlane.object3D.renderOrder = 2;
-    var wbBack = wbCont ? wbCont.querySelector('a-plane[position="0 0 -0.02"]') : null;
-    if (wbBack && wbBack.object3D) wbBack.object3D.renderOrder = 1;
+    if (wbBack) {
+      wbBack.setAttribute('width', (wbW + 0.16).toFixed(2));
+      wbBack.setAttribute('height', (wbH + 0.15).toFixed(2));
+      if (wbBack.object3D) wbBack.object3D.renderOrder = 1;
+    }
     console.log('[WHITEBOARD] pos=' + wb.pos.map(function(v){ return v.toFixed(2); }).join(',') + ' az=' + wb.azimuth.toFixed(2) + '° w=' + wbW.toFixed(2) + 'm h=' + wbH.toFixed(2) + 'm');
   }
 
