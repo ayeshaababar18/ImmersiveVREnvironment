@@ -71,10 +71,10 @@
     AFRAME.registerComponent('panorama-cylinder', {
       schema: {
         horizontalFOV: { type: 'number', default: 360 },
-        verticalFOV: { type: 'number', default: 100 },
-        yawOffset: { type: 'number', default: 0 },
+        verticalFOV: { type: 'number', default: 60 },
+        yawOffset: { type: 'number', default: -133.74 },
         radius: { type: 'number', default: 25 },
-        src: { type: 'string', default: '' }
+        src: { type: 'string', default: 'PXL_20261012_075532543.PANO.jpg' }
       },
       init: function() {
         var el = this.el;
@@ -82,7 +82,10 @@
         var THREE = AFRAME.THREE;
         var hSegs = Math.max(32, Math.ceil(data.horizontalFOV / 360 * 128));
         var vSegs = Math.max(16, Math.ceil(data.verticalFOV / 180 * 32));
-        var geom = new THREE.CylinderGeometry(data.radius, data.radius, data.radius * 2, hSegs, vSegs, true);
+        var cylinderHeight = 2 * Math.PI * data.radius * (431 / 2576);
+        this.cylinderHeight = cylinderHeight;
+
+        var geom = new THREE.CylinderGeometry(data.radius, data.radius, cylinderHeight, hSegs, vSegs, true);
         var mat = new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, wireframe: false });
         if (data.src) {
           var loader = new THREE.TextureLoader();
@@ -92,22 +95,76 @@
             mat.map = tex;
             mat.needsUpdate = true;
             console.log('[PANORAMA] Texture loaded:', data.src);
+            if (window.updateClassroomPanels) {
+              window.updateClassroomPanels();
+            }
           });
         }
         var mesh = new THREE.Mesh(geom, mat);
         mesh.frustumCulled = false;
+        mesh.scale.x = -1; // Un-mirror inward cylinder view so clock/boards appear in real-world orientation
+        var yaw = THREE.MathUtils.degToRad(data.yawOffset);
+        mesh.rotation.y = yaw;
+
         el.setObject3D('mesh', mesh);
-        console.log('[PANORAMA] Cylinder created');
+
+        // Floor & ceiling caps as raw Three.js meshes (32 segments) to avoid a-circle GL errors
+        var capFloorGeo = new THREE.CircleGeometry(data.radius, 32);
+        var capFloorMat = new THREE.MeshBasicMaterial({ color: 0x817b6c, side: THREE.DoubleSide, fog: false });
+        var capFloor = new THREE.Mesh(capFloorGeo, capFloorMat);
+        capFloor.rotation.x = -Math.PI / 2;
+        capFloor.position.set(0, -cylinderHeight / 2, 0);
+        capFloor.frustumCulled = false;
+        el.object3D.add(capFloor);
+
+        var capCeilGeo = new THREE.CircleGeometry(data.radius, 32);
+        var capCeilMat = new THREE.MeshBasicMaterial({ color: 0x938169, side: THREE.DoubleSide, fog: false });
+        var capCeil = new THREE.Mesh(capCeilGeo, capCeilMat);
+        capCeil.rotation.x = Math.PI / 2;
+        capCeil.position.set(0, cylinderHeight / 2, 0);
+        capCeil.frustumCulled = false;
+        el.object3D.add(capCeil);
+
+        console.log('[PANORAMA] Cylinder created, height=' + cylinderHeight.toFixed(2) + 'm, yaw=' + data.yawOffset + '°');
+
+        if (window.updateClassroomPanels) {
+          window.updateClassroomPanels();
+        }
       },
       update: function() {
         var mesh = this.el.getObject3D('mesh');
         if (!mesh) return;
+        var THREE = AFRAME.THREE;
         var yaw = THREE.MathUtils.degToRad(this.data.yawOffset);
         mesh.rotation.y = yaw;
+        mesh.updateMatrixWorld(true);
+        if (window.updateClassroomPanels) {
+          window.updateClassroomPanels();
+        }
       }
     });
 
-    // Component to handle VR button gaze clicks & fusing reliably
+    // Camera pitch clamp to start at pitch 0 and clamp to ±60° (prevents looking down into floor hole in 2D view)
+    AFRAME.registerComponent('camera-pitch-clamp', {
+      init: function () {
+        var el = this.el;
+        var lookControls = el.components['look-controls'];
+        if (lookControls) {
+          if (lookControls.pitchObject) lookControls.pitchObject.rotation.x = 0;
+          if (lookControls.yawObject) lookControls.yawObject.rotation.y = 0;
+        }
+      },
+      tick: function () {
+        var lookControls = this.el.components['look-controls'];
+        if (lookControls && lookControls.pitchObject) {
+          var pitchObj = lookControls.pitchObject;
+          var maxPitch = (60 * Math.PI) / 180; // clamp pitch to ±60°
+          if (pitchObj.rotation.x > maxPitch) pitchObj.rotation.x = maxPitch;
+          else if (pitchObj.rotation.x < -maxPitch) pitchObj.rotation.x = -maxPitch;
+        }
+      }
+    });
+
     AFRAME.registerComponent('vr-btn-click', {
       schema: { action: {type: 'string'} },
       init: function () {
@@ -258,9 +315,9 @@
 <audio id="teacher-audio" autoplay playsinline webkit-playsinline style="display:none;"></audio>
 
 <a-scene antialias="true" background="color:#0a0e27" vr-mode-ui="enabled:true" renderer="colorManagement:true;physicallyCorrectLights:true">
-    <a-entity id="panorama-bg" panorama-cylinder="horizontalFOV: 360; verticalFOV: 100; yawOffset: -47; radius: 25; src: 360view.jpg"></a-entity>
+    <a-entity id="panorama-bg" position="0 1.65 0" panorama-cylinder="horizontalFOV: 360; verticalFOV: 60; yawOffset: -133.74; radius: 25; src: PXL_20261012_075532543.PANO.jpg">
+  </a-entity>
   <a-assets timeout="30000">
-    <!-- removed classroom 3D model asset -->
     <!-- Dedicated off-screen canvases kept valid for WebGL Three.js Texture uploads -->
     <canvas id="wb-canvas" width="1200" height="800" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
     <canvas id="cvs-btn-mic" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
@@ -269,35 +326,42 @@
     <canvas id="cvs-btn-leave" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
   </a-assets>
 
-  <!-- 3D Scanned Classroom Environment from yesterday -->
-  <!-- <a-entity id="classroom-model-entity" gltf-model="#classroom-model" scale="1 1 1" position="0 0 0" rotation="0 0 0" shadow="receive: true"></a-entity> -->
-
   <a-light type="ambient" color="#ffffff" intensity="0.85"></a-light>
   <a-light type="directional" position="2 4 3" color="#ffffff" intensity="0.6"></a-light>
   <a-light type="directional" position="-2 3 -2" color="#93c5fd" intensity="0.25"></a-light>
 
-  <!-- ClassroomAnchor: 3m from camera, aligned to panorama whiteboard -->
-  <a-entity id="classroom-anchor" position="0 0 -3" rotation="0 0 0">
-    <a-entity id="screen-container" position="-1.2 0.15 0">
-      <a-plane position="0 0 -0.02" width="1.8" height="1.2" material="shader:flat; color:#1e293b; opacity:0.8"></a-plane>
-      <a-plane id="screen-board" webrtc-video="src: #teacher-video" position="0 0 0" width="1.75" height="1.1" material="shader:flat; color:#111827; emissive:#1a1a2e; emissiveIntensity:0.2">
-        <a-text id="wait-text" value="Waiting for screen share..." align="center" position="0 0 0.01" width="2.2" color="#64748b" scale="0.6 0.6 0.6"></a-text>
+  <!-- ClassroomAnchor: at origin 0 0 0 (no double offset) -->
+  <a-entity id="classroom-anchor" position="0 0 0" rotation="0 0 0">
+    <!-- SCREEN SHARE panel on projector screen (px 248–415, y 100–250) -->
+    <a-entity id="screen-container" position="0.03 4.12 -24.95" rotation="0 -0.07 0">
+      <a-plane position="0 0 -0.02" width="10.25" height="9.30" material="shader:flat; color:#1e293b; opacity:1; side:double"></a-plane>
+      <a-plane id="screen-board" webrtc-video="src: #teacher-video" position="0 0 0" width="10.09" height="9.15" material="shader:flat; color:#ffffff; opacity:1; transparent:false; side:double">
+        <a-text id="wait-text" value="Waiting for screen share..." align="center" position="0 0 0.02" width="10" color="#64748b" scale="1 1 1"></a-text>
       </a-plane>
-      <a-text value="TEACHER'S SCREEN" position="0 0.65 0" align="center" width="2.2" color="#3b82f6" letter-spacing="2" scale="0.7 0.7 0.7"></a-text>
+      <a-text value="TEACHER'S SCREEN" position="0 5.2 0" align="center" width="12" color="#3b82f6" letter-spacing="2" scale="1 1 1"></a-text>
     </a-entity>
-    <a-entity id="whiteboard-container" position="1.0 0.1 0">
-      <a-plane position="0 0 -0.02" width="1.6" height="1.0" material="shader:flat; color:#1e293b; opacity:0.8"></a-plane>
-      <a-plane id="wb-plane" position="0 0 0" width="1.55" height="0.95" material="shader:flat; color:#ffffff; opacity:0.95"></a-plane>
-      <a-text value="WHITEBOARD" position="0 0.55 0" align="center" width="1.8" color="#3b82f6" letter-spacing="1" scale="0.65 0.65 0.65"></a-text>
+    <!-- WHITEBOARD panel on left whiteboard (px 130–248, py 148–252) -->
+    <a-entity id="whiteboard-container" position="-8.47 2.60 -23.47" rotation="0 19.84 0">
+      <a-plane position="0 0 -0.02" width="7.32" height="6.50" material="shader:flat; color:#1e293b; opacity:1; side:double"></a-plane>
+      <a-plane id="wb-plane" position="0 0 0" width="7.16" height="6.34" material="shader:flat; color:#ffffff; opacity:1; transparent:false; side:double"></a-plane>
+      <a-text value="WHITEBOARD" position="0 3.7 0" align="center" width="10" color="#3b82f6" letter-spacing="1" scale="1 1 1"></a-text>
     </a-entity>
   </a-entity>
 
-  <!-- Camera Rig with Non-Fusing Gaze Reticle for Bluetooth VR Controllers -->
+  <!-- Calibration Markers (tall red bar at px 331, thin bars at px 0, 644, 1288, 1932) -->
+  <a-entity id="calibration-markers" visible="false">
+    <a-plane id="marker-red-331" width="0.25" height="21" material="shader:flat; color:#ff0000; side:double"></a-plane>
+    <a-plane id="marker-thin-0" width="0.08" height="18" material="shader:flat; color:#00ff00; side:double"></a-plane>
+    <a-plane id="marker-thin-644" width="0.08" height="18" material="shader:flat; color:#00ff00; side:double"></a-plane>
+    <a-plane id="marker-thin-1288" width="0.08" height="18" material="shader:flat; color:#00ff00; side:double"></a-plane>
+    <a-plane id="marker-thin-1932" width="0.08" height="18" material="shader:flat; color:#00ff00; side:double"></a-plane>
+  </a-entity>
 
-  <a-entity id="camera-rig" position="0 1.65 0" rotation="0 -47 0">
-    <a-camera id="main-camera" near="0.05" far="500" look-controls wasd-controls="enabled:false">
+  <!-- Camera Rig: yaw 0 (panorama yawOffset is single yaw source) -->
+  <a-entity id="camera-rig" position="0 1.65 0" rotation="0 0 0">
+    <a-camera id="main-camera" near="0.05" far="500" look-controls wasd-controls="enabled:false" camera-pitch-clamp>
 
-      <!-- HUD: scaled down and pushed to bottom of FOV â€” does not block the board -->
+      <!-- HUD: scaled down and pushed to bottom of FOV – sits directly below screen panel -->
       <a-entity id="vr-hud-console" position="0 -0.8 -2.5" scale="0.5 0.5 0.5" rotation="0 0 0">
         <!-- Background panel -->
         <a-plane position="0 0 -0.01" width="2.3" height="0.65" material="shader:flat; color:#0b1329; opacity:0.95"></a-plane>
@@ -347,8 +411,8 @@ var videoTexInterval = null;
 var wbTexture = null;
 
 var SCENE_CONFIG = {
-  panorama: { horizontalFOV: 360, verticalFOV: 100, yawOffset: -47, radius: 25 },
-  classroom: { anchorDistance: 3, cameraElevation: 1.65, screenWidth: 1.75, screenHeight: 1.1, whiteboardWidth: 1.55, whiteboardHeight: 0.95 }
+  panorama: { horizontalFOV: 360, verticalFOV: 60, yawOffset: -133.74, radius: 25 },
+  classroom: { anchorDistance: 0, cameraElevation: 1.65, screenWidth: 10.09, screenHeight: 9.15, whiteboardWidth: 7.16, whiteboardHeight: 6.34 }
 };
 function updatePanoramaConfig(newConfig) {
   if (newConfig.panorama) {
@@ -364,8 +428,11 @@ function updatePanoramaConfig(newConfig) {
     var anchor = document.getElementById('classroom-anchor');
     if (anchor) anchor.setAttribute('position', '0 0 -' + newConfig.classroom.anchorDistance);
   }
+  if (window.updateClassroomPanels) {
+    window.updateClassroomPanels();
+  }
 }
-// â”€â”€ Firebase Whiteboard Sync â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Firebase Whiteboard Sync â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 var fbCfg = {
   apiKey:"AIzaSyD0gjJbKWJpi8UkNispGFHN3jnxZKKshxE",
   databaseURL:"https://immersivevrclassroom-default-rtdb.firebaseio.com",
@@ -1179,7 +1246,127 @@ window.addEventListener('click', function(e) {
   window.triggerVRClick();
 });
 
+// Calibration debug flag (false by default so markers are hidden; set to true if needed)
+window.DEBUG_CALIBRATION = false;
+
+// Panorama pixel coordinates -> 3D world position on cylinder
+// Uses three.js CylinderGeometry math and real mesh transform (scale.x flip, BackSide, rotation.y = yawOffset)
+function pixelToWorld(px, py, r_dist) {
+  var panoEl = document.getElementById('panorama-bg');
+  var mesh = panoEl ? panoEl.getObject3D('mesh') : null;
+  var cfg = SCENE_CONFIG.panorama;
+  var r = (r_dist !== undefined) ? r_dist : (cfg.radius || 25);
+  var cylinderHeight = 2 * Math.PI * (cfg.radius || 25) * (431 / 2576);
+
+  var theta = ((px || 0) / 2576) * 2 * Math.PI;
+  var y_local = ((215.5 - (py !== undefined ? py : 215.5)) / 431) * cylinderHeight;
+  var localPoint = new AFRAME.THREE.Vector3(r * Math.sin(theta), y_local, r * Math.cos(theta));
+
+  var worldPos = new AFRAME.THREE.Vector3();
+  if (mesh) {
+    mesh.updateMatrixWorld(true);
+    worldPos = mesh.localToWorld(localPoint.clone());
+  } else {
+    var THREE = AFRAME.THREE;
+    var yaw = THREE.MathUtils.degToRad(cfg.yawOffset);
+    var xs = -r * Math.sin(theta);
+    var ys = y_local + 1.65;
+    var zs = r * Math.cos(theta);
+    worldPos.x = xs * Math.cos(yaw) + zs * Math.sin(yaw);
+    worldPos.y = ys;
+    worldPos.z = -xs * Math.sin(yaw) + zs * Math.cos(yaw);
+  }
+
+  var rotY_deg = Math.atan2(-worldPos.x, -worldPos.z) * 180 / Math.PI;
+  var azimuth = Math.atan2(worldPos.x, -worldPos.z) * 180 / Math.PI;
+
+  return {
+    pos: [worldPos.x, worldPos.y, worldPos.z],
+    rot: [0, rotY_deg, 0],
+    azimuth: azimuth
+  };
+}
+
+// Update panels on front wall according to panorama pixel mapping
+function updateClassroomPanels() {
+  var cfg = SCENE_CONFIG.panorama;
+  var r = cfg.radius || 25;
+  var r_panel = r - 0.05; // 0.05m inside cylinder
+  var cylinderHeight = 2 * Math.PI * r * (431 / 2576);
+
+  // 1. SCREEN SHARE panel on projector screen: x 248–415, y 100–250 (center: px 331.5, py 175)
+  var dTheta_screen = ((415 - 248) / 2576) * 2 * Math.PI;
+  var screenW = 2 * r_panel * Math.sin(dTheta_screen / 2);
+  var screenH = ((250 - 100) / 431) * cylinderHeight;
+  var screen = pixelToWorld(331.5, 175, r_panel);
+
+  var screenCont = document.getElementById('screen-container');
+  var screenBoard = document.getElementById('screen-board');
+  if (screenCont) {
+    screenCont.setAttribute('position', screen.pos.map(function(v){ return v.toFixed(3); }).join(' '));
+    screenCont.setAttribute('rotation', '0 ' + screen.rot[1].toFixed(2) + ' 0');
+  }
+  if (screenBoard) {
+    if (screenBoard.object3D) screenBoard.object3D.renderOrder = 2;
+    var screenBack = screenCont ? screenCont.querySelector('a-plane[position="0 0 -0.02"]') : null;
+    if (screenBack && screenBack.object3D) screenBack.object3D.renderOrder = 1;
+    console.log('[SCREEN] pos=' + screen.pos.map(function(v){ return v.toFixed(2); }).join(',') + ' az=' + screen.azimuth.toFixed(2) + '° w=' + screenW.toFixed(2) + 'm h=' + screenH.toFixed(2) + 'm');
+  }
+
+  // 2. WHITEBOARD panel on left whiteboard: x 130–248, y 148–252 (center: px 189, py 200)
+  var dTheta_wb = ((248 - 130) / 2576) * 2 * Math.PI;
+  var wbW = 2 * r_panel * Math.sin(dTheta_wb / 2);
+  var wbH = ((252 - 148) / 431) * cylinderHeight;
+  var wb = pixelToWorld(189, 200, r_panel);
+
+  var wbCont = document.getElementById('whiteboard-container');
+  var wbPlane = document.getElementById('wb-plane');
+  if (wbCont) {
+    wbCont.setAttribute('position', wb.pos.map(function(v){ return v.toFixed(3); }).join(' '));
+    wbCont.setAttribute('rotation', '0 ' + wb.rot[1].toFixed(2) + ' 0');
+  }
+  if (wbPlane) {
+    if (wbPlane.object3D) wbPlane.object3D.renderOrder = 2;
+    var wbBack = wbCont ? wbCont.querySelector('a-plane[position="0 0 -0.02"]') : null;
+    if (wbBack && wbBack.object3D) wbBack.object3D.renderOrder = 1;
+    console.log('[WHITEBOARD] pos=' + wb.pos.map(function(v){ return v.toFixed(2); }).join(',') + ' az=' + wb.azimuth.toFixed(2) + '° w=' + wbW.toFixed(2) + 'm h=' + wbH.toFixed(2) + 'm');
+  }
+
+  // 3. Calibration markers: tall red bar at px 331, thin bars at px 0, 644, 1288, 1932
+  var red = pixelToWorld(331, 215.5, r_panel);
+  console.log('[RED-MARKER] px=331, py=215.5: AZIMUTH=' + red.azimuth.toFixed(2) + '°, pos=[' + red.pos.map(function(v){ return v.toFixed(2); }).join(',') + '], rot.y=' + red.rot[1].toFixed(2) + '°');
+
+  var debugMarkers = document.getElementById('calibration-markers');
+  if (debugMarkers) {
+    if (!window.DEBUG_CALIBRATION) {
+      debugMarkers.setAttribute('visible', 'false');
+    } else {
+      debugMarkers.setAttribute('visible', 'true');
+      var redEl = document.getElementById('marker-red-331');
+      if (redEl) {
+        redEl.setAttribute('position', red.pos.map(function(v){ return v.toFixed(3); }).join(' '));
+        redEl.setAttribute('rotation', '0 ' + red.rot[1].toFixed(2) + ' 0');
+        redEl.setAttribute('height', (cylinderHeight * 0.8).toFixed(2));
+      }
+      [0, 644, 1288, 1932].forEach(function(px) {
+        var m = pixelToWorld(px, 215.5, r_panel);
+        var el = document.getElementById('marker-thin-' + px);
+        if (el) {
+          el.setAttribute('position', m.pos.map(function(v){ return v.toFixed(3); }).join(' '));
+          el.setAttribute('rotation', '0 ' + m.rot[1].toFixed(2) + ' 0');
+          el.setAttribute('height', (cylinderHeight * 0.7).toFixed(2));
+        }
+      });
+    }
+  }
+}
+window.updateClassroomPanels = updateClassroomPanels;
+
 window.addEventListener('load', function(){
+  updateClassroomPanels();
+  setTimeout(updateClassroomPanels, 300);
+  setTimeout(updateClassroomPanels, 1000);
+
   initVRButtonCanvases();
   setTimeout(initVRButtonCanvases, 400);
   setTimeout(refreshWb, 800);
@@ -1200,4 +1387,14 @@ window.addEventListener('load', function(){
 </script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
+
 
