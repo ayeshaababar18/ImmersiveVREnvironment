@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Premium Teacher Dashboard</title>
-    <!-- Public Jitsi API from alpha.jitsi.net -->
-    <script src="https://alpha.jitsi.net/external_api.js"></script>
+    <!-- Public Jitsi API from meet.jit.si (stable) with alpha fallback -->
+    <script src="https://meet.jit.si/external_api.js" onerror="var s=document.createElement('script');s.src='https://alpha.jitsi.net/external_api.js';document.head.appendChild(s);"></script>
     <!-- A-Frame for 360 VR Background -->
     <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
     <!-- Firebase SDKs -->
@@ -603,8 +603,8 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jsrsasign/10.5.24/jsrsasign-all-min.js"></script>
 
     <script>
-        // Use public alpha.jitsi.net server to bypass 8x8 JaaS authentication failures
-        const domain = 'alpha.jitsi.net';
+        // Use meet.jit.si (stable public server) — matches student VR app's primary server
+        const domain = 'meet.jit.si';
         
         // --- JaaS Automatic Token Generator ---
         // Inserted from 8x8 Console

@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
@@ -14,8 +14,9 @@
     }
   </script>
   <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
-  <script src="https://alpha.jitsi.net/libs/lib-jitsi-meet.min.js"></script>
-  <script src="https://alpha.jitsi.net/config.js"></script>
+  <!-- lib-jitsi-meet: try meet.jit.si first (stable), fall back to alpha if needed -->
+  <script src="https://meet.jit.si/libs/lib-jitsi-meet.min.js" onerror="var s=document.createElement('script');s.src='https://alpha.jitsi.net/libs/lib-jitsi-meet.min.js';document.head.appendChild(s);"></script>
+  <script src="https://meet.jit.si/config.js" onerror="console.warn('config.js load failed, using defaults');"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
   <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 
@@ -593,59 +594,66 @@ function onJoinTap(isUserClick){
 // â”€â”€ Jitsi connection â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function connectJitsi(code){
   setStatus('CONNECTING');
-  try { JitsiMeetJS.init({ disableAudioLevels: true }); } catch(e){}
-  
-  var roomName = ('vrclassroom_' + code).toLowerCase();
-  console.log('[VR-JOIN] Room name lowercased:', roomName);
-  var cfg = window.config || {};
-  // Use official hosts without non-existent focus host (fixes conference join hang)
-  var hosts = (cfg.hosts && cfg.hosts.domain) ? Object.assign({}, cfg.hosts) : {
-    domain: 'alpha.jitsi.net',
-    muc: 'conference.alpha.jitsi.net'
-  };
-  delete hosts.focus;
+  try { JitsiMeetJS.init({ disableAudioLevels: true, enableAnalyticsLogging: false }); } catch(e){}
+  _jitsiRoomName = ('vrclassroom_' + code).toLowerCase();
+  console.log('[VR-JOIN] Room name:', _jitsiRoomName);
+  _jitsiServerIdx = 0;
+  _doJitsiConnect(false);
+}
 
-  function doConnect(serviceUrl, isFallback) {
-    var c = Object.assign({}, cfg, {
-      hosts: hosts,
-      serviceUrl: serviceUrl,
-      bosh: 'https://alpha.jitsi.net/http-bind?room=' + roomName,
-      websocket: 'wss://alpha.jitsi.net/xmpp-websocket?room=' + roomName
-    });
+// Multi-server fallback list: meet.jit.si (stable) first, alpha.jitsi.net as backup
+var JITSI_SERVERS = [
+  { domain: 'meet.jit.si',     muc: 'conference.meet.jit.si',     ws: 'wss://meet.jit.si/xmpp-websocket',     bosh: 'https://meet.jit.si/http-bind'     },
+  { domain: 'alpha.jitsi.net', muc: 'conference.alpha.jitsi.net', ws: 'wss://alpha.jitsi.net/xmpp-websocket', bosh: 'https://alpha.jitsi.net/http-bind'   }
+];
+var _jitsiServerIdx = 0;
+var _jitsiRoomName  = '';
 
-    if (jitsiConn) {
-      try { jitsiConn.disconnect(); } catch(e){}
-      jitsiConn = null;
-    }
-
-    jitsiConn = new JitsiMeetJS.JitsiConnection(null, null, c);
-    console.log('[VR-JOIN] Jitsi connection created for room:', roomName);
-    jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_ESTABLISHED, function(){
-      console.log('[VR-JOIN] CONNECTION_ESTABLISHED via ' + serviceUrl);
-      console.log('[VR-JOIN] Hosts config:', hosts);
-      joinRoom(roomName);
-    });
-    jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_FAILED, function(e){
-      console.warn('[VR-JOIN] CONNECTION_FAILED on ' + serviceUrl, e);
-      if (!isFallback) {
-        console.log('Retrying connection via BOSH...');
-        doConnect('https://alpha.jitsi.net/http-bind?room=' + roomName, true);
-      } else {
-        setStatus('FAILED');
-      }
-    });
-    jitsiConn.connect();
+function _doJitsiConnect(useBosh) {
+  var srv = JITSI_SERVERS[_jitsiServerIdx];
+  if (!srv) {
+    setStatus('FAILED - NO SERVER');
+    console.error('[VR-JOIN] All Jitsi servers exhausted. Retrying in 10s...');
+    setTimeout(function(){ _jitsiServerIdx = 0; _doJitsiConnect(false); }, 10000);
+    return;
   }
+  var serviceUrl = (useBosh ? srv.bosh : srv.ws) + '?room=' + _jitsiRoomName;
+  var c = {
+    hosts: { domain: srv.domain, muc: srv.muc },
+    serviceUrl: serviceUrl,
+    bosh: srv.bosh + '?room=' + _jitsiRoomName,
+    websocket: srv.ws + '?room=' + _jitsiRoomName,
+    enableLipSync: false,
+    disableAudioLevels: true,
+    p2p: { enabled: false }   // disable P2P so all tracks route via MCU (required for screen share)
+  };
+  if (jitsiConn) { try { jitsiConn.disconnect(); } catch(ex){} jitsiConn = null; }
+  jitsiConn = new JitsiMeetJS.JitsiConnection(null, null, c);
+  console.log('[VR-JOIN] Trying', srv.domain, useBosh ? 'BOSH' : 'WebSocket', '| Room:', _jitsiRoomName);
 
-  doConnect('wss://alpha.jitsi.net/xmpp-websocket?room=' + roomName, false);
+  jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_ESTABLISHED, function(){
+    console.log('[VR-JOIN] CONNECTION_ESTABLISHED:', srv.domain, useBosh ? '(BOSH)' : '(WS)');
+    joinRoom(_jitsiRoomName);
+  });
+  jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_FAILED, function(e){
+    console.warn('[VR-JOIN] CONNECTION_FAILED:', srv.domain, useBosh ? 'BOSH' : 'WS', e);
+    if (!useBosh) {
+      _doJitsiConnect(true);      // retry same server via BOSH
+    } else {
+      _jitsiServerIdx++;           // try next server
+      _doJitsiConnect(false);
+    }
+  });
+  jitsiConn.connect();
 }
 
 function joinRoom(roomName){
   setStatus('JOINING');
-  var confOptions = Object.assign({}, window.config || {}, {
+  var confOptions = {
     openBridgeChannel: true,
-    p2p: { enabled: true }
-  });
+    p2p: { enabled: false },   // must match connection config \u2014 disable P2P so MCU routes screen share
+    disableAudioLevels: true
+  };
   try {
     console.log('[VR-JOIN] Attempting initJitsiConference with room:', roomName);
     jitsiRoom = jitsiConn.initJitsiConference(roomName, confOptions);
@@ -703,50 +711,78 @@ function handleRemoteTrack(track){
     return;
   }
   if(track.getType()==='video'){
-    var vtype = track.getVideoType ? track.getVideoType() : 'camera';
+    // getVideoType() returns 'desktop' for screen share, 'camera' for cam.
+    // On some Jitsi server versions it may return undefined — treat any non-camera as screen.
+    var vtype = 'camera';
+    try { vtype = (track.getVideoType ? track.getVideoType() : 'camera') || 'camera'; } catch(e){}
     console.log('[VR] Remote video track received. Type:', vtype);
-    if(vtype==='desktop') screenTrk=track; else camTrk=track;
+
+    if (vtype === 'desktop' || vtype === 'screen') {
+      screenTrk = track;
+    } else {
+      // 'camera' track — only use if no screen track exists
+      camTrk = track;
+    }
+
+    // Priority: screen share > camera
     var active = screenTrk || camTrk;
     var vid = document.getElementById('teacher-video');
     if (!vid) return;
 
-    try { if(screenTrk && active!==screenTrk) screenTrk.detach(vid); } catch(e){}
-    try { if(camTrk    && active!==camTrk)    camTrk.detach(vid);    } catch(e){}
+    // Detach old tracks from video element before attaching new one
+    try { if(screenTrk && active !== screenTrk) screenTrk.detach(vid); } catch(e){}
+    try { if(camTrk    && active !== camTrk)    camTrk.detach(vid);    } catch(e){}
 
     vid.muted = true;
     vid.defaultMuted = true;
     active.attach(vid);
 
-    var playP = vid.play();
-    if (playP && playP.catch) {
-      playP.catch(function(e){
-        console.warn('[VR] vid.play() first attempt:', e);
-        setTimeout(function(){
-          vid.play().catch(function(e2){ console.warn('[VR] vid.play() retry:', e2); });
-        }, 300);
-      });
+    // Force play with progressive retries
+    function tryPlay(attempt) {
+      var p = vid.play();
+      if (p && p.catch) {
+        p.catch(function(e) {
+          console.warn('[VR] vid.play() attempt ' + attempt + ':', e);
+          if (attempt < 5) setTimeout(function(){ tryPlay(attempt + 1); }, 500 * attempt);
+        });
+      }
     }
+    tryPlay(1);
 
+    // Reset webrtc-video texture so it picks up the new stream
     var sb = document.getElementById('screen-board');
     if (sb && sb.components && sb.components['webrtc-video']) {
       sb.components['webrtc-video'].resetTexture();
     }
+    console.log('[VR] Video track attached. Active type:', vtype, '| readyState will be checked by webrtc-video tick');
   }
 }
 
 function handleRemoteTrackRemoved(track){
   if(track.getType()==='video'){
-    if(track.getVideoType()==='desktop') screenTrk=null; else camTrk=null;
+    var vtype = 'camera';
+    try { vtype = (track.getVideoType ? track.getVideoType() : 'camera') || 'camera'; } catch(e){}
+    if (vtype === 'desktop' || vtype === 'screen') screenTrk = null; else camTrk = null;
     var vid = document.getElementById('teacher-video');
     if (vid) {
       try { track.detach(vid); } catch(e){}
+      // If other track still exists, keep it playing
+      var stillActive = screenTrk || camTrk;
+      if (stillActive) {
+        stillActive.attach(vid);
+        vid.play().catch(function(){});
+      }
     }
-    if(!screenTrk && !camTrk){
+    if (!screenTrk && !camTrk) {
       var sb = document.getElementById('screen-board');
       if (sb && sb.components && sb.components['webrtc-video']) {
         sb.components['webrtc-video'].resetTexture();
       }
-      var wt=document.getElementById('wait-text'); if(wt) wt.setAttribute('visible','true');
+      var wt = document.getElementById('wait-text');
+      if (wt) {
+        wt.setAttribute('value', 'Waiting for screen share...');
+        wt.setAttribute('visible', 'true');
+      }
     }
   }
 }
