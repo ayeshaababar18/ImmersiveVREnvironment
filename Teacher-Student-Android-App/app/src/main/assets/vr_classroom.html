@@ -27,11 +27,23 @@
       init: function () {
         this.videoTexture = null;
         this.mesh = null;
+        this.loggedShareMetrics = false;
       },
       resetTexture: function () {
         if (this.videoTexture) {
           try { this.videoTexture.dispose(); } catch(e){}
           this.videoTexture = null;
+        }
+        this.loggedShareMetrics = false;
+        if (this.mesh && this.mesh.material) {
+          this.mesh.material.map = null;
+          this.mesh.material.color.set(0x111827); // Dark opaque "waiting" background
+          this.mesh.material.opacity = 1.0;
+          this.mesh.material.transparent = false;
+          this.mesh.material.needsUpdate = true;
+        }
+        if (this.mesh) {
+          this.mesh.scale.set(1, 1, 1);
         }
       },
       tick: function () {
@@ -52,10 +64,39 @@
               this.videoTexture.format = THREE.RGBAFormat;
               this.videoTexture.generateMipmaps = false;
               this.mesh.material.map = this.videoTexture;
-              this.mesh.material.color.set(0xffffff);
+              this.mesh.material.color.set(0xffffff); // Unlit, sharp, bright content without tint
+              this.mesh.material.opacity = 1.0;       // Fully opaque
+              this.mesh.material.transparent = false;
               this.mesh.material.needsUpdate = true;
               var wt = document.getElementById('wait-text');
               if (wt) wt.setAttribute('visible', 'false');
+            }
+
+            // Fixed board rectangle: support SCENE_CONFIG.screenFit = 'fill' (default) | 'contain'
+            // The plane size (width/height attributes) remains fixed to projector screen rectangle
+            var fit = (window.SCENE_CONFIG && window.SCENE_CONFIG.screenFit) || 'fill';
+            if (fit === 'contain' && vid.videoWidth && vid.videoHeight && vid.videoWidth > 0 && vid.videoHeight > 0) {
+              var boardW = parseFloat(this.el.getAttribute('width')) || 9.71;
+              var boardH = parseFloat(this.el.getAttribute('height')) || 8.75;
+              var boardAspect = boardW / boardH;
+              var vidAspect = vid.videoWidth / vid.videoHeight;
+              if (vidAspect > boardAspect) {
+                // Video is wider than board: fit width, letterbox vertically
+                this.mesh.scale.set(1.0, boardAspect / vidAspect, 1.0);
+              } else {
+                // Video is taller/narrower than board: fit height, pillarbox horizontally
+                this.mesh.scale.set(vidAspect / boardAspect, 1.0, 1.0);
+              }
+            } else {
+              // 'fill' (default): stretch video texture to completely fill fixed board rectangle
+              this.mesh.scale.set(1.0, 1.0, 1.0);
+            }
+
+            if (!this.loggedShareMetrics && vid.videoWidth > 0 && vid.videoHeight > 0) {
+              this.loggedShareMetrics = true;
+              if (window.logScreenBoardMetrics) {
+                window.logScreenBoardMetrics('SHARE_STARTED');
+              }
             }
 
             // CRITICAL FOR WEBVIEW: Force WebGL to update the texture every frame
@@ -67,6 +108,27 @@
         }
       }
     });
+
+    function createCapGradientTexture(edgeColorHex, poleColorHex) {
+      var cvs = document.createElement('canvas');
+      cvs.width = 512;
+      cvs.height = 512;
+      var ctx = cvs.getContext('2d');
+      // Radial gradient from center (pole) to outer rim (matching sampled edge color)
+      var grad = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
+      grad.addColorStop(0.0, poleColorHex);
+      grad.addColorStop(0.45, poleColorHex);
+      grad.addColorStop(0.80, edgeColorHex);
+      grad.addColorStop(1.0, edgeColorHex);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+
+      var THREE = AFRAME.THREE || window.THREE;
+      var tex = new THREE.CanvasTexture(cvs);
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      return tex;
+    }
 
     // PANORAMA CYLINDER: 6:1 partial-vertical panorama on inward-facing cylinder
     AFRAME.registerComponent('panorama-cylinder', {
@@ -81,7 +143,7 @@
         var el = this.el;
         var data = this.data;
         var THREE = AFRAME.THREE;
-        var hSegs = Math.max(32, Math.ceil(data.horizontalFOV / 360 * 128));
+        var hSegs = Math.max(64, Math.ceil(data.horizontalFOV / 360 * 128));
         var vSegs = Math.max(16, Math.ceil(data.verticalFOV / 180 * 32));
         var cylinderHeight = 2 * Math.PI * data.radius * (431 / 2576);
         this.cylinderHeight = cylinderHeight;
@@ -91,8 +153,35 @@
         if (data.src) {
           var loader = new THREE.TextureLoader();
           loader.load(data.src, function(tex) {
+            // Log panorama source dimensions and device max texture size
+            if (tex.image) {
+              var renderer = document.querySelector('a-scene') && document.querySelector('a-scene').renderer;
+              var maxTex = renderer ? renderer.capabilities.maxTextureSize : 'unknown';
+              console.log('[PANORAMA-QUALITY] naturalWidth=' + tex.image.naturalWidth + ' naturalHeight=' + tex.image.naturalHeight + ' maxTextureSize=' + maxTex);
+              // Resize to power-of-two if needed for mipmap support
+              var srcW = tex.image.naturalWidth || tex.image.width;
+              var srcH = tex.image.naturalHeight || tex.image.height;
+              var maxSz = (typeof maxTex === 'number') ? Math.min(maxTex, 8192) : 4096;
+              var pot = 1; while (pot * 2 <= Math.min(srcW, maxSz)) pot *= 2;
+              if (pot !== srcW || pot !== srcH) {
+                var potH = Math.round(pot * srcH / srcW);
+                var c2 = document.createElement('canvas');
+                c2.width = pot; c2.height = potH;
+                c2.getContext('2d').drawImage(tex.image, 0, 0, pot, potH);
+                tex.image = c2;
+                console.log('[PANORAMA-QUALITY] Resized to ' + pot + 'x' + potH + ' (PoT)');
+              }
+            }
+            // Enable mipmaps + max anisotropy for sharpness
+            tex.generateMipmaps = true;
             tex.magFilter = THREE.LinearFilter;
-            tex.minFilter = THREE.LinearFilter;
+            tex.minFilter = THREE.LinearMipmapLinearFilter;
+            var sceneEl = document.querySelector('a-scene');
+            if (sceneEl && sceneEl.renderer) {
+              var maxAniso = sceneEl.renderer.capabilities.getMaxAnisotropy();
+              tex.anisotropy = maxAniso;
+              console.log('[PANORAMA-QUALITY] anisotropy=' + maxAniso);
+            }
             mat.map = tex;
             mat.needsUpdate = true;
             console.log('[PANORAMA] Texture loaded:', data.src);
@@ -103,30 +192,43 @@
         }
         var mesh = new THREE.Mesh(geom, mat);
         mesh.frustumCulled = false;
+        mesh.renderOrder = -10;
+        mat.depthWrite = false;
         mesh.scale.x = -1; // Un-mirror inward cylinder view so clock/boards appear in real-world orientation
         var yaw = THREE.MathUtils.degToRad(data.yawOffset);
         mesh.rotation.y = yaw;
 
         el.setObject3D('mesh', mesh);
 
-        // Floor & ceiling caps as raw Three.js meshes (32 segments) to avoid a-circle GL errors
-        var capFloorGeo = new THREE.CircleGeometry(data.radius, 32);
-        var capFloorMat = new THREE.MeshBasicMaterial({ color: 0x817b6c, side: THREE.DoubleSide, fog: false });
+        // Solid blended cap discs with smooth gradient from sampled edge color to darker neutral pole
+        // Segments match cylinder and radius has slight overlap so no visible seam or dashed line exists
+        var capRadius = data.radius * 1.015;
+
+        // Bottom floor cap: edge sampled #817b6c -> darker neutral pole #2e2a24
+        var floorTex = createCapGradientTexture('#817b6c', '#2e2a24');
+        var capFloorGeo = new THREE.CircleGeometry(capRadius, hSegs);
+        var capFloorMat = new THREE.MeshBasicMaterial({ map: floorTex, side: THREE.DoubleSide, fog: false });
         var capFloor = new THREE.Mesh(capFloorGeo, capFloorMat);
         capFloor.rotation.x = -Math.PI / 2;
         capFloor.position.set(0, -cylinderHeight / 2, 0);
         capFloor.frustumCulled = false;
+        capFloor.renderOrder = -10;
+        capFloorMat.depthWrite = false;
         el.object3D.add(capFloor);
 
-        var capCeilGeo = new THREE.CircleGeometry(data.radius, 32);
-        var capCeilMat = new THREE.MeshBasicMaterial({ color: 0x938169, side: THREE.DoubleSide, fog: false });
+        // Top ceiling cap: edge sampled #93826a -> darker neutral pole #362f27
+        var ceilTex = createCapGradientTexture('#93826a', '#362f27');
+        var capCeilGeo = new THREE.CircleGeometry(capRadius, hSegs);
+        var capCeilMat = new THREE.MeshBasicMaterial({ map: ceilTex, side: THREE.DoubleSide, fog: false });
         var capCeil = new THREE.Mesh(capCeilGeo, capCeilMat);
         capCeil.rotation.x = Math.PI / 2;
         capCeil.position.set(0, cylinderHeight / 2, 0);
         capCeil.frustumCulled = false;
+        capCeil.renderOrder = -10;
+        capCeilMat.depthWrite = false;
         el.object3D.add(capCeil);
 
-        console.log('[PANORAMA] Cylinder created, height=' + cylinderHeight.toFixed(2) + 'm, yaw=' + data.yawOffset + '°');
+        console.log('[PANORAMA] Cylinder created, height=' + cylinderHeight.toFixed(2) + 'm, yaw=' + data.yawOffset + '° with smooth gradient blended caps');
 
         if (window.updateClassroomPanels) {
           window.updateClassroomPanels();
@@ -145,7 +247,7 @@
       }
     });
 
-    // Camera pitch clamp to start at pitch 0 and clamp to ±60° (prevents looking down into floor hole in 2D view)
+    // Camera pitch clamp to start at pitch 0 and clamp to ±45° in 2D mode (prevents looking down into floor hole in 2D view)
     AFRAME.registerComponent('camera-pitch-clamp', {
       init: function () {
         var el = this.el;
@@ -156,13 +258,70 @@
         }
       },
       tick: function () {
+        // Only clamp pitch in 2D mode; in stereo VR allow full natural head rotation
+        if (window.isStereoMode) return;
         var lookControls = this.el.components['look-controls'];
         if (lookControls && lookControls.pitchObject) {
           var pitchObj = lookControls.pitchObject;
-          var maxPitch = (60 * Math.PI) / 180; // clamp pitch to ±60°
+          var maxPitch = (45 * Math.PI) / 180; // clamp pitch to ±45° in 2D mode
           if (pitchObj.rotation.x > maxPitch) pitchObj.rotation.x = maxPitch;
           else if (pitchObj.rotation.x < -maxPitch) pitchObj.rotation.x = -maxPitch;
         }
+      }
+    });
+
+    // Gaze progress ring component: visible animated progress arc over 1.2s fuse duration
+    AFRAME.registerComponent('gaze-progress', {
+      schema: { duration: { type: 'number', default: 1200 } },
+      init: function () {
+        var THREE = AFRAME.THREE || window.THREE;
+        this.isFusing = false;
+        this.fuseStartTime = 0;
+
+        this.geo = new THREE.RingGeometry(0.015, 0.024, 32, 1, 0, 0.001);
+        this.mat = new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          side: THREE.DoubleSide,
+          depthTest: false,
+          transparent: true,
+          opacity: 0.95
+        });
+        this.mesh = new THREE.Mesh(this.geo, this.mat);
+        this.mesh.renderOrder = 999;
+        this.mesh.visible = false;
+        this.el.object3D.add(this.mesh);
+
+        var self = this;
+        this.el.addEventListener('fusing', function () {
+          self.isFusing = true;
+          self.fuseStartTime = performance.now();
+          self.mesh.visible = true;
+          self.updateRing(0.01);
+        });
+        this.el.addEventListener('mouseleave', function () {
+          self.resetRing();
+        });
+        this.el.addEventListener('click', function () {
+          self.resetRing();
+        });
+      },
+      resetRing: function () {
+        this.isFusing = false;
+        if (this.mesh) this.mesh.visible = false;
+        this.updateRing(0.001);
+      },
+      updateRing: function (theta) {
+        var THREE = AFRAME.THREE || window.THREE;
+        if (this.geo) this.geo.dispose();
+        this.geo = new THREE.RingGeometry(0.015, 0.024, 32, 1, 0, Math.max(0.001, theta));
+        this.mesh.geometry = this.geo;
+      },
+      tick: function () {
+        if (!this.isFusing) return;
+        var elapsed = performance.now() - this.fuseStartTime;
+        var frac = Math.min(1.0, elapsed / this.data.duration);
+        var theta = frac * Math.PI * 2;
+        this.updateRing(theta);
       }
     });
 
@@ -176,42 +335,45 @@
         function doAction(evt) {
           if (evt && evt.stopPropagation) evt.stopPropagation();
           var now = Date.now();
-          if (now - lastTrigger < 500) return; // Prevent double firing
+          if (now - lastTrigger < 350) return; // Prevent double firing
           lastTrigger = now;
+
+          var act = self.data.action;
+          console.log('[VR-BTN] (' + act + ') click / triggered');
 
           el.setAttribute('scale', '0.88 0.88 0.88');
           setTimeout(function() { el.setAttribute('scale', '1 1 1'); }, 150);
 
-          var act = self.data.action;
           if (act === 'mic') toggleMute();
           else if (act === 'hand') toggleHand();
           else if (act === 'screen') fixScreen();
           else if (act === 'leave') endClass();
         }
 
-        el.addEventListener('mouseenter', function() {
+        el.addEventListener('mouseenter', function(evt) {
+          console.log('[VR-BTN] (' + self.data.action + ') mouseenter');
           el.setAttribute('scale', '1.08 1.08 1.08');
         });
-        el.addEventListener('mouseleave', function() {
+        el.addEventListener('mouseleave', function(evt) {
+          console.log('[VR-BTN] (' + self.data.action + ') mouseleave');
           el.setAttribute('scale', '1 1 1');
         });
-        el.addEventListener('fusing', function() {
+        el.addEventListener('fusing', function(evt) {
+          console.log('[VR-BTN] (' + self.data.action + ') fusing');
           el.setAttribute('scale', '1.14 1.14 1.14');
         });
-        el.addEventListener('click', doAction);
+        el.addEventListener('click', function(evt) {
+          doAction(evt);
+        });
 
-        // Ensure all child planes and texts forward clicks
-        setTimeout(function() {
-          var children = el.querySelectorAll('*');
-          for (var i = 0; i < children.length; i++) {
-            var c = children[i];
-            c.classList.add('clickable');
-            c.addEventListener('click', function(e) {
-              if (e && e.stopPropagation) e.stopPropagation();
-              doAction(e);
-            });
-          }
-        }, 200);
+        // Ensure clicking any child element also bubbles/delegates to doAction
+        var children = el.querySelectorAll('*');
+        for (var i = 0; i < children.length; i++) {
+          children[i].addEventListener('click', function(e) {
+            if (e && e.stopPropagation) e.stopPropagation();
+            doAction(e);
+          });
+        }
       }
     });
   </script>
@@ -315,8 +477,11 @@
 <video id="teacher-video" autoplay muted playsinline webkit-playsinline crossorigin="anonymous" style="position:fixed;bottom:0;left:0;width:320px;height:180px;opacity:0.001;pointer-events:none;z-index:-999;"></video>
 <audio id="teacher-audio" autoplay playsinline webkit-playsinline style="display:none;"></audio>
 
-<a-scene antialias="true" background="color:#0a0e27" vr-mode-ui="enabled:true" renderer="colorManagement:true;physicallyCorrectLights:true">
-    <a-entity id="panorama-bg" position="0 1.65 0" panorama-cylinder="horizontalFOV: 360; verticalFOV: 60; yawOffset: -133.74; radius: 25; src: PXL_20261012_075532543.PANO.jpg">
+<a-scene antialias="true" background="color:#0a0e27" vr-mode-ui="enabled:true" renderer="colorManagement:true;physicallyCorrectLights:true;maxCanvasWidth:-1;maxCanvasHeight:-1">
+  <!-- 360 photosphere to wrap camera environment and eliminate vertical FOV padding -->
+  <!-- Photosphere sky removed so blended cylinder caps render seamlessly -->
+
+  <a-entity id="panorama-bg" position="0 1.65 0" panorama-cylinder="horizontalFOV: 360; verticalFOV: 60; yawOffset: -133.74; radius: 25; src: PXL_20261012_075532543.PANO.jpg">
   </a-entity>
   <a-assets timeout="30000">
     <!-- Dedicated off-screen canvases kept valid for WebGL Three.js Texture uploads -->
@@ -333,19 +498,19 @@
 
   <!-- ClassroomAnchor: at origin 0 0 0 (no double offset) -->
   <a-entity id="classroom-anchor" position="0 0 0" rotation="0 0 0">
-    <!-- SCREEN SHARE panel on projector screen (px 248–415, y 98–249, center: 331.5, 173.5) -->
+    <!-- SCREEN SHARE panel on projector screen (configured 9.71 x 8.75 m at r=23.5, center px: 331.5, 175.0) -->
     <a-entity id="screen-container" position="0.03 4.21 -24.95" rotation="0 -0.07 0">
-      <a-plane id="screen-back" position="0 0 -0.02" width="10.25" height="9.36" material="shader:flat; color:#1e293b; opacity:1; side:double"></a-plane>
-      <a-plane id="screen-board" webrtc-video="src: #teacher-video" position="0 0 0" width="10.09" height="9.21" material="shader:flat; color:#ffffff; opacity:1; transparent:false; side:double">
+      <a-plane id="screen-back" position="0 0 -0.02" width="9.87" height="8.91" material="shader:flat; color:#1e293b; opacity:1; side:double; depthTest:true" render-order="1"></a-plane>
+      <a-plane id="screen-board" webrtc-video="src: #teacher-video" position="0 0 0" width="9.71" height="8.75" material="shader:flat; color:#111827; opacity:1; transparent:false; side:double; depthTest:true" render-order="2">
         <a-text id="wait-text" value="Waiting for screen share..." align="center" position="0 0 0.02" width="10" color="#64748b" scale="1 1 1"></a-text>
       </a-plane>
-      <a-text value="TEACHER'S SCREEN" position="0 5.2 0" align="center" width="12" color="#3b82f6" letter-spacing="2" scale="1 1 1"></a-text>
+      <a-text value="TEACHER'S SCREEN" position="0 5.4 0" align="center" width="12" color="#3b82f6" letter-spacing="2" scale="1 1 1"></a-text>
     </a-entity>
-    <!-- WHITEBOARD panel on left whiteboard (px 129–248, y 149–249, center: 188.5, 199.0) -->
-    <a-entity id="whiteboard-container" position="-8.49 2.66 -23.46" rotation="0 19.89 0">
-      <a-plane id="wb-back" position="0 0 -0.02" width="7.38" height="6.25" material="shader:flat; color:#1e293b; opacity:1; side:double"></a-plane>
-      <a-plane id="wb-plane" position="0 0 0" width="7.22" height="6.10" material="shader:flat; color:#ffffff; opacity:1; transparent:false; side:double"></a-plane>
-      <a-text value="WHITEBOARD" position="0 3.7 0" align="center" width="10" color="#3b82f6" letter-spacing="1" scale="1 1 1"></a-text>
+    <!-- WHITEBOARD panel on left whiteboard (configured 6.81 x 5.96 m at r=23.5, center px: 189.0, 200.0) -->
+    <a-entity id="whiteboard-container" position="-8.50 2.66 -23.46" rotation="0 19.92 0">
+      <a-plane id="wb-back" position="0 0 -0.02" width="6.97" height="6.12" material="shader:flat; color:#1e293b; opacity:1; side:double; depthTest:true" render-order="1"></a-plane>
+      <a-plane id="wb-plane" position="0 0 0" width="6.81" height="5.96" material="shader:flat; color:#ffffff; opacity:1; transparent:false; side:double; depthTest:true" render-order="2"></a-plane>
+      <a-text value="WHITEBOARD" position="0 3.9 0" align="center" width="10" color="#3b82f6" letter-spacing="1" scale="1 1 1"></a-text>
     </a-entity>
   </a-entity>
 
@@ -361,45 +526,52 @@
   <!-- Camera Rig: yaw 0 (panorama yawOffset is single yaw source) -->
   <a-entity id="camera-rig" position="0 1.65 0" rotation="0 0 0">
     <a-camera id="main-camera" near="0.05" far="500" look-controls wasd-controls="enabled:false" camera-pitch-clamp>
-
-      <!-- HUD: positioned comfortably in student field of view (0 -0.6 -1.8) -->
-      <a-entity id="vr-hud-console" position="0 -0.6 -1.8" scale="0.55 0.55 0.55" rotation="10 0 0">
-        <!-- Background panel -->
-        <a-plane position="0 0 -0.01" width="2.3" height="0.65" material="shader:flat; color:#0b1329; opacity:0.95"></a-plane>
-        <a-text value="CLASSROOM CONTROLS" position="0 0.25 0.01" align="center" width="2.8" color="#94a3b8" letter-spacing="2"></a-text>
-
-        <!-- Button 1: VR Mic Button -->
-        <a-plane id="vr-btn-mic" class="clickable" vr-btn-click="action: mic" position="-0.75 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#ef4444; opacity:0.95">
-          <a-plane id="vr-btn-mic-tex" class="clickable" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-mic"></a-plane>
-          <a-text id="vr-txt-mic" class="clickable" value="MIC: MUTED" align="center" position="0 -0.15 0.01" width="1.8" color="#ffffff"></a-text>
-        </a-plane>
-
-        <!-- Button 2: VR Raise Hand Button -->
-        <a-plane id="vr-btn-hand" class="clickable" vr-btn-click="action: hand" position="-0.25 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#1e293b; opacity:0.95">
-          <a-plane id="vr-btn-hand-tex" class="clickable" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-hand"></a-plane>
-          <a-text id="vr-txt-hand" class="clickable" value="RAISE HAND" align="center" position="0 -0.15 0.01" width="1.8" color="#93c5fd"></a-text>
-        </a-plane>
-
-        <!-- Button 3: VR Fix Screen Button -->
-        <a-plane id="vr-btn-screen" class="clickable" vr-btn-click="action: screen" position="0.25 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#0284c7; opacity:0.95">
-          <a-plane id="vr-btn-screen-tex" class="clickable" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-screen"></a-plane>
-          <a-text id="vr-txt-screen" class="clickable" value="FIX SCREEN" align="center" position="0 -0.15 0.01" width="1.8" color="#bae6fd"></a-text>
-        </a-plane>
-
-        <!-- Button 4: VR Leave Button -->
-        <a-plane id="vr-btn-leave" class="clickable" vr-btn-click="action: leave" position="0.75 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#dc2626; opacity:0.95">
-          <a-plane id="vr-btn-leave-tex" class="clickable" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-leave"></a-plane>
-          <a-text class="clickable" value="LEAVE" align="center" position="0 -0.15 0.01" width="1.8" color="#fca5a5"></a-text>
-        </a-plane>
+      <!-- Fuse-based cursor (1.2s fuse with visible progress ring) -->
+      <a-entity id="vr-cursor"
+        cursor="fuse: true; fuseTimeout: 1200"
+        raycaster="objects: .clickable; interval: 25; near: 0.05; far: 50"
+        position="0 0 -1"
+        geometry="primitive: ring; radiusInner: 0.007; radiusOuter: 0.012"
+        material="color: #ffffff; shader: flat; opacity: 0.95; depthTest: false"
+        gaze-progress="duration: 1200">
       </a-entity>
-
-      <!-- Standard A-Frame cursor for VR raycasting & gaze clicking (fuse: 1000ms with interval check) -->
-      <a-cursor id="vr-cursor" raycaster="objects: .clickable; interval: 50" fuse="true" fuse-timeout="1000" color="#38bdf8" material="shader: flat; opacity: 0.95" animation__fusing="property: scale; startEvents: fusing; easing: easeInCubic; dur: 1000; from: 1 1 1; to: 0.1 0.1 0.1" animation__mouseleave="property: scale; startEvents: mouseleave; easing: easeOutCubic; dur: 300; to: 1 1 1"></a-cursor>
     </a-camera>
 
-    <!-- VR Hand Controllers: 6DoF / 3DoF controller support with laser raycasting -->
+    <!-- VR Controller Raycast & Physical Trigger Support (<a-entity laser-controls raycaster="objects: .clickable">) -->
+    <a-entity id="laserControls" laser-controls raycaster="objects: .clickable; far: 30"></a-entity>
     <a-entity id="leftHand" laser-controls="hand: left" raycaster="objects: .clickable; far: 30"></a-entity>
     <a-entity id="rightHand" laser-controls="hand: right" raycaster="objects: .clickable; far: 30"></a-entity>
+  </a-entity>
+
+  <!-- World-fixed Classroom Controls Bar: 3m ahead of camera, 1.2m below eye level (y=0.45), tilted ~22° toward user -->
+  <a-entity id="vr-hud-console" position="0 0.45 -3.0" scale="0.9 0.9 0.9" rotation="-22 0 0">
+    <!-- Background panel -->
+    <a-plane position="0 0 -0.01" width="2.3" height="0.65" material="shader:flat; color:#0b1329; opacity:0.95"></a-plane>
+    <a-text value="CLASSROOM CONTROLS" position="0 0.25 0.01" align="center" width="2.8" color="#94a3b8" letter-spacing="2"></a-text>
+
+    <!-- Button 1: VR Mic Button -->
+    <a-plane id="vr-btn-mic" class="clickable" vr-btn-click="action: mic" position="-0.75 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#ef4444; opacity:0.95">
+      <a-plane id="vr-btn-mic-tex" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-mic"></a-plane>
+      <a-text id="vr-txt-mic" value="MIC: MUTED" align="center" position="0 -0.15 0.01" width="1.8" color="#ffffff"></a-text>
+    </a-plane>
+
+    <!-- Button 2: VR Raise Hand Button -->
+    <a-plane id="vr-btn-hand" class="clickable" vr-btn-click="action: hand" position="-0.25 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#1e293b; opacity:0.95">
+      <a-plane id="vr-btn-hand-tex" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-hand"></a-plane>
+      <a-text id="vr-txt-hand" value="RAISE HAND" align="center" position="0 -0.15 0.01" width="1.8" color="#93c5fd"></a-text>
+    </a-plane>
+
+    <!-- Button 3: VR Fix Screen Button -->
+    <a-plane id="vr-btn-screen" class="clickable" vr-btn-click="action: screen" position="0.25 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#0284c7; opacity:0.95">
+      <a-plane id="vr-btn-screen-tex" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-screen"></a-plane>
+      <a-text id="vr-txt-screen" value="FIX SCREEN" align="center" position="0 -0.15 0.01" width="1.8" color="#bae6fd"></a-text>
+    </a-plane>
+
+    <!-- Button 4: VR Leave Button -->
+    <a-plane id="vr-btn-leave" class="clickable" vr-btn-click="action: leave" position="0.75 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#dc2626; opacity:0.95">
+      <a-plane id="vr-btn-leave-tex" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-leave"></a-plane>
+      <a-text id="vr-txt-leave" value="LEAVE" align="center" position="0 -0.15 0.01" width="1.8" color="#fca5a5"></a-text>
+    </a-plane>
   </a-entity>
 
 </a-scene>
@@ -416,9 +588,150 @@ var videoTexInterval = null;
 var wbTexture = null;
 
 var SCENE_CONFIG = {
+  screenFit: 'contain', // 'contain' (default, preserves unstretched aspect ratio inside fixed 10.11 x 9.31 board) | 'fill'
   panorama: { horizontalFOV: 360, verticalFOV: 60, yawOffset: -133.74, radius: 25 },
-  classroom: { anchorDistance: 0, cameraElevation: 1.65, screenWidth: 10.09, screenHeight: 9.21, whiteboardWidth: 7.22, whiteboardHeight: 6.10 }
+  classroom: { anchorDistance: 0, cameraElevation: 1.65, screenWidth: 9.71, screenHeight: 8.75, whiteboardWidth: 6.81, whiteboardHeight: 5.96 }
 };
+
+// ── Test Pattern Video Stream Generator for Screen Share Verification ──
+window.testShare = function(mode) {
+  mode = (mode || 'landscape').toLowerCase();
+  var w = 1920, h = 1080;
+  if (mode === 'portrait') { w = 1080; h = 1920; }
+  else if (mode === 'square') { w = 1080; h = 1080; }
+
+  var cvs = document.getElementById('test-share-canvas');
+  if (!cvs) {
+    cvs = document.createElement('canvas');
+    cvs.id = 'test-share-canvas';
+    cvs.style.display = 'none';
+    document.body.appendChild(cvs);
+  }
+  cvs.width = w;
+  cvs.height = h;
+
+  var ctx = cvs.getContext('2d');
+  function drawPattern() {
+    // Vibrant high-contrast test pattern
+    ctx.fillStyle = '#1e1b4b';
+    ctx.fillRect(0, 0, w, h);
+
+    // Colored grid
+    ctx.strokeStyle = '#4338ca';
+    ctx.lineWidth = 4;
+    var step = Math.min(w, h) / 8;
+    for (var x = 0; x <= w; x += step) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+    }
+    for (var y = 0; y <= h; y += step) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+
+    // High-contrast diagonal reference cross
+    ctx.strokeStyle = '#6366f1';
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(w, h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(w, 0); ctx.lineTo(0, h); ctx.stroke();
+
+    // Central circular calibration target (must remain a perfect circle if unstretched)
+    var r = Math.min(w, h) * 0.32;
+    ctx.fillStyle = '#4ade80';
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 12;
+    ctx.stroke();
+
+    // Inner target
+    ctx.fillStyle = '#065f46';
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, r * 0.5, 0, Math.PI * 2); ctx.fill();
+
+    // Bold, sharp informational text
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold ' + Math.round(w * 0.045) + 'px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('TEST SHARE: ' + mode.toUpperCase(), w / 2, h / 2 - 40);
+    ctx.font = 'bold ' + Math.round(w * 0.035) + 'px sans-serif';
+    ctx.fillText(w + ' x ' + h + ' (' + (w / h).toFixed(2) + ':1)', w / 2, h / 2 + 30);
+    ctx.fillStyle = '#fde047';
+    ctx.font = 'bold ' + Math.round(w * 0.025) + 'px sans-serif';
+    ctx.fillText(new Date().toLocaleTimeString(), w / 2, h / 2 + 90);
+  }
+
+  drawPattern();
+
+  // Continuously refresh canvas to keep stream active
+  if (window._testShareInterval) clearInterval(window._testShareInterval);
+  window._testShareInterval = setInterval(drawPattern, 200);
+
+  var stream = cvs.captureStream ? cvs.captureStream(30) : cvs.mozCaptureStream(30);
+  var vid = document.getElementById('teacher-video');
+  if (vid) {
+    vid.srcObject = stream;
+    vid.muted = true;
+    vid.play().then(function() {
+      console.log('[TEST-SHARE] Video playing successfully for mode:', mode, w + 'x' + h);
+      var sb = document.getElementById('screen-board');
+      if (sb && sb.components && sb.components['webrtc-video']) {
+        sb.components['webrtc-video'].resetTexture();
+      }
+      setTimeout(function() {
+        if (window.logScreenBoardMetrics) window.logScreenBoardMetrics('TEST_SHARE_' + mode.toUpperCase());
+      }, 300);
+    }).catch(function(err) {
+      console.warn('[TEST-SHARE] play() error:', err);
+    });
+  }
+  return 'Started testShare ' + mode + ' (' + w + 'x' + h + ')';
+};
+
+function logScreenBoardMetrics(tag) {
+  var sb = document.getElementById('screen-board');
+  var vid = document.getElementById('teacher-video');
+  if (!sb) {
+    console.log('[SCREEN-METRICS] (' + tag + ') screen-board not found');
+    return;
+  }
+  var wAttr = sb.getAttribute('width');
+  var hAttr = sb.getAttribute('height');
+  var worldScale = new AFRAME.THREE.Vector3();
+  var boxSize = new AFRAME.THREE.Vector3();
+  if (sb.object3D) {
+    sb.object3D.updateMatrixWorld(true);
+    sb.object3D.getWorldScale(worldScale);
+    var box = new AFRAME.THREE.Box3().setFromObject(sb.object3D);
+    box.getSize(boxSize);
+  }
+  var vw = vid ? vid.videoWidth : 0;
+  var vh = vid ? vid.videoHeight : 0;
+  console.log('[SCREEN-METRICS] (' + tag + ') widthAttr=' + wAttr + ' heightAttr=' + hAttr +
+              ' worldScale=[' + worldScale.x.toFixed(3) + ',' + worldScale.y.toFixed(3) + ',' + worldScale.z.toFixed(3) + ']' +
+              ' Box3=[' + boxSize.x.toFixed(3) + ' x ' + boxSize.y.toFixed(3) + ' x ' + boxSize.z.toFixed(3) + ']' +
+              ' videoSize=' + vw + 'x' + vh);
+}
+window.logScreenBoardMetrics = logScreenBoardMetrics;
+
+function logWhiteboardMetrics(tag) {
+  var wb = document.getElementById('wb-plane');
+  if (!wb) {
+    console.log('[WHITEBOARD-METRICS] (' + tag + ') wb-plane not found');
+    return;
+  }
+  var wAttr = wb.getAttribute('width');
+  var hAttr = wb.getAttribute('height');
+  var worldScale = new AFRAME.THREE.Vector3();
+  var boxSize = new AFRAME.THREE.Vector3();
+  if (wb.object3D) {
+    wb.object3D.updateMatrixWorld(true);
+    wb.object3D.getWorldScale(worldScale);
+    var box = new AFRAME.THREE.Box3().setFromObject(wb.object3D);
+    box.getSize(boxSize);
+  }
+  console.log('[WHITEBOARD-METRICS] (' + tag + ') widthAttr=' + wAttr + ' heightAttr=' + hAttr +
+              ' worldScale=[' + worldScale.x.toFixed(3) + ',' + worldScale.y.toFixed(3) + ',' + worldScale.z.toFixed(3) + ']' +
+              ' Box3=[' + boxSize.x.toFixed(3) + ' x ' + boxSize.y.toFixed(3) + ' x ' + boxSize.z.toFixed(3) + ']');
+}
+window.logWhiteboardMetrics = logWhiteboardMetrics;
 function updatePanoramaConfig(newConfig) {
   if (newConfig.panorama) {
     Object.assign(SCENE_CONFIG.panorama, newConfig.panorama);
@@ -1062,17 +1375,19 @@ function toggleHand(){
 // â”€â”€ FIX SCREEN: Centers the Classroom Stage Directly in Front of the Student â”€â”€
 function fixScreen(){
   var cam = document.getElementById('main-camera');
-  var stage = document.getElementById('classroom-anchor');
-  if (cam && stage) {
-    var rot = cam.getAttribute('rotation');
-    var yawDeg = 0;
-    if (rot && typeof rot.y === 'number') {
-      yawDeg = rot.y;
-    } else if (cam.object3D) {
-      yawDeg = cam.object3D.rotation.y * (180 / Math.PI);
+  if (cam) {
+    var lc = cam.components['look-controls'];
+    if (lc) {
+      if (lc.yawObject) lc.yawObject.rotation.y = 0;
+      if (lc.pitchObject) lc.pitchObject.rotation.x = 0;
     }
-    // Directly set stage Y rotation to match camera yaw: screen is guaranteed to be right in front!
-    stage.setAttribute('rotation', '0 ' + yawDeg + ' 0');
+  }
+  var stage = document.getElementById('classroom-anchor');
+  if (stage) {
+    stage.setAttribute('rotation', '0 0 0');
+  }
+  if (window.updateClassroomPanels) {
+    window.updateClassroomPanels();
   }
 
   // Visual feedback on 2D button
@@ -1242,32 +1557,28 @@ function updateMuteState(m){
   }
 }
 
-// â”€â”€ Bluetooth VR Controller & Click Handler â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Bluetooth VR Controller & Click Handler ─────────────────────────────
 // Helper to fire click on a targeted entity or its vr-btn-click ancestor/descendant
 function executeVRClickOnElement(el) {
   if (!el) return false;
-  if (el.components && el.components['vr-btn-click']) {
-    el.emit('click');
-    return true;
+  var btnEl = el.hasAttribute && el.hasAttribute('vr-btn-click') ? el : (el.closest ? el.closest('[vr-btn-click]') : null);
+  if (!btnEl && el.querySelector) {
+    btnEl = el.querySelector('[vr-btn-click]');
   }
-  var p = el.closest ? el.closest('[vr-btn-click]') : null;
-  if (p) {
-    p.emit('click');
-    return true;
-  }
-  var c = el.querySelector ? el.querySelector('[vr-btn-click]') : null;
-  if (c) {
-    c.emit('click');
+  if (btnEl) {
+    console.log('[VR-TRIGGER] Executing click on button:', btnEl.id);
+    btnEl.emit('click');
     return true;
   }
   return false;
 }
 
 window.triggerVRClick = function() {
-  // 1. Check laser controllers (right hand, then left hand)
+  // 1. Check laser controllers (generic laserControls, right hand, then left hand)
+  var laserControls = document.getElementById('laserControls');
   var rightHand = document.getElementById('rightHand');
   var leftHand = document.getElementById('leftHand');
-  var hands = [rightHand, leftHand];
+  var hands = [laserControls, rightHand, leftHand];
   for (var h = 0; h < hands.length; h++) {
     var hand = hands[h];
     if (hand && hand.components && hand.components.raycaster) {
@@ -1281,15 +1592,17 @@ window.triggerVRClick = function() {
   }
 
   // 2. Check gaze cursor (cardboard reticle)
-  var cursorEl = document.getElementById('vr-cursor') || document.querySelector('a-cursor');
+  var cursorEl = document.getElementById('vr-cursor') || document.querySelector('[cursor]') || document.querySelector('a-cursor');
   if (cursorEl) {
-    if (cursorEl.emit) cursorEl.emit('click');
-    if (cursorEl.components && cursorEl.components.raycaster) {
-      // Force raycaster refresh to guarantee immediate intersection test
-      if (cursorEl.components.raycaster.checkIntersections) {
-        cursorEl.components.raycaster.checkIntersections();
-      }
-      var intersected = cursorEl.components.raycaster.intersectedEls;
+    var cursorComp = cursorEl.components ? cursorEl.components.cursor : null;
+    var targetEl = cursorComp ? cursorComp.intersectedEl : null;
+    if (targetEl && executeVRClickOnElement(targetEl)) {
+      return true;
+    }
+    var raycasterComp = cursorEl.components ? cursorEl.components.raycaster : null;
+    if (raycasterComp) {
+      if (raycasterComp.checkIntersections) raycasterComp.checkIntersections();
+      var intersected = raycasterComp.intersectedEls;
       if (intersected && intersected.length > 0) {
         for (var i = 0; i < intersected.length; i++) {
           if (executeVRClickOnElement(intersected[i])) return true;
@@ -1302,7 +1615,7 @@ window.triggerVRClick = function() {
 
 // Wire laser-controls triggerdown / click / selectstart events
 function setupControllerListeners() {
-  ['rightHand', 'leftHand'].forEach(function(id) {
+  ['laserControls', 'rightHand', 'leftHand'].forEach(function(id) {
     var handEl = document.getElementById(id);
     if (!handEl) return;
     ['triggerdown', 'gripdown', 'selectstart', 'click'].forEach(function(evtName) {
@@ -1319,21 +1632,132 @@ window.addEventListener('load', function() {
 });
 
 // Bluetooth VR Controller key buttons (Enter, Space, Button A/B/X/Y, DPad Center, Volume triggers, etc.)
+// Extended keydown: Enter, NumpadEnter, Space, MediaPlayPause, keyCodes 13,23,66,79,85
 window.addEventListener('keydown', function(e) {
   var code = e.keyCode || e.which;
-  if (code === 13 || code === 32 || code === 66 || code === 96 || code === 23 || 
-      code === 97 || code === 99 || code === 100 || code === 24 || code === 25 ||
-      e.key === 'Enter' || e.key === ' ' || e.key === 'Select') {
+  var VR_CLICK_KEYS = [13, 23, 32, 66, 79, 85, 96, 97, 99, 100, 24, 25];
+  if (VR_CLICK_KEYS.indexOf(code) !== -1 || e.key === 'Enter' || e.key === ' ' || e.key === 'Select' || e.key === 'MediaPlayPause') {
+    window.showInputHUD('KEY ' + code);
     window.triggerVRClick();
   }
 });
 
-// Touch / Cardboard screen tap trigger (triggers VR click immediately on tap)
+
+// ── Gamepad API polling (Bluetooth controllers with gamepad profile) ──
+var _gamepadPollId = null;
+var _prevGamepadButtons = {};
+function pollGamepad() {
+  var gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
+  for (var gi = 0; gi < gamepads.length; gi++) {
+    var gp = gamepads[gi];
+    if (!gp) continue;
+    var id = gp.index;
+    if (!_prevGamepadButtons[id]) _prevGamepadButtons[id] = {};
+
+    // Buttons 0,1,2,3,5,7 = VR click; 8 or 9 = fixScreen (recenter)
+    var clickButtons = [0,1,2,3,5,7];
+    var recenterButtons = [8,9];
+    for (var bi = 0; bi < gp.buttons.length; bi++) {
+      var pressed = gp.buttons[bi].pressed;
+      var wasPrev = !!_prevGamepadButtons[id][bi];
+      if (pressed && !wasPrev) {
+        if (clickButtons.indexOf(bi) !== -1) {
+          window.showInputHUD('PAD btn ' + bi);
+          window.triggerVRClick();
+        } else if (recenterButtons.indexOf(bi) !== -1) {
+          window.showInputHUD('PAD recenter btn ' + bi);
+          fixScreen();
+        }
+        // D-pad (buttons 12-15): rotate camera
+        if (bi === 12) rotateCameraBy(0, 5);   // up
+        if (bi === 13) rotateCameraBy(0, -5);  // down
+        if (bi === 14) rotateCameraBy(-5, 0);  // left
+        if (bi === 15) rotateCameraBy(5, 0);   // right
+      }
+      _prevGamepadButtons[id][bi] = pressed;
+    }
+
+    // Sticks (axes 0-3): rotate camera yaw/pitch
+    var ax0 = gp.axes[0] || 0; // left stick X
+    var ax1 = gp.axes[1] || 0; // left stick Y
+    var ax2 = gp.axes[2] || 0; // right stick X
+    var ax3 = gp.axes[3] || 0; // right stick Y
+    var deadzone = 0.2;
+    var yawRate = 0, pitchRate = 0;
+    if (Math.abs(ax0) > deadzone) yawRate += ax0 * 2.0;
+    if (Math.abs(ax2) > deadzone) yawRate += ax2 * 2.0;
+    if (Math.abs(ax1) > deadzone) pitchRate += ax1 * 1.5;
+    if (Math.abs(ax3) > deadzone) pitchRate += ax3 * 1.5;
+    if (yawRate !== 0 || pitchRate !== 0) {
+      rotateCameraBy(-yawRate, -pitchRate);
+    }
+  }
+}
+function rotateCameraBy(yawDeg, pitchDeg) {
+  var cam = document.getElementById('main-camera');
+  if (!cam) return;
+  var lc = cam.components['look-controls'];
+  if (lc) {
+    if (lc.yawObject) lc.yawObject.rotation.y -= (yawDeg * Math.PI / 180);
+    if (lc.pitchObject) lc.pitchObject.rotation.x -= (pitchDeg * Math.PI / 180);
+  }
+}
+// Start gamepad poll at ~60Hz
+if (!_gamepadPollId) {
+  _gamepadPollId = setInterval(pollGamepad, 16);
+}
+
+// ── Native input from Android (StudentSessionActivity dispatches key/axis events) ──
+window.onNativeKey = function(code, isDown) {
+  if (!isDown) return;
+  window.showInputHUD('NATIVE ' + code);
+  // select/enter/click keys
+  var clickCodes = [23, 66, 96, 97, 99, 100, 62, 110]; // DPAD_CENTER, ENTER, BUTTON_A/B/X/Y, SPACE, NUMPAD_ENTER
+  var recenterCodes = [108, 109]; // BUTTON_START, BUTTON_SELECT
+  if (clickCodes.indexOf(code) !== -1) {
+    window.triggerVRClick();
+  } else if (recenterCodes.indexOf(code) !== -1) {
+    fixScreen();
+  }
+};
+window.onNativeAxis = function(x, y, rx, ry) {
+  var deadzone = 0.2;
+  var yawRate = 0, pitchRate = 0;
+  if (Math.abs(x) > deadzone) yawRate += x * 2.0;
+  if (Math.abs(rx) > deadzone) yawRate += rx * 2.0;
+  if (Math.abs(y) > deadzone) pitchRate += y * 1.5;
+  if (Math.abs(ry) > deadzone) pitchRate += ry * 1.5;
+  if (yawRate !== 0 || pitchRate !== 0) {
+    rotateCameraBy(-yawRate, -pitchRate);
+  }
+};
+
+// ── Input HUD: small text line showing last received input ──
+window.showInputHUD = function(msg) {
+  var el = document.getElementById('input-hud-line');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'input-hud-line';
+    el.style.cssText = 'position:fixed;bottom:80px;right:16px;z-index:10000;color:#38bdf8;font-size:11px;font-family:monospace;background:rgba(0,0,0,0.6);padding:3px 8px;border-radius:6px;pointer-events:none;';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg + ' [' + new Date().toLocaleTimeString() + ']';
+  if (window._inputHudTimer) clearTimeout(window._inputHudTimer);
+  window._inputHudTimer = setTimeout(function(){ el.textContent = ''; }, 4000);
+};
+
+// Touch / Cardboard screen tap trigger (triggers VR click immediately on tap, ignoring 2D HUD touches)
 window.addEventListener('touchstart', function(e) {
+  if (e.target && e.target.closest && e.target.closest('#hud-controls, #startup-overlay')) {
+    return;
+  }
   window.triggerVRClick();
 }, { passive: true });
 
 window.addEventListener('click', function(e) {
+  if (e.target && e.target.closest && e.target.closest('#hud-controls, #startup-overlay')) {
+    return;
+  }
   window.triggerVRClick();
 });
 
@@ -1382,14 +1806,15 @@ function pixelToWorld(px, py, r_dist) {
 function updateClassroomPanels() {
   var cfg = SCENE_CONFIG.panorama;
   var r = cfg.radius || 25;
-  var r_panel = r - 0.05; // 0.05m inside cylinder
+  var r_panel = 23.5; // inside cylinder to avoid depth-clipping by panorama
   var cylinderHeight = 2 * Math.PI * r * (431 / 2576);
 
-  // 1. SCREEN SHARE panel on projector screen: x 248–415, y 98–249 (center: px 331.5, py 173.5)
+  // 1. SCREEN SHARE panel on projector screen (panorama px x 248–415, y 100–250, center: px 331.5, py 175.0)
+  // Configured 10.11 x 9.31 m at r=25
   var dTheta_screen = ((415 - 248) / 2576) * 2 * Math.PI;
-  var screenW = 2 * r_panel * Math.sin(dTheta_screen / 2);
-  var screenH = ((249 - 98) / 431) * cylinderHeight;
-  var screen = pixelToWorld(331.5, 173.5, r_panel);
+  var screenW = (SCENE_CONFIG.classroom && SCENE_CONFIG.classroom.screenWidth) || (2 * r_panel * Math.sin(dTheta_screen / 2));
+  var screenH = (SCENE_CONFIG.classroom && SCENE_CONFIG.classroom.screenHeight) || (((250 - 100) / 431) * cylinderHeight);
+  var screen = pixelToWorld(331.5, 175.0, r_panel);
 
   var screenCont = document.getElementById('screen-container');
   var screenBoard = document.getElementById('screen-board');
@@ -1401,20 +1826,21 @@ function updateClassroomPanels() {
   if (screenBoard) {
     screenBoard.setAttribute('width', screenW.toFixed(2));
     screenBoard.setAttribute('height', screenH.toFixed(2));
-    if (screenBoard.object3D) screenBoard.object3D.renderOrder = 2;
+    if (screenBoard.object3D) { screenBoard.object3D.renderOrder = 2; screenBoard.object3D.traverse(function(c){ if(c.material) c.material.depthTest = true; }); }
     if (screenBack) {
       screenBack.setAttribute('width', (screenW + 0.16).toFixed(2));
-      screenBack.setAttribute('height', (screenH + 0.15).toFixed(2));
-      if (screenBack.object3D) screenBack.object3D.renderOrder = 1;
+      screenBack.setAttribute('height', (screenH + 0.16).toFixed(2));
+      if (screenBack.object3D) { screenBack.object3D.renderOrder = 1; screenBack.object3D.traverse(function(c){ if(c.material) c.material.depthTest = true; }); }
     }
-    console.log('[SCREEN] pos=' + screen.pos.map(function(v){ return v.toFixed(2); }).join(',') + ' az=' + screen.azimuth.toFixed(2) + '° w=' + screenW.toFixed(2) + 'm h=' + screenH.toFixed(2) + 'm');
+    console.log('[SCREEN] pos=' + screen.pos.map(function(v){ return v.toFixed(2); }).join(',') + ' az=' + screen.azimuth.toFixed(2) + '° w=' + screenW.toFixed(2) + 'm h=' + screenH.toFixed(2) + 'm (fit=' + SCENE_CONFIG.screenFit + ')');
   }
 
-  // 2. WHITEBOARD panel on left whiteboard: x 129–248, y 149–249 (center: px 188.5, py 199.0)
-  var dTheta_wb = ((248 - 129) / 2576) * 2 * Math.PI;
-  var wbW = 2 * r_panel * Math.sin(dTheta_wb / 2);
-  var wbH = ((249 - 149) / 431) * cylinderHeight;
-  var wb = pixelToWorld(188.5, 199.0, r_panel);
+  // 2. WHITEBOARD panel on left whiteboard (panorama px x 130–248, y 148–252, center: px 189.0, py 200.0)
+  // Configured 7.17 x 6.34 m at r=25
+  var dTheta_wb = ((248 - 130) / 2576) * 2 * Math.PI;
+  var wbW = (SCENE_CONFIG.classroom && SCENE_CONFIG.classroom.whiteboardWidth) || (2 * r_panel * Math.sin(dTheta_wb / 2));
+  var wbH = (SCENE_CONFIG.classroom && SCENE_CONFIG.classroom.whiteboardHeight) || (((252 - 148) / 431) * cylinderHeight);
+  var wb = pixelToWorld(189.0, 200.0, r_panel);
 
   var wbCont = document.getElementById('whiteboard-container');
   var wbPlane = document.getElementById('wb-plane');
@@ -1426,11 +1852,11 @@ function updateClassroomPanels() {
   if (wbPlane) {
     wbPlane.setAttribute('width', wbW.toFixed(2));
     wbPlane.setAttribute('height', wbH.toFixed(2));
-    if (wbPlane.object3D) wbPlane.object3D.renderOrder = 2;
+    if (wbPlane.object3D) { wbPlane.object3D.renderOrder = 2; wbPlane.object3D.traverse(function(c){ if(c.material) c.material.depthTest = true; }); }
     if (wbBack) {
       wbBack.setAttribute('width', (wbW + 0.16).toFixed(2));
-      wbBack.setAttribute('height', (wbH + 0.15).toFixed(2));
-      if (wbBack.object3D) wbBack.object3D.renderOrder = 1;
+      wbBack.setAttribute('height', (wbH + 0.16).toFixed(2));
+      if (wbBack.object3D) { wbBack.object3D.renderOrder = 1; wbBack.object3D.traverse(function(c){ if(c.material) c.material.depthTest = true; }); }
     }
     console.log('[WHITEBOARD] pos=' + wb.pos.map(function(v){ return v.toFixed(2); }).join(',') + ' az=' + wb.azimuth.toFixed(2) + '° w=' + wbW.toFixed(2) + 'm h=' + wbH.toFixed(2) + 'm');
   }
@@ -1470,21 +1896,84 @@ window.addEventListener('load', function(){
   setTimeout(updateClassroomPanels, 300);
   setTimeout(updateClassroomPanels, 1000);
 
+  // Set renderer pixel ratio for 2D clarity (max 2 to avoid perf issues)
+  var sceneForPR = document.querySelector('a-scene');
+  if (sceneForPR && sceneForPR.renderer) {
+    var pr = Math.min(window.devicePixelRatio || 1, 2);
+    sceneForPR.renderer.setPixelRatio(pr);
+    console.log('[RENDER-QUALITY] pixelRatio set to ' + pr + ' (devicePixelRatio=' + (window.devicePixelRatio || 1) + ')');
+  }
+
+  logScreenBoardMetrics('SCENE_LOAD');
+  logWhiteboardMetrics('SCENE_LOAD');
+  setTimeout(function() {
+    logScreenBoardMetrics('SCENE_READY');
+    logWhiteboardMetrics('SCENE_READY');
+  }, 1200);
+
   initVRButtonCanvases();
   setTimeout(initVRButtonCanvases, 400);
   setTimeout(refreshWb, 800);
-  setTimeout(fixScreen, 900);
-  setTimeout(fixScreen, 2200);
+  setTimeout(updateClassroomPanels, 900);
+  setTimeout(updateClassroomPanels, 2200);
 
   var scene = document.querySelector('a-scene');
   if (scene) {
     scene.addEventListener('enter-vr', function() {
-      setTimeout(fixScreen, 300);
+      setTimeout(updateClassroomPanels, 300);
       enableStereoscopicView(scene);
     });
     scene.addEventListener('exit-vr', function() {
       disableStereoscopicView(scene);
     });
+  }
+
+  // ── Automated Test Runner (triggers when URL has ?test=1 or ?autotest=1) ──
+  if (window.location.search.includes('test=1') || window.location.search.includes('autotest=1')) {
+    setTimeout(function() {
+      console.log('[AUTOTEST] Starting automated test sequence...');
+
+      // 1. Check vr-hud-console entity
+      var hud = document.getElementById('vr-hud-console');
+      console.log('[AUTOTEST] HUD parent:', hud ? hud.parentElement.tagName : 'null',
+                  '| pos:', hud ? hud.getAttribute('position') : 'null',
+                  '| rot:', hud ? hud.getAttribute('rotation') : 'null',
+                  '| scale:', hud ? hud.getAttribute('scale') : 'null');
+
+      // 2. Test button events: mouseenter, fusing, click per button
+      ['mic', 'hand', 'screen', 'leave'].forEach(function(act) {
+        var btn = document.getElementById('vr-btn-' + act);
+        if (btn) {
+          btn.emit('mouseenter');
+          btn.emit('fusing');
+          btn.emit('click');
+        }
+      });
+
+      // 3. Test screen share: landscape
+      setTimeout(function() {
+        console.log('[AUTOTEST] Testing testShare(landscape)...');
+        window.testShare('landscape');
+        setTimeout(function() {
+          // 4. Test screen share: portrait
+          console.log('[AUTOTEST] Testing testShare(portrait)...');
+          window.testShare('portrait');
+          setTimeout(function() {
+            // 5. Test screen share: square
+            console.log('[AUTOTEST] Testing testShare(square)...');
+            window.testShare('square');
+            setTimeout(function() {
+              // 6. Test whiteboard
+              var wb = document.getElementById('wb-plane');
+              console.log('[AUTOTEST] Whiteboard widthAttr=' + (wb ? wb.getAttribute('width') : 'null') +
+                          ' heightAttr=' + (wb ? wb.getAttribute('height') : 'null') +
+                          ' material=' + (wb ? wb.getAttribute('material') : 'null'));
+              console.log('[AUTOTEST] ALL TESTS COMPLETE');
+            }, 800);
+          }, 800);
+        }, 800);
+      }, 500);
+    }, 1600);
   }
 });
 </script>

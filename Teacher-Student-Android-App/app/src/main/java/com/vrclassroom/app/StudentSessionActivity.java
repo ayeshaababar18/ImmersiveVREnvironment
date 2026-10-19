@@ -11,6 +11,8 @@ import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.widget.Toast;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 
 import androidx.webkit.WebViewAssetLoader;
 
@@ -199,6 +201,11 @@ public class StudentSessionActivity extends AppCompatActivity {
         
         webView.addJavascriptInterface(new WebAppInterface(), "AndroidBridge");
         
+        // Enable focus for Bluetooth controller key/motion events
+        webView.setFocusable(true);
+        webView.setFocusableInTouchMode(true);
+        webView.requestFocus();
+        
         // Ensure OS-level RECORD_AUDIO permission is verified before loading the WebView URL
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, 1234);
@@ -315,26 +322,47 @@ public class StudentSessionActivity extends AppCompatActivity {
     }
 
     @Override
-    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+    public boolean dispatchKeyEvent(KeyEvent event) {
         int action = event.getAction();
         int keyCode = event.getKeyCode();
-        if (action == android.view.KeyEvent.ACTION_DOWN) {
-            if (keyCode == android.view.KeyEvent.KEYCODE_BUTTON_A ||
-                keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
-                keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
-                keyCode == android.view.KeyEvent.KEYCODE_SPACE ||
-                keyCode == android.view.KeyEvent.KEYCODE_BUTTON_X ||
-                keyCode == android.view.KeyEvent.KEYCODE_BUTTON_Y ||
-                keyCode == android.view.KeyEvent.KEYCODE_BUTTON_B ||
-                keyCode == android.view.KeyEvent.KEYCODE_BUTTON_START ||
-                keyCode == android.view.KeyEvent.KEYCODE_BUTTON_R1 ||
-                keyCode == android.view.KeyEvent.KEYCODE_BUTTON_L1) {
-                if (webView != null) {
-                    webView.evaluateJavascript("if(window.triggerVRClick) window.triggerVRClick();", null);
-                    return true;
-                }
-            }
+        boolean isDown = (action == KeyEvent.ACTION_DOWN);
+        // Forward all key events to JavaScript onNativeKey(code, isDown)
+        if (webView != null) {
+            String js = "if(window.onNativeKey) window.onNativeKey(" + keyCode + "," + isDown + ");";
+            webView.evaluateJavascript(js, null);
+        }
+        // Consume VR-relevant keys so they don't leave the activity
+        switch (keyCode) {
+            case KeyEvent.KEYCODE_BUTTON_A:
+            case KeyEvent.KEYCODE_BUTTON_B:
+            case KeyEvent.KEYCODE_BUTTON_X:
+            case KeyEvent.KEYCODE_BUTTON_Y:
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+            case KeyEvent.KEYCODE_SPACE:
+            case KeyEvent.KEYCODE_BUTTON_START:
+            case KeyEvent.KEYCODE_BUTTON_SELECT:
+            case KeyEvent.KEYCODE_BUTTON_R1:
+            case KeyEvent.KEYCODE_BUTTON_L1:
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+            case KeyEvent.KEYCODE_HEADSETHOOK:
+                return true;
         }
         return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    public boolean onGenericMotionEvent(MotionEvent event) {
+        if (webView != null && (event.getSource() & android.view.InputDevice.SOURCE_JOYSTICK) != 0) {
+            float x  = event.getAxisValue(MotionEvent.AXIS_X);
+            float y  = event.getAxisValue(MotionEvent.AXIS_Y);
+            float rx = event.getAxisValue(MotionEvent.AXIS_Z);
+            float ry = event.getAxisValue(MotionEvent.AXIS_RZ);
+            String js = "if(window.onNativeAxis) window.onNativeAxis(" + x + "," + y + "," + rx + "," + ry + ");";
+            webView.evaluateJavascript(js, null);
+            return true;
+        }
+        return super.onGenericMotionEvent(event);
     }
 }
