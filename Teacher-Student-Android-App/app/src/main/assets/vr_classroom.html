@@ -205,7 +205,7 @@
         var capRadius = data.radius * 1.015;
 
         // Bottom floor cap: edge sampled #817b6c -> darker neutral pole #2e2a24
-        var floorTex = createCapGradientTexture('#817b6c', '#2e2a24');
+        var floorTex = createCapGradientTexture('#817b6c', '#4b453a');
         var capFloorGeo = new THREE.CircleGeometry(capRadius, hSegs);
         var capFloorMat = new THREE.MeshBasicMaterial({ map: floorTex, side: THREE.DoubleSide, fog: false });
         var capFloor = new THREE.Mesh(capFloorGeo, capFloorMat);
@@ -217,7 +217,7 @@
         el.object3D.add(capFloor);
 
         // Top ceiling cap: edge sampled #93826a -> darker neutral pole #362f27
-        var ceilTex = createCapGradientTexture('#93826a', '#362f27');
+        var ceilTex = createCapGradientTexture('#93826a', '#5e5340');
         var capCeilGeo = new THREE.CircleGeometry(capRadius, hSegs);
         var capCeilMat = new THREE.MeshBasicMaterial({ map: ceilTex, side: THREE.DoubleSide, fog: false });
         var capCeil = new THREE.Mesh(capCeilGeo, capCeilMat);
@@ -478,6 +478,7 @@
 <audio id="teacher-audio" autoplay playsinline webkit-playsinline style="display:none;"></audio>
 
 <a-scene antialias="true" background="color:#0a0e27" vr-mode-ui="enabled:true" renderer="colorManagement:true;physicallyCorrectLights:true;maxCanvasWidth:-1;maxCanvasHeight:-1">
+    <a-sky id="vr-sky" src="PXL_20261012_075532543.PANO.jpg" rotation="0 0 0"></a-sky>
   <!-- 360 photosphere to wrap camera environment and eliminate vertical FOV padding -->
   <!-- Photosphere sky removed so blended cylinder caps render seamlessly -->
 
@@ -538,9 +539,25 @@
     </a-camera>
 
     <!-- VR Controller Raycast & Physical Trigger Support (<a-entity laser-controls raycaster="objects: .clickable">) -->
-    <a-entity id="laserControls" laser-controls raycaster="objects: .clickable; far: 30"></a-entity>
-    <a-entity id="leftHand" laser-controls="hand: left" raycaster="objects: .clickable; far: 30"></a-entity>
-    <a-entity id="rightHand" laser-controls="hand: right" raycaster="objects: .clickable; far: 30"></a-entity>
+    <a-entity id="laserControls" laser-controls raycaster="objects: .clickable; far: 30" line="color: #fff; opacity: 0.8"></a-entity>
+    <a-entity id="leftHand" laser-controls="hand: left" raycaster="objects: .clickable; far: 30" line="color: #fff; opacity: 0.8"></a-entity>
+    <a-entity id="rightHand" laser-controls="hand: right" raycaster="objects: .clickable; far: 30" line="color: #fff; opacity: 0.8"></a-entity>
+    <script>
+      // Controller trigger support: emit click on intersected .clickable elements
+      function addTriggerListener(id) {
+        var ctrl = document.getElementById(id);
+        if (!ctrl) return;
+        ctrl.addEventListener('triggerdown', function (evt) {
+          var intersectedEl = evt.detail && evt.detail.intersection && evt.detail.intersection.object && evt.detail.intersection.object.el;
+          if (intersectedEl && intersectedEl.classList && intersectedEl.classList.contains('clickable')) {
+            intersectedEl.emit('click');
+            console.log('[VR-CONTROLLER] Trigger click on', intersectedEl.id);
+          }
+        });
+      }
+      addTriggerListener('leftHand');
+      addTriggerListener('rightHand');
+    </script>
   </a-entity>
 
   <!-- World-fixed Classroom Controls Bar: 3m ahead of camera, 1.2m below eye level (y=0.45), tilted ~22° toward user -->

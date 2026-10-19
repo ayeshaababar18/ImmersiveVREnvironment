@@ -1,0 +1,229 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Verify the 360 sky **texture actually loads** (log/await": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724931300
+      }
+    ],
+    "1.2 Gate VR entry until the sky texture is loaded (no void during swap).": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724931467
+      }
+    ],
+    "1.3 **Enable the sky in VR mode:** set unlit `shader: flat`,": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724931780
+      }
+    ],
+    "1.4 **Check LOD / culling:** confirm sky radius sits inside the camera": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724931974
+      }
+    ],
+    "1.5 Verify on device: environment visible, no black void, both eyes.": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724932107
+      }
+    ],
+    "2.1 **Increase button size to ~0.7–1.0 units** at HUD distance; match the": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724932329
+      }
+    ],
+    "2.2 Centralize button sizing/styling so all HUD controls are consistent.": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724932730
+      }
+    ],
+    "2.3 Add visible hover/focus state (blue palette) and gaze dwell ring.": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724932829
+      }
+    ],
+    "2.4 **Test gaze responsiveness:** fuse/dwell reliably triggers each button.": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724932948
+      }
+    ],
+    "2.5 **Test remote responsiveness:** Bluetooth remote/gamepad `select`": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724933080
+      }
+    ],
+    "3.1 **Debug Firebase `child_added`:** confirm the correct ref/path and that": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724933217
+      }
+    ],
+    "3.2 Initialize the whiteboard **canvas with a white/light background** (empty board is not black).": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724933809
+      }
+    ],
+    "3.3 **Render strokes to the canvas** incrementally via `applyStroke`.": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724934039
+      }
+    ],
+    "3.4 **Force `needsUpdate`** on the texture each frame a stroke is applied": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724934314
+      }
+    ],
+    "3.5 Set whiteboard material to `shader: flat` so it is not shaded to black.": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724934573
+      }
+    ],
+    "3.6 Rebuild full board state on join/reconnect via one-time `value` read.": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724934798
+      }
+    ],
+    "4.1 Define color tokens (CSS vars + JS constants): indigo `#6366f1`,": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724935390
+      }
+    ],
+    "4.2 **Apply blue/gray/white scheme** across HUD, overlays, and teacher dashboard.": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724935538
+      }
+    ],
+    "4.3 **Fix typography:** consistent, in-headset-legible type ramp and weights.": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724935712
+      }
+    ],
+    "4.4 **Add hand-raise notifications** (student request + teacher ack toast).": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724936011
+      }
+    ],
+    "4.5 Add a connection/status indicator styled with the tokens.": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724936296
+      }
+    ],
+    "5.1 Introduce a `ConnectionManager` owning audio, screen-share, and Firebase state.": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724936447
+      }
+    ],
+    "5.2 **Implement exponential backoff** reconnect (base 1 s, ×2, cap 30 s, ±20% jitter).": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724936550
+      }
+    ],
+    "5.3 **Silent auto-reconnect:** background retries; non-blocking \"Reconnecting…\" toast.": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724936711
+      }
+    ],
+    "5.4 On reconnect, resubscribe listeners, replay missed whiteboard strokes, resume media.": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724936854
+      }
+    ],
+    "5.5 **Show status UI** (blue=connected/info, red=error) + manual retry after cap sustained.": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724937386
+      }
+    ],
+    "6.1 **60 FPS check** in stereoscopic mode on target hardware.": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724937483
+      }
+    ],
+    "6.2 **3 s load-time** check (scene interactive within 3 s, warm connection).": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724937597
+      }
+    ],
+    "6.3 **< 500 ms latency** check for whiteboard and screen-share updates.": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724937765
+      }
+    ],
+    "6.4 **Real Cardboard device** pass: validate B1/B2/B3 fixes end to end.": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724937884
+      }
+    ],
+    "6.5 Fault-injection: drop network and confirm silent auto-reconnect + resync.": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724938052
+      }
+    ],
+    "6.6 Walk the Success Criteria in `requirements.md` §5 and tick each item.": [
+      {
+        "executionId": "e49e271e-70c1-4b9a-810b-e974f2f0f274",
+        "chatSessionId": "sess_589a4441-bcfc-4863-94ea-d9f54f2e473d",
+        "timestamp": 1791724938648
+      }
+    ]
+  }
+}

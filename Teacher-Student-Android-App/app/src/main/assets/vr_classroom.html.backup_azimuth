@@ -1,0 +1,1277 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>VR Classroom</title>
+  <script src="webxr-polyfill.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/webxr-polyfill@latest/build/webxr-polyfill.min.js';"></script>
+  <script>
+    if (typeof WebXRPolyfill !== 'undefined') {
+      try {
+        window._poly = new WebXRPolyfill({ cardboard: true });
+        console.log('WebXRPolyfill initialized for Cardboard stereoscopic VR');
+      } catch(e) { console.warn('WebXRPolyfill init warning:', e); }
+    }
+  </script>
+  <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+  <script src="https://alpha.jitsi.net/libs/lib-jitsi-meet.min.js"></script>
+  <script src="https://alpha.jitsi.net/config.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+  <!-- Custom A-Frame component to force THREE.VideoTexture binding for dynamic WebRTC streams -->
+  <script>
+    AFRAME.registerComponent('webrtc-video', {
+      schema: { src: { type: 'selector' } },
+      init: function () {
+        this.videoTexture = null;
+        this.mesh = null;
+      },
+      resetTexture: function () {
+        if (this.videoTexture) {
+          try { this.videoTexture.dispose(); } catch(e){}
+          this.videoTexture = null;
+        }
+      },
+      tick: function () {
+        var vid = this.data.src || document.getElementById('teacher-video');
+        if (!vid) return;
+
+        var hasData = (vid.readyState >= 2) || (vid.currentTime > 0 && !vid.paused);
+        if (hasData) {
+          if (!this.mesh) {
+            this.mesh = this.el.getObject3D('mesh');
+          }
+          if (this.mesh && this.mesh.material) {
+            if (!this.videoTexture) {
+              var THREE = AFRAME.THREE || window.THREE;
+              this.videoTexture = new THREE.VideoTexture(vid);
+              this.videoTexture.minFilter = THREE.LinearFilter;
+              this.videoTexture.magFilter = THREE.LinearFilter;
+              this.videoTexture.format = THREE.RGBAFormat;
+              this.videoTexture.generateMipmaps = false;
+              this.mesh.material.map = this.videoTexture;
+              this.mesh.material.color.set(0xffffff);
+              this.mesh.material.needsUpdate = true;
+              var wt = document.getElementById('wait-text');
+              if (wt) wt.setAttribute('visible', 'false');
+            }
+
+            // CRITICAL FOR WEBVIEW: Force WebGL to update the texture every frame
+            if (this.videoTexture) {
+              this.videoTexture.needsUpdate = true;
+            }
+            this.mesh.material.needsUpdate = true;
+          }
+        }
+      }
+    });
+
+    // PANORAMA CYLINDER: 6:1 partial-vertical panorama on inward-facing cylinder
+    AFRAME.registerComponent('panorama-cylinder', {
+      schema: {
+        horizontalFOV: { type: 'number', default: 360 },
+        verticalFOV: { type: 'number', default: 100 },
+        yawOffset: { type: 'number', default: 0 },
+        radius: { type: 'number', default: 25 },
+        src: { type: 'string', default: '' },
+        roll: { type: 'number', default: 0 }
+      },
+      init: function() {
+        var el = this.el;
+        var data = this.data;
+        var THREE = AFRAME.THREE;
+        var hSegs = Math.max(32, Math.ceil(data.horizontalFOV / 360 * 128));
+        var vSegs = Math.max(16, Math.ceil(data.verticalFOV / 180 * 32));
+        var geom = new THREE.CylinderGeometry(data.radius, data.radius, data.radius * 2, hSegs, vSegs, true);
+        var mat = new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, wireframe: false });
+        if (data.src) {
+          var loader = new THREE.TextureLoader();
+          loader.load(data.src, function(tex) {
+            tex.magFilter = THREE.LinearFilter;
+            tex.minFilter = THREE.LinearFilter;
+            mat.map = tex;
+            mat.needsUpdate = true;
+            console.log('[PANORAMA] Texture loaded:', data.src);
+          });
+        }
+        var mesh = new THREE.Mesh(geom, mat);
+        mesh.frustumCulled = false;
+        el.setObject3D('mesh', mesh);
+        console.log('[PANORAMA] Cylinder created');
+      },
+      update: function() {
+        var mesh = this.el.getObject3D('mesh');
+        if (!mesh) return;
+        var yaw = THREE.MathUtils.degToRad(this.data.yawOffset);
+        mesh.rotation.y = yaw;
+      }
+    });
+
+    // Component to handle VR button gaze clicks & fusing reliably
+    AFRAME.registerComponent('vr-btn-click', {
+      schema: { action: {type: 'string'} },
+      init: function () {
+        var self = this;
+        var el = this.el;
+        var lastTrigger = 0;
+
+        function doAction(evt) {
+          if (evt && evt.stopPropagation) evt.stopPropagation();
+          var now = Date.now();
+          if (now - lastTrigger < 500) return; // Prevent double firing
+          lastTrigger = now;
+
+          el.setAttribute('scale', '0.88 0.88 0.88');
+          setTimeout(function() { el.setAttribute('scale', '1 1 1'); }, 150);
+
+          var act = self.data.action;
+          if (act === 'mic') toggleMute();
+          else if (act === 'hand') toggleHand();
+          else if (act === 'screen') fixScreen();
+          else if (act === 'leave') endClass();
+        }
+
+        el.addEventListener('mouseenter', function() {
+          el.setAttribute('scale', '1.08 1.08 1.08');
+        });
+        el.addEventListener('mouseleave', function() {
+          el.setAttribute('scale', '1 1 1');
+        });
+        el.addEventListener('fusing', function() {
+          el.setAttribute('scale', '1.14 1.14 1.14');
+        });
+        el.addEventListener('click', doAction);
+
+        // Ensure all child planes and texts forward clicks
+        setTimeout(function() {
+          var children = el.querySelectorAll('*');
+          for (var i = 0; i < children.length; i++) {
+            var c = children[i];
+            c.classList.add('clickable');
+            c.addEventListener('click', function(e) {
+              if (e && e.stopPropagation) e.stopPropagation();
+              doAction(e);
+            });
+          }
+        }, 200);
+      }
+    });
+  </script>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body,html{width:100%;height:100%;overflow:hidden;font-family:'Inter',sans-serif;background:#000}
+    
+    #startup-overlay{
+      position:fixed;inset:0;background:linear-gradient(135deg,#0f172a,#1e1b4b);
+      z-index:99999;display:none;flex-direction:column;
+      justify-content:center;align-items:center;gap:22px;text-align:center;padding:24px;
+    }
+    .logo{font-size:60px;filter:drop-shadow(0 0 20px rgba(99,102,241,.7))}
+    #startup-overlay h1{color:#fff;font-size:28px;font-weight:700}
+    #startup-overlay p{color:#94a3b8;font-size:14px;line-height:1.6;max-width:300px}
+    .join-btn{
+      background:linear-gradient(135deg,#6366f1,#3b82f6);color:#fff;border:none;
+      padding:16px 52px;border-radius:99px;font-size:18px;font-weight:700;
+      cursor:pointer;font-family:'Inter';box-shadow:0 8px 32px rgba(99,102,241,.5);
+    }
+    .join-btn:active{transform:scale(0.95)}
+    #overlay-status{color:#818cf8;font-size:13px}
+
+    /* Regular (non-VR) HUD Info */
+    .hud-info{
+      position:absolute;top:16px;left:16px;z-index:1000;
+      background:rgba(9,14,29,.88);backdrop-filter:blur(16px);
+      border:1px solid rgba(255,255,255,.1);padding:14px 18px;border-radius:16px;
+      color:#fff;pointer-events:auto;box-shadow:0 16px 40px rgba(0,0,0,.5);
+      display:block;min-width:190px;
+    }
+    .hud-info h2{margin:0 0 10px;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
+    .live-dot{width:8px;height:8px;background:#22c55e;border-radius:50%;animation:pulse 2s infinite}
+    .irow{display:flex;align-items:center;gap:7px;margin:5px 0;font-size:12px;color:#cbd5e1;font-weight:500}
+    .irow.hl{background:rgba(59,130,246,.15);padding:5px 8px;border-radius:8px;color:#60a5fa;margin-top:6px;border:1px solid rgba(59,130,246,.3)}
+    #status-text{color:#4ade80;font-weight:700;text-transform:uppercase;font-size:10px;letter-spacing:.5px}
+
+    /* 2D HUD Controls Ã¢â‚¬â€ Always visible on screen */
+    .hud-controls{
+      position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:9999;
+      background:rgba(9,14,29,.92);backdrop-filter:blur(16px);
+      border:1px solid rgba(255,255,255,.15);padding:10px 20px;border-radius:99px;
+      display:flex !important;align-items:center;gap:14px;box-shadow:0 20px 50px rgba(0,0,0,.7);
+    }
+    .hbtn{
+      width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,.15);
+      background:rgba(255,255,255,.08);color:#fff;display:flex;align-items:center;justify-content:center;
+      cursor:pointer;transition:all .2s;outline:none;
+    }
+    .hbtn:active{transform:scale(.9)}
+    .hbtn.on{background:#22c55e;border-color:#4ade80;box-shadow:0 4px 16px rgba(34,197,94,.5)}
+    .hbtn.hand-on{background:#f59e0b;border-color:#fbbf24;box-shadow:0 4px 16px rgba(245,158,11,.5)}
+    .hbtn.screen-fixed{background:#0284c7;border-color:#38bdf8;box-shadow:0 4px 16px rgba(2,132,199,.5)}
+    .hbtn.muted{background:rgba(239,68,68,.9);border-color:rgba(239,68,68,1);box-shadow:0 4px 16px rgba(239,68,68,.5)}
+    .hbtn.end{width:56px;border-radius:28px;background:#ef4444;border-color:#f87171}
+    @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(1.35)}}
+  </style>
+</head>
+<body>
+
+<div id="startup-overlay">
+  <div class="logo">Ã°Å¸ÂÂ«</div>
+  <h1>VR Classroom</h1>
+  <p>Connecting to live class...</p>
+  <button class="join-btn" id="join-btn" onclick="onJoinTap(true)">Enter Class</button>
+  <p id="overlay-status"></p>
+</div>
+
+<div class="hud-info" id="hud-info">
+  <h2><div class="live-dot"></div>VR Classroom</h2>
+  <div class="irow"><span id="room-label">Room: Ã¢â‚¬â€</span></div>
+  <div class="irow"><span id="status-text">CONNECTING</span></div>
+  <div class="irow hl"><span id="users-label">Users: 1</span></div>
+</div>
+
+<!-- 2D HUD Floating Control Bar with All 5 Essential Buttons -->
+<div class="hud-controls" id="hud-controls">
+  <button class="hbtn muted" id="btn-mic" onclick="toggleMute()" title="Toggle Microphone">
+    <svg id="mic-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23" stroke="#fff"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+  </button>
+  <button class="hbtn" id="btn-hand" onclick="toggleHand()" title="Raise / Lower Hand">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v1.5"/><path d="M14 7.5V5a2 2 0 0 0-4 0v2"/><path d="M10 7V3a2 2 0 0 0-4 0v8.5"/><path d="M6 11.5V10a2 2 0 0 0-4 0v6.2A7 7 0 0 0 9 23h2.3a7 7 0 0 0 5-2.2L20 17l-2-2-4 2"/></svg>
+  </button>
+  <button class="hbtn screen-fixed" id="btn-screen" onclick="fixScreen()" title="Center / Fix View on Student">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
+  </button>
+  <button class="hbtn" id="btn-vr" onclick="toggleVR()" title="Toggle VR Cardboard Mode">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 13.5v-3C22 7.46 17.52 3 12 3S2 7.46 2 10.5v3c0 2.21 1.79 4 4 4h1.5c1.1 0 2-.9 2-2v-1c0-1.1.9-2 2-2h1c1.1 0 2 .9 2 2v1c0 1.1.9 2 2 2H18c2.21 0 4-1.79 4-4Z"/></svg>
+  </button>
+  <button class="hbtn end" onclick="endClass()" title="Leave Class">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="22" y1="2" x2="2" y2="22"/></svg>
+  </button>
+</div>
+
+<!-- Center alignment notch for Google Cardboard / stereoscopic headsets -->
+<div id="vr-center-divider" style="display:none;position:fixed;top:0;left:50%;width:2px;height:100%;background:rgba(255,255,255,0.22);transform:translateX(-50%);z-index:9998;pointer-events:none;"></div>
+
+<!-- video and audio elements kept inside viewport with near-zero opacity to avoid Chromium frame decoding throttling -->
+<video id="teacher-video" autoplay muted playsinline webkit-playsinline crossorigin="anonymous" style="position:fixed;bottom:0;left:0;width:320px;height:180px;opacity:0.001;pointer-events:none;z-index:-999;"></video>
+<audio id="teacher-audio" autoplay playsinline webkit-playsinline style="display:none;"></audio>
+
+<a-scene antialias="true" background="color:#0a0e27" vr-mode-ui="enabled:true" renderer="colorManagement:true;physicallyCorrectLights:true">
+    <a-entity id="panorama-bg" panorama-cylinder="horizontalFOV: 360; verticalFOV: 60; yawOffset: -46.5; radius: 25; roll: 0; src: classroom_pano.jpg"></a-entity>
+  <a-assets timeout="30000">
+    <!-- removed classroom 3D model asset -->
+    <!-- Dedicated off-screen canvases kept valid for WebGL Three.js Texture uploads -->
+    <canvas id="wb-canvas" width="1200" height="800" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
+    <canvas id="cvs-btn-mic" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
+    <canvas id="cvs-btn-hand" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
+    <canvas id="cvs-btn-screen" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
+    <canvas id="cvs-btn-leave" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
+  </a-assets>
+
+  <!-- 3D Scanned Classroom Environment from yesterday -->
+  <!-- <a-entity id="classroom-model-entity" gltf-model="#classroom-model" scale="1 1 1" position="0 0 0" rotation="0 0 0" shadow="receive: true"></a-entity> -->
+
+  <a-light type="ambient" color="#ffffff" intensity="0.85"></a-light>
+  <a-light type="directional" position="2 4 3" color="#ffffff" intensity="0.6"></a-light>
+  <a-light type="directional" position="-2 3 -2" color="#93c5fd" intensity="0.25"></a-light>
+
+  <!-- ClassroomAnchor: 3m from camera, aligned to panorama whiteboard -->
+  <a-entity id="classroom-anchor" position="0 0 0" rotation="0 0 0">
+    <!-- Screen container: positioned at azimuth 0°, -5.6° elevation, on cylinder surface -->
+    <a-entity id="screen-container" position="0 -2.43 -24.9" rotation="0 0 0" scale="1 1 1">
+      <!-- Backing frame -->
+      <a-plane position="0 0 -0.05" width="10.1" height="9.2" material="shader: flat; color: #1e293b; opacity: 1; transparent: false; side: double; depthTest: true; renderOrder: 1" id="screen-backing"></a-plane>
+
+      <!-- Screen board with WebRTC (unlit, opaque, sRGB) -->
+      <a-plane id="screen-board" webrtc-video="src: #teacher-video"
+        position="0 0 0" width="10.1" height="9.2"
+        material="shader: flat; color: #111827; emissive: #000000; emissiveIntensity: 0; opacity: 1; transparent: false; side: double; depthTest: true; depthWrite: true; fog: false; toneMapped: false; sRGBEncoding: true; renderOrder: 2">
+        <a-text id="wait-text" value="Waiting for screen share..." align="center" position="0 0 0.05" width="11" color="#64748b" scale="0.9 0.9 0.9" z-index="10"></a-text>
+      </a-plane>
+
+      <!-- Screen label -->
+      <a-text value="TEACHER'S SCREEN" position="0 5.1 0.05" align="center" width="12" color="#3b82f6" letter-spacing="2" scale="1.0 1.0 1.0"></a-text>
+    </a-entity>
+
+    <!-- Whiteboard container: left board (azimuth -20.1°, -2.2° elevation) -->
+    <a-entity id="whiteboard-container" position="-8.63 -0.96 -23.47" rotation="0 20.1 0" scale="1 1 1">
+      <!-- Backing frame -->
+      <a-plane position="0 0 -0.05" width="7.0" height="6.2" material="shader: flat; color: #1e293b; opacity: 1; transparent: false; side: double; depthTest: true; renderOrder: 1"></a-plane>
+
+      <!-- Whiteboard canvas (initially semi-transparent so background shows; refreshWb will set proper opacity when content arrives) -->
+      <a-plane id="wb-plane" position="0 0 0" width="7.0" height="6.2" 
+        material="shader: flat; color: #ffffff; opacity: 0.25; transparent: true; side: double; depthTest: true; depthWrite: true; fog: false; toneMapped: false; renderOrder: 2"></a-plane>
+
+      <!-- Whiteboard label -->
+      <a-text value="WHITEBOARD" position="0 3.3 0.05" align="center" width="8" color="#3b82f6" letter-spacing="1" scale="0.85 0.85 0.85"></a-text>
+    </a-entity>
+  </a-entity>
+
+  <!-- Debug outlines (only visible if SCENE_CONFIG.debug === true) -->
+  <a-entity id="debug-outlines" visible="false">
+    <!-- Screen boundary (red outline) -->
+    <a-ring id="debug-screen" position="0 -4.24 -24.84" rotation="90 0 0" radiusInner="3.75" radiusOuter="3.9" material="color: red; wireframe: true; transparent: true" scale="2.06 2.06 1"></a-ring>
+
+    <!-- Whiteboard boundary (blue outline) -->
+    <a-ring id="debug-whiteboard" position="-8.60 -1.67 -23.38" rotation="90 0 11.88" radiusInner="2.50" radiusOuter="2.65" material="color: blue; wireframe: true; transparent: true" scale="2.30 2.30 1"></a-ring>
+  </a-entity>
+
+  <!-- Camera Rig with Non-Fusing Gaze Reticle for Bluetooth VR Controllers -->
+
+  <a-entity id="camera-rig" position="0 1.65 0" rotation="0 0 0">
+    <a-camera id="main-camera" near="0.05" far="500" look-controls wasd-controls="enabled:false">
+
+      <!-- HUD: scaled down and pushed to bottom of FOV Ã¢â‚¬â€ does not block the board -->
+      <a-entity id="vr-hud-console" position="0 -0.8 -2.5" scale="0.5 0.5 0.5" rotation="0 0 0">
+        <!-- Background panel -->
+        <a-plane position="0 0 -0.01" width="2.3" height="0.65" material="shader:flat; color:#0b1329; opacity:0.95"></a-plane>
+        <a-text value="CLASSROOM CONTROLS" position="0 0.25 0.01" align="center" width="2.8" color="#94a3b8" letter-spacing="2"></a-text>
+
+        <!-- Button 1: VR Mic Button -->
+        <a-plane id="vr-btn-mic" class="clickable" vr-btn-click="action: mic" position="-0.75 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#ef4444; opacity:0.95">
+          <a-plane id="vr-btn-mic-tex" class="clickable" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-mic"></a-plane>
+          <a-text id="vr-txt-mic" class="clickable" value="MIC: MUTED" align="center" position="0 -0.15 0.01" width="1.8" color="#ffffff"></a-text>
+        </a-plane>
+
+        <!-- Button 2: VR Raise Hand Button -->
+        <a-plane id="vr-btn-hand" class="clickable" vr-btn-click="action: hand" position="-0.25 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#1e293b; opacity:0.95">
+          <a-plane id="vr-btn-hand-tex" class="clickable" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-hand"></a-plane>
+          <a-text id="vr-txt-hand" class="clickable" value="RAISE HAND" align="center" position="0 -0.15 0.01" width="1.8" color="#93c5fd"></a-text>
+        </a-plane>
+
+        <!-- Button 3: VR Fix Screen Button -->
+        <a-plane id="vr-btn-screen" class="clickable" vr-btn-click="action: screen" position="0.25 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#0284c7; opacity:0.95">
+          <a-plane id="vr-btn-screen-tex" class="clickable" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-screen"></a-plane>
+          <a-text id="vr-txt-screen" class="clickable" value="FIX SCREEN" align="center" position="0 -0.15 0.01" width="1.8" color="#bae6fd"></a-text>
+        </a-plane>
+
+        <!-- Button 4: VR Leave Button -->
+        <a-plane id="vr-btn-leave" class="clickable" vr-btn-click="action: leave" position="0.75 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#dc2626; opacity:0.95">
+          <a-plane id="vr-btn-leave-tex" class="clickable" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-leave"></a-plane>
+          <a-text class="clickable" value="LEAVE" align="center" position="0 -0.15 0.01" width="1.8" color="#fca5a5"></a-text>
+        </a-plane>
+      </a-entity>
+
+      <!-- Standard A-Frame cursor for VR raycasting & gaze clicking -->
+      <a-cursor id="vr-cursor" raycaster="objects: .clickable" fuse="true" fuse-timeout="1200" color="#FFFFFF" material="shader: flat; opacity: 0.85"></a-cursor>
+    </a-camera>
+  </a-entity>
+
+</a-scene>
+
+<script>
+var jitsiConn = null;
+var jitsiRoom = null;
+var localAudio = null;
+var isMuted = true;
+var handRaised = false;
+var pendingCode = null;
+var videoTex = null;
+var videoTexInterval = null;
+var wbTexture = null;
+
+var SCENE_CONFIG = {
+  panorama: {
+    horizontalFOV: 360,
+    verticalFOV: 60,
+    yawOffset: -46.5,
+    radius: 25,
+    debug: false
+  },
+  panels: {
+    screen: { azimuth: 0, elevation: -5.6, width: 23.3, height: 20.9, roll: 0 },
+    whiteboard: { azimuth: -20.1, elevation: -2.2, width: 16.5, height: 14.5, roll: 0 }
+  },
+  classroom: {
+    anchorDistance: 24.95,
+    cameraElevation: 1.65
+  }
+};
+function updatePanoramaConfig(newConfig) {
+  if (newConfig.panorama) {
+    Object.assign(SCENE_CONFIG.panorama, newConfig.panorama);
+    var pano = document.getElementById('panorama-bg');
+    if (pano) {
+      Object.keys(newConfig.panorama).forEach(function(k) {
+        if (k === 'debug') return; // debug is not a panorama-cylinder attribute
+        pano.setAttribute('panorama-cylinder', k, newConfig.panorama[k]);
+      });
+    }
+    // Debug flag toggles the debug-outlines entity visibility
+    if (newConfig.panorama.debug !== undefined) {
+      var dbg = document.getElementById('debug-outlines');
+      if (dbg) dbg.setAttribute('visible', SCENE_CONFIG.panorama.debug);
+    }
+  }
+  // Panel position/size/roll updates at runtime
+  if (newConfig.panels) {
+    Object.keys(newConfig.panels).forEach(function(name) {
+      Object.assign(SCENE_CONFIG.panels[name] || (SCENE_CONFIG.panels[name] = {}), newConfig.panels[name]);
+      var p = SCENE_CONFIG.panels[name];
+      var containerId = (name === 'screen') ? 'screen-container' : (name === 'whiteboard') ? 'whiteboard-container' : (name + '-container');
+      var container = document.getElementById(containerId);
+      if (container && p) {
+        var radius = SCENE_CONFIG.panorama.radius - 0.05;
+        var az = THREE.MathUtils.degToRad(p.azimuth || 0);
+        var el = THREE.MathUtils.degToRad(p.elevation || 0);
+        // Cylinder surface position: azimuth 0 faces -Z
+        var x = radius * Math.sin(az);
+        var z = -radius * Math.cos(az);
+        var y = radius * Math.tan(el);
+        container.setAttribute('position', x.toFixed(2) + ' ' + y.toFixed(2) + ' ' + z.toFixed(2));
+        // Face the camera (yaw = azimuth), apply optional roll
+        container.setAttribute('rotation', (p.roll || 0) + ' ' + (-(p.azimuth || 0)) + ' 0');
+      }
+    });
+  }
+  if (newConfig.classroom && newConfig.classroom.anchorDistance !== undefined) {
+    var anchor = document.getElementById('classroom-anchor');
+    if (anchor) anchor.setAttribute('position', '0 0 -' + newConfig.classroom.anchorDistance);
+  }
+}
+function toggleDebugOutlines() {
+  SCENE_CONFIG.panorama.debug = !SCENE_CONFIG.panorama.debug;
+  var debugEl = document.getElementById('debug-outlines');
+  if (debugEl) {
+    debugEl.setAttribute('visible', SCENE_CONFIG.panorama.debug);
+  }
+  console.log('[DEBUG] Outlines:', SCENE_CONFIG.panorama.debug ? 'ON' : 'OFF');
+}
+// Ã¢â€â‚¬Ã¢â€â‚¬ Firebase Whiteboard Sync Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+var fbCfg = {
+  apiKey:"AIzaSyD0gjJbKWJpi8UkNispGFHN3jnxZKKshxE",
+  databaseURL:"https://immersivevrclassroom-default-rtdb.firebaseio.com",
+  projectId:"immersivevrclassroom",
+  storageBucket:"immersivevrclassroom.firebasestorage.app"
+};
+if (!firebase.apps.length) firebase.initializeApp(fbCfg);
+var db = firebase.database();
+var wbCvs = document.getElementById('wb-canvas');
+var wbCtx = wbCvs.getContext('2d');
+wbCtx.fillStyle = '#ffffff';
+wbCtx.fillRect(0, 0, wbCvs.width, wbCvs.height);
+
+function setupWhiteboard(code) {
+  if (!code) return;
+  var ref = db.ref('sessions/' + code + '/whiteboard/strokes');
+  ref.on('value', function(snapshot) {
+    wbCtx.fillStyle = '#ffffff';
+    wbCtx.fillRect(0, 0, wbCvs.width, wbCvs.height);
+    if (snapshot.exists()) {
+      snapshot.forEach(function(child) {
+        drawStroke(child.val());
+      });
+    }
+    refreshWb();
+  });
+}
+
+function drawStroke(s) {
+  if (!s || !s.points || s.points.length === 0) return;
+  wbCtx.beginPath();
+  wbCtx.strokeStyle = s.color || '#000000';
+  wbCtx.lineWidth = (s.size || 10) * (wbCvs.width / 800);
+  wbCtx.lineCap = 'round';
+  wbCtx.lineJoin = 'round';
+  wbCtx.moveTo(s.points[0].x * wbCvs.width, s.points[0].y * wbCvs.height);
+  for (var i = 1; i < s.points.length; i++) {
+    wbCtx.lineTo(s.points[i].x * wbCvs.width, s.points[i].y * wbCvs.height);
+  }
+  wbCtx.stroke();
+  wbCtx.closePath();
+}
+
+function refreshWb() {
+  var p = document.getElementById('wb-plane');
+  if (!p) return;
+  var mesh = p.getObject3D('mesh');
+  if (!mesh || !mesh.material) {
+    setTimeout(refreshWb, 100);
+    return;
+  }
+  var THREE = AFRAME.THREE || window.THREE;
+  if (!wbTexture && THREE) {
+    wbTexture = new THREE.CanvasTexture(wbCvs);
+    wbTexture.minFilter = THREE.LinearFilter;
+    wbTexture.magFilter = THREE.LinearFilter;
+    mesh.material.map = wbTexture;
+    mesh.material.color.set(0xffffff);
+  }
+  if (wbTexture) wbTexture.needsUpdate = true;
+  mesh.material.needsUpdate = true;
+}
+
+// Ã¢â€â‚¬Ã¢â€â‚¬ UI / Status helpers Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+function setStatus(s){
+  var el=document.getElementById('status-text'); if(el) el.innerText=s.toUpperCase();
+}
+function setUsers(n){
+  var el=document.getElementById('users-label'); if(el) el.innerText='Users: '+n;
+}
+
+function setupScreenShareListener(code) {
+  if (!code) return;
+  var ref = db.ref('sessions/' + code + '/screenShare');
+  ref.on('value', function(snapshot) {
+    var data = snapshot.val();
+    var isActive = data && data.active;
+    var waitText = document.getElementById('wait-text');
+    var screenBoard = document.getElementById('screen-board');
+    if (isActive) {
+      if (waitText && (!videoTex || !screenTrk)) {
+        waitText.setAttribute('value', 'Screen share is active');
+      }
+    } else {
+      if (!screenTrk && !camTrk) {
+        if (waitText) {
+          waitText.setAttribute('value', 'Waiting for screen share...');
+          waitText.setAttribute('visible', 'true');
+        }
+        if (screenBoard) screenBoard.setAttribute('material', 'color', '#111827');
+      }
+    }
+  });
+}
+
+// Ã¢â€â‚¬Ã¢â€â‚¬ Android calls this with the room code Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+function updateRoomCode(code) {
+  if (!code) return;
+  pendingCode = code;
+  var b=document.getElementById('join-btn');    if(b) b.innerText='Join Room '+code;
+  var o=document.getElementById('overlay-status'); if(o) o.innerText='Room '+code+' ready';
+  var rl=document.getElementById('room-label'); if(rl) rl.innerText='Room: '+code;
+
+  // Immediately setup real-time whiteboard & screen share listeners
+  setupWhiteboard(code);
+  setupScreenShareListener(code);
+
+  // Auto-join immediately so student is connected without waiting for extra tap
+  onJoinTap();
+}
+
+var userHasInteracted = true;
+var localAudioPending = false;
+
+function initLocalAudio(unmuteAfter) {
+  if (localAudio || localAudioPending) return;
+  localAudioPending = true;
+  console.log('[VR] Requesting local audio track for conference...');
+  JitsiMeetJS.createLocalTracks({ devices: ['audio'] }).then(function(tracks){
+    localAudioPending = false;
+    if (!tracks || tracks.length === 0) {
+      console.warn('[VR] No local audio tracks returned');
+      return;
+    }
+    localAudio = tracks[0];
+    console.log('[VR] Local audio track created successfully, adding to room...');
+    if (jitsiRoom) {
+      var addResult = jitsiRoom.addTrack(localAudio);
+      if (addResult && addResult.catch) {
+        addResult.catch(function(e){ console.error('[VR] addTrack failed:', e); });
+      }
+    }
+    if (unmuteAfter) {
+      isMuted = false;
+      localAudio.unmute().catch(function(){});
+    } else {
+      isMuted = true;
+      localAudio.mute().catch(function(){});
+    }
+    updateMicUI();
+  }).catch(function(e){
+    localAudioPending = false;
+    console.warn('[VR] createLocalTracks warning:', e && (e.message || e));
+  });
+}
+
+function onJoinTap(isUserClick){
+  if(!pendingCode) return;
+  document.getElementById('startup-overlay').style.display='none';
+  document.getElementById('room-label').innerText='Room: '+pendingCode;
+  connectJitsi(pendingCode);
+}
+
+// Ã¢â€â‚¬Ã¢â€â‚¬ Jitsi connection Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+function connectJitsi(code){
+  setStatus('CONNECTING');
+  try { JitsiMeetJS.init({ disableAudioLevels: true }); } catch(e){}
+  
+  var roomName = ('vrclassroom_' + code).toLowerCase();
+  console.log('[VR-JOIN] Room name lowercased:', roomName);
+  var cfg = window.config || {};
+  // Use official hosts without non-existent focus host (fixes conference join hang)
+  var hosts = (cfg.hosts && cfg.hosts.domain) ? Object.assign({}, cfg.hosts) : {
+    domain: 'alpha.jitsi.net',
+    muc: 'conference.alpha.jitsi.net'
+  };
+  delete hosts.focus;
+
+  function doConnect(serviceUrl, isFallback) {
+    var c = Object.assign({}, cfg, {
+      hosts: hosts,
+      serviceUrl: serviceUrl,
+      bosh: 'https://alpha.jitsi.net/http-bind?room=' + roomName,
+      websocket: 'wss://alpha.jitsi.net/xmpp-websocket?room=' + roomName
+    });
+
+    if (jitsiConn) {
+      try { jitsiConn.disconnect(); } catch(e){}
+      jitsiConn = null;
+    }
+
+    jitsiConn = new JitsiMeetJS.JitsiConnection(null, null, c);
+    console.log('[VR-JOIN] Jitsi connection created for room:', roomName);
+    jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_ESTABLISHED, function(){
+      console.log('[VR-JOIN] CONNECTION_ESTABLISHED via ' + serviceUrl);
+      console.log('[VR-JOIN] Hosts config:', hosts);
+      joinRoom(roomName);
+    });
+    jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_FAILED, function(e){
+      console.warn('[VR-JOIN] CONNECTION_FAILED on ' + serviceUrl, e);
+      if (!isFallback) {
+        console.log('Retrying connection via BOSH...');
+        doConnect('https://alpha.jitsi.net/http-bind?room=' + roomName, true);
+      } else {
+        setStatus('FAILED');
+      }
+    });
+    jitsiConn.connect();
+  }
+
+  doConnect('wss://alpha.jitsi.net/xmpp-websocket?room=' + roomName, false);
+}
+
+function joinRoom(roomName){
+  setStatus('JOINING');
+  var confOptions = Object.assign({}, window.config || {}, {
+    openBridgeChannel: true,
+    p2p: { enabled: true }
+  });
+  try {
+    console.log('[VR-JOIN] Attempting initJitsiConference with room:', roomName);
+    jitsiRoom = jitsiConn.initJitsiConference(roomName, confOptions);
+    console.log('[VR-JOIN] Conference object created successfully');
+  } catch(err) {
+    console.error('[VR-JOIN] initJitsiConference FAILED:', err.message || err);
+    setStatus('FAILED: ' + (err.message || err));
+    return;
+  }
+
+  jitsiRoom.on(JitsiMeetJS.events.conference.CONFERENCE_JOINED, function(){
+    setStatus('IN CLASS');
+    setUsers(jitsiRoom.getParticipantCount() + 1);
+    console.log('[VR-JOIN] CONFERENCE_JOINED, participant count:', jitsiRoom.getParticipantCount() + 1);
+    console.log('[VR-AUDIO] Initializing local audio track...');
+    initLocalAudio(!isMuted);
+  });
+
+  jitsiRoom.on(JitsiMeetJS.events.conference.CONFERENCE_FAILED, function(err){
+    console.error('Conference failed:', err);
+    setStatus('FAILED: ' + err);
+  });
+  jitsiRoom.on(JitsiMeetJS.events.conference.CONFERENCE_ERROR, function(err){
+    console.error('Conference error:', err);
+  });
+
+  jitsiRoom.on(JitsiMeetJS.events.conference.TRACK_ADDED,   handleRemoteTrack);
+  jitsiRoom.on(JitsiMeetJS.events.conference.TRACK_REMOVED, handleRemoteTrackRemoved);
+  jitsiRoom.on(JitsiMeetJS.events.conference.USER_JOINED,   function(){ setUsers(jitsiRoom.getParticipantCount()+1); });
+  jitsiRoom.on(JitsiMeetJS.events.conference.USER_LEFT,     function(){ setUsers(Math.max(1,jitsiRoom.getParticipantCount())); });
+  jitsiRoom.join();
+}
+
+// Ã¢â€â‚¬Ã¢â€â‚¬ Remote track handler (Audio & Video Screen Share) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+var screenTrk=null, camTrk=null;
+
+function handleRemoteTrack(track){
+  if(track.isLocal()) return;
+  if(track.getType()==='audio'){
+    console.log('[VR] Remote audio track received, attaching to teacher-audio element');
+    var a = document.getElementById('teacher-audio');
+    if (!a) {
+      a = document.createElement('audio');
+      a.id = 'teacher-audio';
+      a.autoplay = true;
+      a.setAttribute('playsinline', '');
+      a.setAttribute('webkit-playsinline', '');
+      document.body.appendChild(a);
+    }
+    track.attach(a);
+    var p = a.play();
+    if (p && p.catch) {
+      p.catch(function(e){ console.warn('[VR] Remote audio play() warning:', e); });
+    }
+    return;
+  }
+  if(track.getType()==='video'){
+    var vtype = track.getVideoType ? track.getVideoType() : 'camera';
+    console.log('[VR] Remote video track received. Type:', vtype);
+    if(vtype==='desktop') screenTrk=track; else camTrk=track;
+    var active = screenTrk || camTrk;
+    var vid = document.getElementById('teacher-video');
+    if (!vid) return;
+
+    try { if(screenTrk && active!==screenTrk) screenTrk.detach(vid); } catch(e){}
+    try { if(camTrk    && active!==camTrk)    camTrk.detach(vid);    } catch(e){}
+
+    vid.muted = true;
+    vid.defaultMuted = true;
+    active.attach(vid);
+
+    var playP = vid.play();
+    if (playP && playP.catch) {
+      playP.catch(function(e){
+        console.warn('[VR] vid.play() first attempt:', e);
+        setTimeout(function(){
+          vid.play().catch(function(e2){ console.warn('[VR] vid.play() retry:', e2); });
+        }, 300);
+      });
+    }
+
+    var sb = document.getElementById('screen-board');
+    if (sb && sb.components && sb.components['webrtc-video']) {
+      sb.components['webrtc-video'].resetTexture();
+    }
+  }
+}
+
+function handleRemoteTrackRemoved(track){
+  if(track.getType()==='video'){
+    if(track.getVideoType()==='desktop') screenTrk=null; else camTrk=null;
+    var vid = document.getElementById('teacher-video');
+    if (vid) {
+      try { track.detach(vid); } catch(e){}
+    }
+    if(!screenTrk && !camTrk){
+      var sb = document.getElementById('screen-board');
+      if (sb && sb.components && sb.components['webrtc-video']) {
+        sb.components['webrtc-video'].resetTexture();
+      }
+      var wt=document.getElementById('wait-text'); if(wt) wt.setAttribute('visible','true');
+    }
+  }
+}
+
+// Ã¢â€â‚¬Ã¢â€â‚¬ UI Actions & Canvas Button Renderers Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+function roundRect(ctx, x, y, w, h, r) {
+  if (w < 2 * r) r = w / 2;
+  if (h < 2 * r) r = h / 2;
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function refreshPlaneTexture(texPlaneId, cvsId) {
+  var el = document.getElementById(texPlaneId);
+  var cvs = document.getElementById(cvsId);
+  if (!el || !cvs) return;
+  var mesh = el.getObject3D('mesh');
+  if (mesh && mesh.material) {
+    var THREE = AFRAME.THREE || window.THREE;
+    if (!mesh.material.map && THREE) {
+      mesh.material.map = new THREE.CanvasTexture(cvs);
+      mesh.material.transparent = true;
+    }
+    if (mesh.material.map) {
+      mesh.material.map.needsUpdate = true;
+    }
+    mesh.material.needsUpdate = true;
+  }
+}
+
+function renderMicCanvas() {
+  var cvs = document.getElementById('cvs-btn-mic');
+  if (!cvs) return;
+  var ctx = cvs.getContext('2d');
+  ctx.clearRect(0, 0, 256, 256);
+
+  ctx.fillStyle = isMuted ? 'rgba(239, 68, 68, 0.95)' : 'rgba(34, 197, 94, 0.95)';
+  roundRect(ctx, 12, 12, 232, 232, 40);
+  ctx.fill();
+
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 8;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Mic body
+  roundRect(ctx, 114, 60, 28, 52, 14);
+  ctx.stroke();
+
+  // Mic stand arc
+  ctx.beginPath();
+  ctx.arc(128, 92, 28, 0, Math.PI);
+  ctx.stroke();
+
+  // Stem & Base
+  ctx.beginPath();
+  ctx.moveTo(128, 120); ctx.lineTo(128, 145);
+  ctx.moveTo(108, 145); ctx.lineTo(148, 145);
+  ctx.stroke();
+
+  if (isMuted) {
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(85, 55); ctx.lineTo(171, 155);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 26px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(isMuted ? 'MUTED' : 'ACTIVE', 128, 196);
+
+  ctx.font = '16px sans-serif';
+  ctx.fillText(isMuted ? 'Gaze to unmute' : 'Gaze to mute', 128, 226);
+
+  refreshPlaneTexture('vr-btn-mic-tex', 'cvs-btn-mic');
+}
+
+function renderHandCanvas() {
+  var cvs = document.getElementById('cvs-btn-hand');
+  if (!cvs) return;
+  var ctx = cvs.getContext('2d');
+  ctx.clearRect(0, 0, 256, 256);
+
+  ctx.fillStyle = handRaised ? 'rgba(245, 158, 11, 0.95)' : 'rgba(30, 41, 59, 0.95)';
+  roundRect(ctx, 12, 12, 232, 232, 40);
+  ctx.fill();
+
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 8;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Hand shape
+  ctx.beginPath();
+  ctx.moveTo(105, 130); ctx.lineTo(105, 96);
+  ctx.moveTo(116, 130); ctx.lineTo(116, 70);
+  ctx.moveTo(128, 130); ctx.lineTo(128, 62);
+  ctx.moveTo(140, 130); ctx.lineTo(140, 72);
+  ctx.moveTo(151, 130); ctx.lineTo(151, 88);
+  ctx.stroke();
+
+  roundRect(ctx, 106, 110, 44, 38, 10);
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 24px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(handRaised ? 'HAND UP' : 'RAISE HAND', 128, 196);
+
+  ctx.font = '16px sans-serif';
+  ctx.fillText(handRaised ? 'Gaze to lower' : 'Gaze to ask', 128, 226);
+
+  refreshPlaneTexture('vr-btn-hand-tex', 'cvs-btn-hand');
+}
+
+function renderFixScreenCanvas() {
+  var cvs = document.getElementById('cvs-btn-screen');
+  if (!cvs) return;
+  var ctx = cvs.getContext('2d');
+  ctx.clearRect(0, 0, 256, 256);
+
+  ctx.fillStyle = 'rgba(2, 132, 199, 0.95)';
+  roundRect(ctx, 12, 12, 232, 232, 40);
+  ctx.fill();
+
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 8;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Crosshair / Monitor
+  roundRect(ctx, 95, 68, 66, 46, 8);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(128, 114); ctx.lineTo(128, 134);
+  ctx.moveTo(112, 134); ctx.lineTo(144, 134);
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 24px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('FIX SCREEN', 128, 196);
+
+  ctx.font = '16px sans-serif';
+  ctx.fillText('Center view', 128, 226);
+
+  refreshPlaneTexture('vr-btn-screen-tex', 'cvs-btn-screen');
+}
+
+function renderLeaveCanvas() {
+  var cvs = document.getElementById('cvs-btn-leave');
+  if (!cvs) return;
+  var ctx = cvs.getContext('2d');
+  ctx.clearRect(0, 0, 256, 256);
+
+  ctx.fillStyle = 'rgba(220, 38, 38, 0.95)';
+  roundRect(ctx, 12, 12, 232, 232, 40);
+  ctx.fill();
+
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 8;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Exit door icon
+  ctx.strokeRect(102, 68, 34, 60);
+  ctx.beginPath();
+  ctx.moveTo(136, 98); ctx.lineTo(162, 98);
+  ctx.moveTo(150, 86); ctx.lineTo(164, 98); ctx.lineTo(150, 110);
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 24px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('LEAVE', 128, 196);
+
+  ctx.font = '16px sans-serif';
+  ctx.fillText('Exit class', 128, 226);
+
+  refreshPlaneTexture('vr-btn-leave-tex', 'cvs-btn-leave');
+}
+
+function initVRButtonCanvases() {
+  renderMicCanvas();
+  renderHandCanvas();
+  renderFixScreenCanvas();
+  renderLeaveCanvas();
+}
+
+function updateMicUI(){
+  var btn = document.getElementById('btn-mic');
+  if (btn) {
+    btn.className = isMuted ? 'hbtn muted' : 'hbtn on';
+    btn.innerHTML = isMuted
+      ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="1" y1="1" x2="23" y2="23" stroke="#fff"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="22"/></svg>'
+      : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
+  }
+
+  // Update 3D VR Console elements
+  var micBtn = document.getElementById('vr-btn-mic');
+  if (micBtn) micBtn.setAttribute('material', 'color', isMuted ? '#ef4444' : '#22c55e');
+  var micTxt = document.getElementById('vr-txt-mic');
+  if (micTxt) {
+    micTxt.setAttribute('value', isMuted ? 'MIC: MUTED' : 'MIC: ACTIVE');
+    micTxt.setAttribute('color', isMuted ? '#ffffff' : '#bbf7d0');
+  }
+
+  renderMicCanvas();
+}
+
+function updateHandUI() {
+  var b = document.getElementById('btn-hand');
+  if (b) b.className = handRaised ? 'hbtn hand-on' : 'hbtn';
+
+  // Update 3D VR Console elements
+  var handBtn = document.getElementById('vr-btn-hand');
+  if (handBtn) handBtn.setAttribute('material', 'color', handRaised ? '#f59e0b' : '#1e293b');
+  var handTxt = document.getElementById('vr-txt-hand');
+  if (handTxt) {
+    handTxt.setAttribute('value', handRaised ? 'HAND UP' : 'RAISE HAND');
+    handTxt.setAttribute('color', handRaised ? '#fef3c7' : '#93c5fd');
+  }
+
+  renderHandCanvas();
+}
+
+function toggleMute(){
+  userHasInteracted = true;
+  isMuted = !isMuted;
+
+  if (!localAudio) {
+    // Acquire and set mic state now that user has interacted with VR HUD
+    initLocalAudio(!isMuted);
+  } else {
+    if (isMuted) {
+      localAudio.mute().catch(function(){});
+    } else {
+      localAudio.unmute().catch(function(){});
+    }
+  }
+
+  updateMicUI();
+
+  // Sync mute state to Android native layer (Firebase write happens there)
+  if (window.AndroidBridge) {
+    try {
+      if (window.AndroidBridge.setMuteState) {
+        window.AndroidBridge.setMuteState(isMuted);
+      } else if (window.AndroidBridge.toggleMute) {
+        window.AndroidBridge.toggleMute();
+      }
+    } catch(e) { console.warn('AndroidBridge.mute error:', e); }
+  }
+}
+
+function forceMute() {
+  isMuted = true;
+  if (localAudio) localAudio.mute().catch(function(){});
+  updateMicUI();
+}
+
+function toggleHand(){
+  handRaised = !handRaised;
+  updateHandUI();
+  if (window.AndroidBridge && window.AndroidBridge.raiseHand) {
+    window.AndroidBridge.raiseHand();
+  }
+}
+
+// Ã¢â€â‚¬Ã¢â€â‚¬ FIX SCREEN: Centers the Classroom Stage Directly in Front of the Student Ã¢â€â‚¬Ã¢â€â‚¬
+function fixScreen(){
+  var cam = document.getElementById('main-camera');
+  var stage = document.getElementById('classroom-anchor');
+  if (cam && stage) {
+    var rot = cam.getAttribute('rotation');
+    var yawDeg = 0;
+    if (rot && typeof rot.y === 'number') {
+      yawDeg = rot.y;
+    } else if (cam.object3D) {
+      yawDeg = cam.object3D.rotation.y * (180 / Math.PI);
+    }
+    // Directly set stage Y rotation to match camera yaw: screen is guaranteed to be right in front!
+    stage.setAttribute('rotation', '0 ' + yawDeg + ' 0');
+  }
+
+  // Visual feedback on 2D button
+  var btnScreen = document.getElementById('btn-screen');
+  if (btnScreen) {
+    btnScreen.classList.add('screen-fixed');
+    setTimeout(function() { btnScreen.classList.remove('screen-fixed'); }, 800);
+  }
+
+  // Visual feedback on 3D VR Button
+  var vrBtnScreen = document.getElementById('vr-btn-screen');
+  if (vrBtnScreen) {
+    vrBtnScreen.setAttribute('material', 'color', '#38bdf8');
+    setTimeout(function() {
+      vrBtnScreen.setAttribute('material', 'color', '#0284c7');
+    }, 350);
+  }
+}
+
+var isStereoMode = false;
+var stereoCam = null;
+var prevRender = null;
+
+function toggleVR(){
+  var s = document.querySelector('a-scene');
+  if (!s) return;
+  if (isStereoMode || (s.is && s.is('vr-mode'))) {
+    exitVR();
+  } else {
+    enterVR();
+  }
+}
+
+function enterVR(){
+  var s = document.querySelector('a-scene');
+  if (!s) return;
+  try {
+    s.enterVR();
+  } catch(e) {
+    console.warn('Native enterVR notice:', e);
+  }
+  setTimeout(function() {
+    enableStereoscopicView(s);
+  }, 100);
+}
+
+function exitVR(){
+  var s = document.querySelector('a-scene');
+  if (s) {
+    try {
+      if (s.is && s.is('vr-mode')) s.exitVR();
+    } catch(e) {}
+  }
+  disableStereoscopicView(s);
+}
+
+function enableStereoscopicView(scene){
+  var THREE = AFRAME.THREE || window.THREE;
+  if (!scene || !THREE) return;
+
+  var divider = document.getElementById('vr-center-divider');
+  if (divider) divider.style.display = 'block';
+
+  var btnVR = document.getElementById('btn-vr');
+  if (btnVR) {
+    btnVR.classList.add('on');
+    btnVR.style.background = '#22c55e';
+    btnVR.style.borderColor = '#4ade80';
+  }
+
+  isStereoMode = true;
+
+  // If A-Frame's WebXR renderer is presenting stereoscopically via WebXRPolyfill Cardboard display:
+  if (scene.renderer && scene.renderer.xr && scene.renderer.xr.isPresenting) {
+    console.log('WebXR Cardboard session active and presenting');
+    return;
+  }
+
+  // Fallback: Dual-lens stereoscopic projection via Three.js StereoCamera
+  if (!stereoCam) {
+    stereoCam = new THREE.StereoCamera();
+    stereoCam.aspect = 0.5;
+    stereoCam.eyeSep = 0.064; // standard 64mm IPD
+  }
+
+  var renderer = scene.renderer;
+  if (!renderer) return;
+
+  if (!prevRender) {
+    prevRender = scene.render.bind(scene);
+  }
+
+  scene.render = function() {
+    if (!isStereoMode) {
+      if (prevRender) prevRender();
+      return;
+    }
+
+    var size = renderer.getSize(new THREE.Vector2());
+    if (!size.x || !size.y) return;
+
+    var halfW = Math.floor(size.x / 2);
+    var h = size.y;
+    var cam = scene.camera;
+    if (!cam) return;
+
+    stereoCam.update(cam);
+
+    renderer.autoClear = false;
+    renderer.clear();
+    renderer.setScissorTest(true);
+
+    // Left Eye (Left lens)
+    renderer.setViewport(0, 0, halfW, h);
+    renderer.setScissor(0, 0, halfW, h);
+    renderer.render(scene.object3D, stereoCam.cameraL);
+
+    // Right Eye (Right lens)
+    renderer.setViewport(halfW, 0, halfW, h);
+    renderer.setScissor(halfW, 0, halfW, h);
+    renderer.render(scene.object3D, stereoCam.cameraR);
+
+    renderer.setScissorTest(false);
+  };
+}
+
+function disableStereoscopicView(scene){
+  isStereoMode = false;
+  var divider = document.getElementById('vr-center-divider');
+  if (divider) divider.style.display = 'none';
+
+  var btnVR = document.getElementById('btn-vr');
+  if (btnVR) {
+    btnVR.classList.remove('on');
+    btnVR.style.background = '';
+    btnVR.style.borderColor = '';
+  }
+
+  if (scene && scene.renderer) {
+    var renderer = scene.renderer;
+    renderer.setScissorTest(false);
+    var size = renderer.getSize(new THREE.Vector2());
+    renderer.setViewport(0, 0, size.x, size.y);
+  }
+}
+
+function endClass(){
+  if (window.AndroidBridge && window.AndroidBridge.endClass) {
+    window.AndroidBridge.endClass();
+    return;
+  }
+  if (confirm('Leave classroom?')) {
+    if (jitsiRoom) jitsiRoom.leave();
+    if (jitsiConn) jitsiConn.disconnect();
+    window.location.href = 'about:blank';
+  }
+}
+
+function updateMuteState(m){
+  if (m !== isMuted) {
+    isMuted = m;
+    if (localAudio) {
+      if (isMuted) localAudio.mute().catch(function(){});
+      else localAudio.unmute().catch(function(){});
+    }
+    updateMicUI();
+  }
+}
+
+// Ã¢â€â‚¬Ã¢â€â‚¬ Bluetooth VR Controller & Click Handler Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+window.triggerVRClick = function() {
+  var cursorEl = document.getElementById('vr-cursor') || document.querySelector('a-cursor');
+  if (cursorEl) {
+    if (cursorEl.emit) cursorEl.emit('click');
+    if (cursorEl.components && cursorEl.components.raycaster) {
+      var intersected = cursorEl.components.raycaster.intersectedEls;
+      if (intersected && intersected.length > 0) {
+        for (var i = 0; i < intersected.length; i++) {
+          var target = intersected[i];
+          if (target.components && target.components['vr-btn-click']) {
+            target.emit('click');
+            return true;
+          }
+          var parent = target.closest && target.closest('[vr-btn-click]');
+          if (parent) {
+            parent.emit('click');
+            return true;
+          }
+        }
+      }
+    }
+  }
+  return false;
+};
+
+// Bluetooth VR Controller key buttons (Enter, Space, Button A, DPad Center, etc.)
+window.addEventListener('keydown', function(e) {
+  var code = e.keyCode || e.which;
+  if (code === 13 || code === 32 || code === 66 || code === 96 || code === 23 || 
+      code === 97 || code === 99 || code === 100 || e.key === 'Enter' || e.key === ' ') {
+    window.triggerVRClick();
+  }
+});
+
+// Touch / Cardboard click trigger
+window.addEventListener('touchstart', function(e) {
+  window.triggerVRClick();
+}, { passive: true });
+
+window.addEventListener('click', function(e) {
+  window.triggerVRClick();
+});
+
+window.addEventListener('load', function(){
+  initVRButtonCanvases();
+  setTimeout(initVRButtonCanvases, 400);
+  setTimeout(refreshWb, 800);
+  setTimeout(fixScreen, 900);
+  setTimeout(fixScreen, 2200);
+
+  var scene = document.querySelector('a-scene');
+  if (scene) {
+    scene.addEventListener('enter-vr', function() {
+      setTimeout(fixScreen, 300);
+      enableStereoscopicView(scene);
+    });
+    scene.addEventListener('exit-vr', function() {
+      disableStereoscopicView(scene);
+    });
+  }
+});
+</script>
+</body>
+</html>
+

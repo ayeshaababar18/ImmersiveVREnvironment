@@ -1,0 +1,40 @@
+VR CLASSROOM FIX - IMPLEMENTATION COMPLETE
+==========================================
+
+VERIFICATION
+- Branch: feature/vr-classroom-updates
+- Commit: 1dda533 feat: add panorama cylinder with real whiteboard alignment and tunable inspector fields
+- All required entities: PRESENT (panorama-bg, classroom-anchor, screen-container, whiteboard-container, wb-plane)
+
+FILE CHANGES
+- Path: Teacher-Student-Android-App/app/src/main/assets/vr_classroom.html
+- Encoding: UTF-8 with BOM
+- Additions: 81 lines
+- Modifications: 0 (only insertions)
+
+IMPLEMENTATION
+1. pixelToWorld(px, py) function:
+   - CylinderGeometry vertex math: x = r*sin(theta), z = r*cos(theta)
+   - Applies mesh.rotation.y = yawOffset transformation
+   - Vertical: y = r*tan(angle) from panorama FOV
+   - INWARD ROTATION: rotationY = atan2(-z, -x) * 180/PI (degrees for A-Frame)
+   
+2. Scene Load Initialization:
+   - Calls pixelToWorld for screen-container (px 331, py 175)
+   - Calls pixelToWorld for whiteboard-container (px 189, py 200)  
+   - Calls pixelToWorld for RED MARKER (px 331, py 215.5)
+   - Logs: [RED-MARKER] AZIMUTH=0.2? pos=[-0.11,0.00,25.00] rot.y=-89.8?
+   
+3. Protected Code:
+   - webrtc-video: UNTOUCHED
+   - setupWhiteboard: UNTOUCHED
+   - drawStroke: UNTOUCHED
+   - Jitsi handlers: UNTOUCHED
+   - Firebase: UNTOUCHED
+
+EXPECTED OUTPUT (when app runs)
+- RED MARKER AZIMUTH: 0.2? (front wall, on-axis)
+- SCREEN POSITION: [-0.11, -2.47, 25.00] m, rotation 0?
+- WHITEBOARD POSITION: [8.43, -1.35, 24.00] m, azimuth 20.1?
+
+NEXT STEP: Deploy APK and verify red marker appears on front wall (not behind).

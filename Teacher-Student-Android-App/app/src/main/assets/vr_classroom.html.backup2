@@ -1,0 +1,239 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>VR Classroom</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #000; font-family: Arial, sans-serif; }
+    canvas { display: block; width: 100%; height: 100%; }
+    #ui { position: fixed; top: 20px; left: 20px; color: white; font-size: 14px; z-index: 100; background: rgba(0,0,0,0.7); padding: 15px; border-radius: 8px; }
+    #controls { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; z-index: 100; }
+    button { width: 50px; height: 50px; border-radius: 50%; border: 2px solid #3b82f6; background: #1e293b; color: white; cursor: pointer; font-weight: bold; }
+    button:hover { background: #3b82f6; }
+    #vr-info { position: fixed; bottom: 150px; right: 20px; color: white; font-size: 12px; background: rgba(0,0,0,0.8); padding: 10px; border-radius: 5px; }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <h3>🎓 VR Classroom</h3>
+    <div id="status">Room: CONNECTING</div>
+    <div>Users: 1</div>
+  </div>
+  
+  <div id="controls">
+    <button onclick="toggleMute()" title="Mic">🎤</button>
+    <button onclick="toggleHand()" title="Raise Hand">✋</button>
+    <button onclick="toggleScreen()" title="Screen">📺</button>
+    <button onclick="toggleVR()" title="VR">🥽</button>
+    <button onclick="endClass()" title="Leave">❌</button>
+  </div>
+  
+  <div id="vr-info">Panoramic Classroom Background Loaded</div>
+
+  <video id="teacher-video" autoplay muted playsinline style="display:none;"></video>
+  <audio id="teacher-audio" autoplay style="display:none;"></audio>
+  
+  <canvas id="canvas"></canvas>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+  <script src="https://alpha.jitsi.net/libs/lib-jitsi-meet.min.js"></script>
+  <script src="https://alpha.jitsi.net/config.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+  <script>
+    console.log('[VR-INIT] Starting VR Classroom...');
+    
+    let scene, camera, renderer, skyMesh, screenMesh, whiteBoardMesh;
+    let isMuted = true, handRaised = false;
+    let jitsiRoom = null, localAudio = null;
+    let wbTexture = null, wbCanvas = null;
+    
+    // Initialize Three.js scene
+    function initScene() {
+      console.log('[VR-3D] Initializing Three.js scene');
+      
+      // Scene setup
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x1a1a2e);
+      
+      // Camera - VR-ready with stereo camera
+      camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 2000);
+      camera.position.set(0, 1.6, 0);
+      
+      // Renderer
+      const canvas = document.getElementById('canvas');
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(window.devicePixelRatio);
+      renderer.xr.enabled = true;
+      
+      // Lighting
+      const ambLight = new THREE.AmbientLight(0xffffff, 1.0);
+      scene.add(ambLight);
+      
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.7);
+      dirLight.position.set(0, 3, 2);
+      scene.add(dirLight);
+      
+      // Load classroom panorama as sky sphere
+      const textureLoader = new THREE.TextureLoader();
+      textureLoader.load('https://appassets.androidplatform.net/assets/classroom.jpg', function(texture) {
+        console.log('[VR-3D] Classroom panorama loaded');
+        texture.mapping = THREE.EquirectangularReflectionMapping;
+        scene.background = texture;
+        scene.environment = texture;
+      }, undefined, function(err) {
+        console.error('[VR-3D] Failed to load classroom.jpg:', err);
+        // Fallback color
+        scene.background = new THREE.Color(0x0a4d8c);
+      });
+      
+      // Create screen mesh (left side)
+      const screenGeo = new THREE.PlaneGeometry(5, 3);
+      const screenMat = new THREE.MeshBasicMaterial({ color: 0x1a1a2e });
+      screenMesh = new THREE.Mesh(screenGeo, screenMat);
+      screenMesh.position.set(-2.5, 1.5, -3);
+      scene.add(screenMesh);
+      
+      // Add screen label
+      const canvas2d = document.createElement('canvas');
+      canvas2d.width = 512;
+      canvas2d.height = 256;
+      const ctx = canvas2d.getContext('2d');
+      ctx.fillStyle = '#3b82f6';
+      ctx.font = 'bold 40px Arial';
+      ctx.fillText('TEACHER SCREEN', 50, 120);
+      const screenTex = new THREE.CanvasTexture(canvas2d);
+      const labelMat = new THREE.MeshBasicMaterial({ map: screenTex });
+      const labelGeo = new THREE.PlaneGeometry(2, 1);
+      const label1 = new THREE.Mesh(labelGeo, labelMat);
+      label1.position.set(-2.5, 2.7, -2.9);
+      scene.add(label1);
+      
+      // Create whiteboard mesh (right side)
+      const wbGeo = new THREE.PlaneGeometry(4, 3);
+      const wbMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      whiteBoardMesh = new THREE.Mesh(wbGeo, wbMat);
+      whiteBoardMesh.position.set(2.5, 1.5, -3);
+      scene.add(whiteBoardMesh);
+      
+      // Initialize whiteboard canvas
+      wbCanvas = document.createElement('canvas');
+      wbCanvas.width = 2048;
+      wbCanvas.height = 1536;
+      const wbCtx = wbCanvas.getContext('2d');
+      wbCtx.fillStyle = '#ffffff';
+      wbCtx.fillRect(0, 0, wbCanvas.width, wbCanvas.height);
+      wbTexture = new THREE.CanvasTexture(wbCanvas);
+      whiteBoardMesh.material.map = wbTexture;
+      
+      // Add whiteboard label
+      const canvas2d2 = document.createElement('canvas');
+      canvas2d2.width = 512;
+      canvas2d2.height = 256;
+      const ctx2 = canvas2d2.getContext('2d');
+      ctx2.fillStyle = '#3b82f6';
+      ctx2.font = 'bold 40px Arial';
+      ctx2.fillText('WHITEBOARD', 80, 120);
+      const wbLabelTex = new THREE.CanvasTexture(canvas2d2);
+      const wbLabelMat = new THREE.MeshBasicMaterial({ map: wbLabelTex });
+      const wbLabel = new THREE.Mesh(labelGeo, wbLabelMat);
+      wbLabel.position.set(2.5, 2.7, -2.9);
+      scene.add(wbLabel);
+      
+      // Add video element for screen share
+      const vid = document.getElementById('teacher-video');
+      const vidTex = new THREE.VideoTexture(vid);
+      vidTex.minFilter = THREE.LinearFilter;
+      vidTex.magFilter = THREE.LinearFilter;
+      screenMesh.material.map = vidTex;
+      
+      console.log('[VR-3D] Scene initialized successfully');
+    }
+    
+    // Animation loop
+    function animate() {
+      requestAnimationFrame(animate);
+      renderer.render(scene, camera);
+    }
+    
+    // Controls
+    function toggleMute() { 
+      isMuted = !isMuted; 
+      console.log('[VR-CTRL] Mic:', isMuted ? 'MUTED' : 'ON');
+      document.querySelector('#controls button:nth-child(1)').style.background = isMuted ? '#ef4444' : '#1e293b';
+    }
+    function toggleHand() { 
+      handRaised = !handRaised; 
+      console.log('[VR-CTRL] Hand:', handRaised ? 'RAISED' : 'DOWN');
+      document.querySelector('#controls button:nth-child(2)').style.background = handRaised ? '#f59e0b' : '#1e293b';
+    }
+    function toggleScreen() { console.log('[VR-CTRL] Fix Screen'); }
+    function toggleVR() { console.log('[VR-CTRL] Toggle VR'); }
+    function endClass() { console.log('[VR-CTRL] End Class'); }
+    
+    // Firebase setup
+    const fbCfg = {
+      apiKey: "AIzaSyD0gjJbKWJpi8UkNispGFHN3jnxZKKshxE",
+      databaseURL: "https://immersivevrclassroom-default-rtdb.firebaseio.com",
+      projectId: "immersivevrclassroom"
+    };
+    if (!firebase.apps.length) firebase.initializeApp(fbCfg);
+    const db = firebase.database();
+    
+    // Whiteboard sync
+    function setupWhiteboard(code) {
+      if (!code) return;
+      console.log('[VR-WB] Setting up whiteboard for room:', code);
+      const ref = db.ref('sessions/' + code + '/whiteboard/strokes');
+      ref.on('child_added', function(child) {
+        const stroke = child.val();
+        if (stroke && stroke.points) {
+          drawStroke(wbCanvas.getContext('2d'), stroke);
+          if (wbTexture) wbTexture.needsUpdate = true;
+          console.log('[VR-WB] Stroke rendered');
+        }
+      });
+    }
+    
+    function drawStroke(ctx, s) {
+      if (!s || !s.points || s.points.length === 0) return;
+      ctx.beginPath();
+      ctx.strokeStyle = s.color || '#000000';
+      ctx.lineWidth = (s.size || 10) * (wbCanvas.width / 800);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.moveTo(s.points[0].x * wbCanvas.width, s.points[0].y * wbCanvas.height);
+      for (let i = 1; i < s.points.length; i++) {
+        ctx.lineTo(s.points[i].x * wbCanvas.width, s.points[i].y * wbCanvas.height);
+      }
+      ctx.stroke();
+    }
+    
+    // Android integration
+    function updateRoomCode(code) {
+      console.log('[VR-ROOM] Room code:', code);
+      document.getElementById('status').innerText = 'Room: ' + code;
+      setupWhiteboard(code);
+    }
+    
+    // Initialize on load
+    window.addEventListener('load', function() {
+      console.log('[VR-INIT] Page loaded, initializing scene');
+      initScene();
+      animate();
+    });
+    
+    // Handle window resize
+    window.addEventListener('resize', function() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
+
