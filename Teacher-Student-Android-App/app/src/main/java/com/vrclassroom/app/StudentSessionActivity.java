@@ -38,6 +38,7 @@ public class StudentSessionActivity extends AppCompatActivity {
     private DatabaseReference mDatabase;
     private boolean isMuted = false;
     private boolean isHandRaised = false;
+    private volatile boolean isFocusActive = false;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -248,6 +249,11 @@ public class StudentSessionActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public void setFocusActive(boolean active) {
+            isFocusActive = active;
+        }
+
+        @JavascriptInterface
         public void endClass() {
             FirebaseUser user = mAuth.getCurrentUser();
             if (user != null && roomCode != null) {
@@ -322,6 +328,15 @@ public class StudentSessionActivity extends AppCompatActivity {
     }
 
     @Override
+    public void onBackPressed() {
+        if (isFocusActive && webView != null) {
+            webView.evaluateJavascript("if(window.exitFocusView) window.exitFocusView();", null);
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         int action = event.getAction();
         int keyCode = event.getKeyCode();
@@ -332,7 +347,20 @@ public class StudentSessionActivity extends AppCompatActivity {
             webView.evaluateJavascript(js, null);
         }
         // Consume VR-relevant keys so they don't leave the activity
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (isFocusActive) {
+                if (isDown && webView != null) {
+                    webView.evaluateJavascript("if(window.exitFocusView) window.exitFocusView();", null);
+                }
+                return true;
+            }
+        }
         switch (keyCode) {
+            case KeyEvent.KEYCODE_ESCAPE:
+                if (isFocusActive && isDown && webView != null) {
+                    webView.evaluateJavascript("if(window.exitFocusView) window.exitFocusView();", null);
+                }
+                return true;
             case KeyEvent.KEYCODE_BUTTON_A:
             case KeyEvent.KEYCODE_BUTTON_B:
             case KeyEvent.KEYCODE_BUTTON_X:
@@ -347,6 +375,12 @@ public class StudentSessionActivity extends AppCompatActivity {
             case KeyEvent.KEYCODE_BUTTON_L1:
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
             case KeyEvent.KEYCODE_HEADSETHOOK:
+            case KeyEvent.KEYCODE_DPAD_UP:
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+            case KeyEvent.KEYCODE_BUTTON_R2:
+            case KeyEvent.KEYCODE_BUTTON_L2:
                 return true;
         }
         return super.dispatchKeyEvent(event);
@@ -354,11 +388,15 @@ public class StudentSessionActivity extends AppCompatActivity {
 
     @Override
     public boolean onGenericMotionEvent(MotionEvent event) {
-        if (webView != null && (event.getSource() & android.view.InputDevice.SOURCE_JOYSTICK) != 0) {
+        if (webView != null && ((event.getSource() & android.view.InputDevice.SOURCE_JOYSTICK) != 0 || (event.getSource() & android.view.InputDevice.SOURCE_GAMEPAD) != 0)) {
             float x  = event.getAxisValue(MotionEvent.AXIS_X);
             float y  = event.getAxisValue(MotionEvent.AXIS_Y);
             float rx = event.getAxisValue(MotionEvent.AXIS_Z);
             float ry = event.getAxisValue(MotionEvent.AXIS_RZ);
+            float hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X);
+            float hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y);
+            if (x == 0 && hatX != 0) x = hatX;
+            if (y == 0 && hatY != 0) y = hatY;
             String js = "if(window.onNativeAxis) window.onNativeAxis(" + x + "," + y + "," + rx + "," + ry + ");";
             webView.evaluateJavascript(js, null);
             return true;

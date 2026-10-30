@@ -277,7 +277,11 @@ public class StudentHomeActivity extends AppCompatActivity {
                             return;
                         }
 
-                        String teacherId = snapshot.child("teacherId").getValue(String.class);
+                        String rawTeacherId = snapshot.child("teacherId").getValue(String.class);
+                        if (TextUtils.isEmpty(rawTeacherId)) {
+                            rawTeacherId = snapshot.child("teacherUid").getValue(String.class);
+                        }
+                        final String teacherId = rawTeacherId;
                         if (TextUtils.isEmpty(teacherId)) {
                             showLoading(false);
                             Toast.makeText(StudentHomeActivity.this, R.string.error_join_failed, Toast.LENGTH_SHORT).show();

@@ -78,6 +78,8 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         mAuth = FirebaseAuth.getInstance();
         mDatabase = FirebaseDatabase.getInstance().getReference();
 
+        
+        
         // Bind UI elements
         tvWelcome = findViewById(R.id.tvWelcome);
         tvRoomCode = findViewById(R.id.tvRoomCode);

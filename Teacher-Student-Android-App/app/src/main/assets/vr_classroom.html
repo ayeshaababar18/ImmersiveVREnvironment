@@ -8,8 +8,13 @@
   <script>
     if (typeof WebXRPolyfill !== 'undefined') {
       try {
-        window._poly = new WebXRPolyfill({ cardboard: true });
-        console.log('WebXRPolyfill initialized for Cardboard stereoscopic VR');
+        window._poly = new WebXRPolyfill({
+          cardboard: true,
+          cardboardConfig: {
+            BUFFER_SCALE: 1.0
+          }
+        });
+        console.log('WebXRPolyfill initialized for Cardboard stereoscopic VR with BUFFER_SCALE: 1.0');
       } catch(e) { console.warn('WebXRPolyfill init warning:', e); }
     }
   </script>
@@ -63,6 +68,15 @@
               this.videoTexture.magFilter = THREE.LinearFilter;
               this.videoTexture.format = THREE.RGBAFormat;
               this.videoTexture.generateMipmaps = false;
+              if (THREE.sRGBEncoding) {
+                this.videoTexture.encoding = THREE.sRGBEncoding;
+              } else if (THREE.SRGBColorSpace) {
+                this.videoTexture.colorSpace = THREE.SRGBColorSpace;
+              }
+              var sceneEl = document.querySelector('a-scene');
+              if (sceneEl && sceneEl.renderer && sceneEl.renderer.capabilities) {
+                this.videoTexture.anisotropy = sceneEl.renderer.capabilities.getMaxAnisotropy();
+              }
               this.mesh.material.map = this.videoTexture;
               this.mesh.material.color.set(0xffffff); // Unlit, sharp, bright content without tint
               this.mesh.material.opacity = 1.0;       // Fully opaque
@@ -94,6 +108,14 @@
 
             if (!this.loggedShareMetrics && vid.videoWidth > 0 && vid.videoHeight > 0) {
               this.loggedShareMetrics = true;
+              console.log('[SCREEN-RESOLUTION] Shared video resolution: ' + vid.videoWidth + 'x' + vid.videoHeight);
+              var wbC = document.getElementById('wb-canvas');
+              if (wbC) {
+                console.log('[WHITEBOARD-RESOLUTION] Canvas resolution: ' + wbC.width + 'x' + wbC.height);
+                if (wbC.width < 1600) {
+                  console.warn('[WHITEBOARD-WARNING] Whiteboard canvas width (' + wbC.width + 'px) is under 1600 px wide!');
+                }
+              }
               if (window.logScreenBoardMetrics) {
                 window.logScreenBoardMetrics('SHARE_STARTED');
               }
@@ -105,6 +127,15 @@
             }
             this.mesh.material.needsUpdate = true;
           }
+        }
+      }
+    });
+
+    // Focus view texture & color synchronization component
+    AFRAME.registerComponent('focus-view-sync', {
+      tick: function () {
+        if (window.syncFocusTexture) {
+          window.syncFocusTexture();
         }
       }
     });
@@ -348,6 +379,9 @@
           else if (act === 'hand') toggleHand();
           else if (act === 'screen') fixScreen();
           else if (act === 'leave') endClass();
+          else if (act === 'focus-screen') toggleFocus('screen');
+          else if (act === 'focus-board') toggleFocus('board');
+          else if (act === 'exit-focus') exitFocusView();
         }
 
         el.addEventListener('mouseenter', function(evt) {
@@ -473,11 +507,35 @@
 <!-- Center alignment notch for Google Cardboard / stereoscopic headsets -->
 <div id="vr-center-divider" style="display:none;position:fixed;top:0;left:50%;width:2px;height:100%;background:rgba(255,255,255,0.22);transform:translateX(-50%);z-index:9998;pointer-events:none;"></div>
 
+<!-- Full-Screen 2D Focus Overlay (for non-VR / phone view): 100% native resolution, completely fixed, zero classroom visible -->
+<div id="fs-focus-overlay" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:#000000; z-index:99999; overflow:hidden; flex-direction:column; align-items:center; justify-content:center;">
+  <!-- Floating Top Control Bar -->
+  <div style="position:absolute; top:16px; left:20px; right:20px; display:flex; justify-content:space-between; align-items:center; z-index:100000; pointer-events:auto;">
+    <div id="fs-focus-title" style="color:#38bdf8; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; font-size:15px; font-weight:700; letter-spacing:1px; background:rgba(15,23,42,0.85); backdrop-filter:blur(8px); padding:8px 16px; border-radius:10px; border:1px solid rgba(56,189,248,0.3);">TEACHER'S SCREEN</div>
+    <div style="display:flex; gap:10px;">
+      <button id="fs-btn-vr" onclick="toggleVR()" style="background:rgba(30,41,59,0.85); backdrop-filter:blur(8px); color:#ffffff; border:1px solid rgba(255,255,255,0.2); padding:8px 14px; border-radius:10px; font-size:14px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:6px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 13.5v-3C22 7.46 17.52 3 12 3S2 7.46 2 10.5v3c0 2.21 1.79 4 4 4h1.5c1.1 0 2-.9 2-2v-1c0-1.1.9-2 2-2h1c1.1 0 2 .9 2 2v1c0 1.1.9 2 2 2H18c2.21 0 4-1.79 4-4Z"/></svg>
+        VR Mode
+      </button>
+      <button onclick="exitFocusView()" style="background:#dc2626; color:#ffffff; border:none; padding:8px 16px; border-radius:10px; font-size:14px; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:6px; box-shadow:0 4px 14px rgba(220,38,38,0.4);">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        Exit Fullscreen
+      </button>
+    </div>
+  </div>
+  <!-- Direct Full-Screen Video (100% native quality, zero WebGL overhead) -->
+  <video id="fs-focus-video" autoplay playsinline webkit-playsinline muted style="width:100%; height:100%; object-fit:contain; display:none; background:#000000;"></video>
+  <!-- Direct Full-Screen Whiteboard Canvas -->
+  <canvas id="fs-focus-canvas" style="max-width:100%; max-height:100%; object-fit:contain; display:none; background:#ffffff;"></canvas>
+  <!-- Waiting indicator if stream is delayed -->
+  <div id="fs-focus-wait" style="display:none; color:#94a3b8; font-family:sans-serif; font-size:16px; letter-spacing:0.5px;">Waiting for teacher's screen share...</div>
+</div>
+
 <!-- video and audio elements kept inside viewport with near-zero opacity to avoid Chromium frame decoding throttling -->
 <video id="teacher-video" autoplay muted playsinline webkit-playsinline crossorigin="anonymous" style="position:fixed;bottom:0;left:0;width:320px;height:180px;opacity:0.001;pointer-events:none;z-index:-999;"></video>
 <audio id="teacher-audio" autoplay playsinline webkit-playsinline style="display:none;"></audio>
 
-<a-scene antialias="true" background="color:#0a0e27" vr-mode-ui="enabled:true" renderer="colorManagement:true;physicallyCorrectLights:true;maxCanvasWidth:-1;maxCanvasHeight:-1">
+<a-scene antialias="true" background="color:#0a0e27" vr-mode-ui="enabled:true" renderer="colorManagement:true;physicallyCorrectLights:true;antialias:true;maxCanvasWidth:-1;maxCanvasHeight:-1;powerPreference:high-performance">
     <a-sky id="vr-sky" src="PXL_20261012_075532543.PANO.jpg" rotation="0 0 0"></a-sky>
   <!-- 360 photosphere to wrap camera environment and eliminate vertical FOV padding -->
   <!-- Photosphere sky removed so blended cylinder caps render seamlessly -->
@@ -486,11 +544,14 @@
   </a-entity>
   <a-assets timeout="30000">
     <!-- Dedicated off-screen canvases kept valid for WebGL Three.js Texture uploads -->
-    <canvas id="wb-canvas" width="1200" height="800" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
-    <canvas id="cvs-btn-mic" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
-    <canvas id="cvs-btn-hand" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
-    <canvas id="cvs-btn-screen" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
-    <canvas id="cvs-btn-leave" width="256" height="256" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
+    <canvas id="wb-canvas" width="2400" height="1350" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
+    <canvas id="cvs-btn-mic" width="512" height="512" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
+    <canvas id="cvs-btn-hand" width="512" height="512" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
+    <canvas id="cvs-btn-screen" width="512" height="512" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
+    <canvas id="cvs-btn-leave" width="512" height="512" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
+    <canvas id="cvs-btn-focus-screen" width="512" height="512" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
+    <canvas id="cvs-btn-focus-board" width="512" height="512" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
+    <canvas id="cvs-icon-expand" width="512" height="512" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;"></canvas>
   </a-assets>
 
   <a-light type="ambient" color="#ffffff" intensity="0.85"></a-light>
@@ -506,12 +567,20 @@
         <a-text id="wait-text" value="Waiting for screen share..." align="center" position="0 0 0.02" width="10" color="#64748b" scale="1 1 1"></a-text>
       </a-plane>
       <a-text value="TEACHER'S SCREEN" position="0 5.4 0" align="center" width="12" color="#3b82f6" letter-spacing="2" scale="1 1 1"></a-text>
+      <!-- Small expand icon in bottom-right corner -->
+      <a-plane id="screen-expand-btn" class="clickable" vr-btn-click="action: focus-screen" position="4.60 -4.10 0.03" width="0.45" height="0.45" material="shader:flat; color:#1e293b; opacity:0.95; side:double" render-order="3">
+        <a-plane id="screen-expand-tex" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-icon-expand"></a-plane>
+      </a-plane>
     </a-entity>
     <!-- WHITEBOARD panel on left whiteboard (configured 6.81 x 5.96 m at r=23.5, center px: 189.0, 200.0) -->
     <a-entity id="whiteboard-container" position="-8.50 2.66 -23.46" rotation="0 19.92 0">
       <a-plane id="wb-back" position="0 0 -0.02" width="6.97" height="6.12" material="shader:flat; color:#1e293b; opacity:1; side:double; depthTest:true" render-order="1"></a-plane>
       <a-plane id="wb-plane" position="0 0 0" width="6.81" height="5.96" material="shader:flat; color:#ffffff; opacity:1; transparent:false; side:double; depthTest:true" render-order="2"></a-plane>
       <a-text value="WHITEBOARD" position="0 3.9 0" align="center" width="10" color="#3b82f6" letter-spacing="1" scale="1 1 1"></a-text>
+      <!-- Small expand icon in bottom-right corner -->
+      <a-plane id="wb-expand-btn" class="clickable" vr-btn-click="action: focus-board" position="3.20 -2.75 0.03" width="0.45" height="0.45" material="shader:flat; color:#1e293b; opacity:0.95; side:double" render-order="3">
+        <a-plane id="wb-expand-tex" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-icon-expand"></a-plane>
+      </a-plane>
     </a-entity>
   </a-entity>
 
@@ -527,14 +596,26 @@
   <!-- Camera Rig: yaw 0 (panorama yawOffset is single yaw source) -->
   <a-entity id="camera-rig" position="0 1.65 0" rotation="0 0 0">
     <a-camera id="main-camera" near="0.05" far="500" look-controls wasd-controls="enabled:false" camera-pitch-clamp>
-      <!-- Fuse-based cursor (1.2s fuse with visible progress ring) -->
+      <!-- Reticle Cursor: fuse: false so looking around NEVER auto-clicks! Clickable via Bluetooth controller [A] / Trigger -->
       <a-entity id="vr-cursor"
-        cursor="fuse: true; fuseTimeout: 1200"
-        raycaster="objects: .clickable; interval: 25; near: 0.05; far: 50"
+        cursor="fuse: false"
+        raycaster="objects: .clickable; interval: 20; near: 0.05; far: 50"
         position="0 0 -1"
-        geometry="primitive: ring; radiusInner: 0.007; radiusOuter: 0.012"
-        material="color: #ffffff; shader: flat; opacity: 0.95; depthTest: false"
-        gaze-progress="duration: 1200">
+        geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.014"
+        material="color: #38bdf8; shader: flat; opacity: 0.9; depthTest: false">
+      </a-entity>
+
+      <!-- Head-locked / Camera-locked VR Focus Display (moves with camera/head/phone so focus is never lost) -->
+      <a-entity id="vr-camera-focus" position="0 0 -0.85" visible="false">
+        <!-- Giant opaque black backdrop covering 100% of the field of view -->
+        <a-plane id="vr-focus-backdrop" position="0 0 -0.05" width="10" height="8" material="shader:flat; color:#000000; opacity:1.0; side:double; depthTest:false" render-order="9998"></a-plane>
+        <!-- Full-screen VR Focus Plane: Large, filling VR field of view at z=-0.85m -->
+        <a-plane id="focus-plane" focus-view-sync position="0 0 0" width="1.85" height="1.04" material="shader:flat; color:#111827; opacity:1.0; transparent:false; side:double; depthTest:false" render-order="9999">
+          <!-- Clear Exit Bar at bottom -->
+          <a-plane id="focus-exit-btn" class="clickable" vr-btn-click="action: exit-focus" position="0 -0.58 0.02" width="1.20" height="0.16" material="shader:flat; color:#dc2626; opacity:0.95; depthTest:false" render-order="10000">
+            <a-text value="[B] CLICK OR PRESS [B] TO EXIT FULLSCREEN" align="center" position="0 0 0.01" width="2.4" color="#ffffff"></a-text>
+          </a-plane>
+        </a-plane>
       </a-entity>
     </a-camera>
 
@@ -560,34 +641,45 @@
     </script>
   </a-entity>
 
-  <!-- World-fixed Classroom Controls Bar: 3m ahead of camera, 1.2m below eye level (y=0.45), tilted ~22° toward user -->
-  <a-entity id="vr-hud-console" position="0 0.45 -3.0" scale="0.9 0.9 0.9" rotation="-22 0 0">
-    <!-- Background panel -->
-    <a-plane position="0 0 -0.01" width="2.3" height="0.65" material="shader:flat; color:#0b1329; opacity:0.95"></a-plane>
-    <a-text value="CLASSROOM CONTROLS" position="0 0.25 0.01" align="center" width="2.8" color="#94a3b8" letter-spacing="2"></a-text>
+<!-- VR Focus display is camera-locked inside #main-camera -->
 
-    <!-- Button 1: VR Mic Button -->
-    <a-plane id="vr-btn-mic" class="clickable" vr-btn-click="action: mic" position="-0.75 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#ef4444; opacity:0.95">
-      <a-plane id="vr-btn-mic-tex" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-mic"></a-plane>
-      <a-text id="vr-txt-mic" value="MIC: MUTED" align="center" position="0 -0.15 0.01" width="1.8" color="#ffffff"></a-text>
+  <!-- World-fixed Classroom Controls Bar: 1.9m ahead, comfortable eye/tilt level, bold controller-clickable buttons -->
+  <a-entity id="vr-hud-console" position="0 0.60 -1.9" scale="1 1 1" rotation="-20 0 0">
+    <!-- Premium glass background panel -->
+    <a-plane position="0 0 -0.01" width="3.8" height="0.95" material="shader:flat; color:#0b1329; opacity:0.96"></a-plane>
+    <!-- Border glow -->
+    <a-plane position="0 0 -0.015" width="3.84" height="0.99" material="shader:flat; color:#1e293b; opacity:1"></a-plane>
+    <a-text value="CLASSROOM CONTROLS - CLICK WITH CONTROLLER [A]" position="0 0.36 0.01" align="center" width="4.0" color="#38bdf8" letter-spacing="1"></a-text>
+    <a-text value="Shortcuts: [X] Screen | [Y] Board | [L1] Mic | [B] Hand | [Start] Recenter" position="0 0.25 0.01" align="center" width="3.4" color="#94a3b8"></a-text>
+
+    <!-- Button 1: VR Focus Screen Button [X] -->
+    <a-plane id="vr-btn-focus-screen" class="clickable vr-ctrl-btn" vr-btn-click="action: focus-screen" position="-1.40 -0.08 0.02" width="0.52" height="0.52" material="shader:flat; color:#0284c7; opacity:0.95">
+      <a-plane id="vr-btn-focus-screen-tex" width="0.52" height="0.52" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-focus-screen"></a-plane>
     </a-plane>
 
-    <!-- Button 2: VR Raise Hand Button -->
-    <a-plane id="vr-btn-hand" class="clickable" vr-btn-click="action: hand" position="-0.25 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#1e293b; opacity:0.95">
-      <a-plane id="vr-btn-hand-tex" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-hand"></a-plane>
-      <a-text id="vr-txt-hand" value="RAISE HAND" align="center" position="0 -0.15 0.01" width="1.8" color="#93c5fd"></a-text>
+    <!-- Button 2: VR Focus Board Button [Y] -->
+    <a-plane id="vr-btn-focus-board" class="clickable vr-ctrl-btn" vr-btn-click="action: focus-board" position="-0.84 -0.08 0.02" width="0.52" height="0.52" material="shader:flat; color:#059669; opacity:0.95">
+      <a-plane id="vr-btn-focus-board-tex" width="0.52" height="0.52" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-focus-board"></a-plane>
     </a-plane>
 
-    <!-- Button 3: VR Fix Screen Button -->
-    <a-plane id="vr-btn-screen" class="clickable" vr-btn-click="action: screen" position="0.25 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#0284c7; opacity:0.95">
-      <a-plane id="vr-btn-screen-tex" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-screen"></a-plane>
-      <a-text id="vr-txt-screen" value="FIX SCREEN" align="center" position="0 -0.15 0.01" width="1.8" color="#bae6fd"></a-text>
+    <!-- Button 3: VR Mic Button [L1] -->
+    <a-plane id="vr-btn-mic" class="clickable vr-ctrl-btn" vr-btn-click="action: mic" position="-0.28 -0.08 0.02" width="0.52" height="0.52" material="shader:flat; color:#dc2626; opacity:0.95">
+      <a-plane id="vr-btn-mic-tex" width="0.52" height="0.52" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-mic"></a-plane>
     </a-plane>
 
-    <!-- Button 4: VR Leave Button -->
-    <a-plane id="vr-btn-leave" class="clickable" vr-btn-click="action: leave" position="0.75 -0.04 0.02" width="0.44" height="0.44" material="shader:flat; color:#dc2626; opacity:0.95">
-      <a-plane id="vr-btn-leave-tex" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-leave"></a-plane>
-      <a-text id="vr-txt-leave" value="LEAVE" align="center" position="0 -0.15 0.01" width="1.8" color="#fca5a5"></a-text>
+    <!-- Button 4: VR Raise Hand Button [B] -->
+    <a-plane id="vr-btn-hand" class="clickable vr-ctrl-btn" vr-btn-click="action: hand" position="0.28 -0.08 0.02" width="0.52" height="0.52" material="shader:flat; color:#d97706; opacity:0.95">
+      <a-plane id="vr-btn-hand-tex" width="0.52" height="0.52" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-hand"></a-plane>
+    </a-plane>
+
+    <!-- Button 5: VR Fix Screen Button [START] -->
+    <a-plane id="vr-btn-screen" class="clickable vr-ctrl-btn" vr-btn-click="action: screen" position="0.84 -0.08 0.02" width="0.52" height="0.52" material="shader:flat; color:#0284c7; opacity:0.95">
+      <a-plane id="vr-btn-screen-tex" width="0.52" height="0.52" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-screen"></a-plane>
+    </a-plane>
+
+    <!-- Button 6: VR Leave Button -->
+    <a-plane id="vr-btn-leave" class="clickable vr-ctrl-btn" vr-btn-click="action: leave" position="1.40 -0.08 0.02" width="0.52" height="0.52" material="shader:flat; color:#b91c1c; opacity:0.95">
+      <a-plane id="vr-btn-leave-tex" width="0.52" height="0.52" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-leave"></a-plane>
     </a-plane>
   </a-entity>
 
@@ -605,6 +697,10 @@ var videoTexInterval = null;
 var wbTexture = null;
 
 var SCENE_CONFIG = {
+  panelScale: 1.12,
+  focusDistance: 3.0,
+  focusCenterY: 1.9,
+  focusWidth: 3.0,
   screenFit: 'contain', // 'contain' (default, preserves unstretched aspect ratio inside fixed 10.11 x 9.31 board) | 'fill'
   panorama: { horizontalFOV: 360, verticalFOV: 60, yawOffset: -133.74, radius: 25 },
   classroom: { anchorDistance: 0, cameraElevation: 1.65, screenWidth: 9.71, screenHeight: 8.75, whiteboardWidth: 6.81, whiteboardHeight: 5.96 }
@@ -783,6 +879,7 @@ wbCtx.fillRect(0, 0, wbCvs.width, wbCvs.height);
 
 function setupWhiteboard(code) {
   if (!code) return;
+  // Listen for stroke data
   var ref = db.ref('sessions/' + code + '/whiteboard/strokes');
   ref.on('value', function(snapshot) {
     wbCtx.fillStyle = '#ffffff';
@@ -794,18 +891,45 @@ function setupWhiteboard(code) {
     }
     refreshWb();
   });
+  // Also listen for real-time child_added for smoother drawing
+  ref.on('child_added', function(snapshot) {
+    drawStroke(snapshot.val());
+    refreshWb();
+  });
+  // Listen for whiteboard clear events
+  var clearRef = db.ref('sessions/' + code + '/whiteboard/clearedAt');
+  clearRef.on('value', function(snapshot) {
+    if (snapshot.exists()) {
+      wbCtx.fillStyle = '#ffffff';
+      wbCtx.fillRect(0, 0, wbCvs.width, wbCvs.height);
+      refreshWb();
+      console.log('[WHITEBOARD] Cleared by teacher');
+    }
+  });
 }
 
 function drawStroke(s) {
-  if (!s || !s.points || s.points.length === 0) return;
+  if (!s) return;
   wbCtx.beginPath();
-  wbCtx.strokeStyle = s.color || '#000000';
-  wbCtx.lineWidth = (s.size || 10) * (wbCvs.width / 800);
   wbCtx.lineCap = 'round';
   wbCtx.lineJoin = 'round';
-  wbCtx.moveTo(s.points[0].x * wbCvs.width, s.points[0].y * wbCvs.height);
-  for (var i = 1; i < s.points.length; i++) {
-    wbCtx.lineTo(s.points[i].x * wbCvs.width, s.points[i].y * wbCvs.height);
+  // Support both formats: {fromX,fromY,toX,toY} line segments AND {points:[]} arrays
+  if (typeof s.fromX === 'number' && typeof s.toX === 'number') {
+    // Line-segment format from teacher dashboard
+    wbCtx.strokeStyle = s.color || '#000000';
+    wbCtx.lineWidth = (s.width || 3) * (wbCvs.width / 1200);
+    wbCtx.moveTo(s.fromX * wbCvs.width, s.fromY * wbCvs.height);
+    wbCtx.lineTo(s.toX * wbCvs.width, s.toY * wbCvs.height);
+  } else if (s.points && s.points.length > 0) {
+    // Points-array format
+    wbCtx.strokeStyle = s.color || '#000000';
+    wbCtx.lineWidth = (s.size || 10) * (wbCvs.width / 800);
+    wbCtx.moveTo(s.points[0].x * wbCvs.width, s.points[0].y * wbCvs.height);
+    for (var i = 1; i < s.points.length; i++) {
+      wbCtx.lineTo(s.points[i].x * wbCvs.width, s.points[i].y * wbCvs.height);
+    }
+  } else {
+    return;
   }
   wbCtx.stroke();
   wbCtx.closePath();
@@ -1139,6 +1263,9 @@ function refreshPlaneTexture(texPlaneId, cvsId) {
     var THREE = AFRAME.THREE || window.THREE;
     if (!mesh.material.map && THREE) {
       mesh.material.map = new THREE.CanvasTexture(cvs);
+      mesh.material.map.minFilter = THREE.LinearFilter;
+      mesh.material.map.magFilter = THREE.LinearFilter;
+      mesh.material.map.generateMipmaps = false;
       mesh.material.transparent = true;
     }
     if (mesh.material.map) {
@@ -1148,52 +1275,95 @@ function refreshPlaneTexture(texPlaneId, cvsId) {
   }
 }
 
+// Draw button base background at crisp 512x512
+function drawVRButtonBg(ctx, baseColor, isSelected) {
+  ctx.clearRect(0, 0, 512, 512);
+  if (isSelected) {
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 22;
+    roundRect(ctx, 12, 12, 488, 488, 76);
+    ctx.stroke();
+  }
+  ctx.fillStyle = baseColor;
+  roundRect(ctx, 24, 24, 464, 464, 64);
+  ctx.fill();
+  ctx.strokeStyle = isSelected ? '#ffffff' : 'rgba(255, 255, 255, 0.40)';
+  ctx.lineWidth = isSelected ? 8 : 4;
+  roundRect(ctx, 24, 24, 464, 464, 64);
+  ctx.stroke();
+}
+
+// Draw prominent controller button badge pill at top
+function drawVRBadge(ctx, badgeText, badgeBorderColor) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+  roundRect(ctx, 136, 42, 240, 56, 28);
+  ctx.fill();
+  ctx.strokeStyle = badgeBorderColor || '#38bdf8';
+  ctx.lineWidth = 4;
+  roundRect(ctx, 136, 42, 240, 56, 28);
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 30px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(badgeText, 256, 70);
+  ctx.restore();
+}
+
+// Draw clear labels at bottom
+function drawVRLabels(ctx, title, subtitle) {
+  ctx.save();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 44px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+  ctx.shadowBlur = 14;
+  ctx.fillText(title, 256, 388);
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.90)';
+  ctx.font = '600 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.shadowBlur = 8;
+  ctx.fillText(subtitle, 256, 444);
+  ctx.restore();
+}
+
 function renderMicCanvas() {
   var cvs = document.getElementById('cvs-btn-mic');
   if (!cvs) return;
   var ctx = cvs.getContext('2d');
-  ctx.clearRect(0, 0, 256, 256);
+  var isSel = (selectedVRButtonIndex === 2);
+  var bg = isMuted ? 'rgba(220, 38, 38, 0.96)' : 'rgba(22, 163, 74, 0.96)';
+  drawVRButtonBg(ctx, bg, isSel);
+  drawVRBadge(ctx, '[L1] MIC', isMuted ? '#fca5a5' : '#86efac');
 
-  ctx.fillStyle = isMuted ? 'rgba(239, 68, 68, 0.95)' : 'rgba(34, 197, 94, 0.95)';
-  roundRect(ctx, 12, 12, 232, 232, 40);
-  ctx.fill();
-
+  // Mic icon (stroke-based, bold 14px)
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 8;
+  ctx.lineWidth = 14;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-
-  // Mic body
-  roundRect(ctx, 114, 60, 28, 52, 14);
+  roundRect(ctx, 226, 125, 60, 105, 30);
   ctx.stroke();
 
-  // Mic stand arc
   ctx.beginPath();
-  ctx.arc(128, 92, 28, 0, Math.PI);
+  ctx.arc(256, 190, 58, 0, Math.PI);
   ctx.stroke();
 
-  // Stem & Base
   ctx.beginPath();
-  ctx.moveTo(128, 120); ctx.lineTo(128, 145);
-  ctx.moveTo(108, 145); ctx.lineTo(148, 145);
+  ctx.moveTo(256, 248); ctx.lineTo(256, 295);
+  ctx.moveTo(216, 295); ctx.lineTo(296, 295);
   ctx.stroke();
 
   if (isMuted) {
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 10;
+    ctx.lineWidth = 18;
     ctx.beginPath();
-    ctx.moveTo(85, 55); ctx.lineTo(171, 155);
+    ctx.moveTo(170, 115); ctx.lineTo(342, 305);
     ctx.stroke();
   }
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 26px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(isMuted ? 'MUTED' : 'ACTIVE', 128, 196);
-
-  ctx.font = '16px sans-serif';
-  ctx.fillText(isMuted ? 'Gaze to unmute' : 'Gaze to mute', 128, 226);
-
+  drawVRLabels(ctx, isMuted ? 'MUTED' : 'ACTIVE', isMuted ? 'Press [L1] to Talk' : 'Press [L1] to Mute');
   refreshPlaneTexture('vr-btn-mic-tex', 'cvs-btn-mic');
 }
 
@@ -1201,71 +1371,121 @@ function renderHandCanvas() {
   var cvs = document.getElementById('cvs-btn-hand');
   if (!cvs) return;
   var ctx = cvs.getContext('2d');
-  ctx.clearRect(0, 0, 256, 256);
+  var isSel = (selectedVRButtonIndex === 3);
+  var bg = handRaised ? 'rgba(217, 119, 6, 0.98)' : 'rgba(30, 41, 59, 0.96)';
+  drawVRButtonBg(ctx, bg, isSel);
+  drawVRBadge(ctx, '[B] HAND', handRaised ? '#fde68a' : '#93c5fd');
 
-  ctx.fillStyle = handRaised ? 'rgba(245, 158, 11, 0.95)' : 'rgba(30, 41, 59, 0.95)';
-  roundRect(ctx, 12, 12, 232, 232, 40);
-  ctx.fill();
-
+  // Hand icon
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 8;
+  ctx.lineWidth = 14;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-
-  // Hand shape
   ctx.beginPath();
-  ctx.moveTo(105, 130); ctx.lineTo(105, 96);
-  ctx.moveTo(116, 130); ctx.lineTo(116, 70);
-  ctx.moveTo(128, 130); ctx.lineTo(128, 62);
-  ctx.moveTo(140, 130); ctx.lineTo(140, 72);
-  ctx.moveTo(151, 130); ctx.lineTo(151, 88);
+  ctx.moveTo(210, 260); ctx.lineTo(210, 185);
+  ctx.moveTo(233, 260); ctx.lineTo(233, 140);
+  ctx.moveTo(256, 260); ctx.lineTo(256, 125);
+  ctx.moveTo(279, 260); ctx.lineTo(279, 145);
+  ctx.moveTo(302, 260); ctx.lineTo(302, 175);
+  ctx.stroke();
+  roundRect(ctx, 212, 220, 88, 75, 20);
   ctx.stroke();
 
-  roundRect(ctx, 106, 110, 44, 38, 10);
-  ctx.stroke();
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 24px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(handRaised ? 'HAND UP' : 'RAISE HAND', 128, 196);
-
-  ctx.font = '16px sans-serif';
-  ctx.fillText(handRaised ? 'Gaze to lower' : 'Gaze to ask', 128, 226);
-
+  drawVRLabels(ctx, handRaised ? 'HAND UP' : 'RAISE HAND', handRaised ? 'Press [B] to Lower' : 'Press [B] to Raise');
   refreshPlaneTexture('vr-btn-hand-tex', 'cvs-btn-hand');
+}
+
+function renderFocusScreenCanvas() {
+  var cvs = document.getElementById('cvs-btn-focus-screen');
+  if (!cvs) return;
+  var ctx = cvs.getContext('2d');
+  var isSel = (selectedVRButtonIndex === 0);
+  var isActive = (activeFocusSource === 'screen');
+  var bg = isActive ? 'rgba(16, 185, 129, 0.98)' : 'rgba(2, 132, 199, 0.96)';
+  drawVRButtonBg(ctx, bg, isSel);
+  drawVRBadge(ctx, '[X] SCREEN', isActive ? '#86efac' : '#7dd3fc');
+
+  // Monitor icon + 4 expand arrows
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 14;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  roundRect(ctx, 160, 130, 192, 136, 20);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(256, 266); ctx.lineTo(256, 305);
+  ctx.moveTo(215, 305); ctx.lineTo(297, 305);
+  ctx.stroke();
+  // Expand arrows inside monitor
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(192, 182); ctx.lineTo(192, 162); ctx.lineTo(212, 162);
+  ctx.moveTo(320, 182); ctx.lineTo(320, 162); ctx.lineTo(300, 162);
+  ctx.moveTo(192, 214); ctx.lineTo(192, 234); ctx.lineTo(212, 234);
+  ctx.moveTo(320, 214); ctx.lineTo(320, 234); ctx.lineTo(300, 234);
+  ctx.stroke();
+
+  drawVRLabels(ctx, isActive ? 'EXPANDED' : 'SCREEN', isActive ? 'Press [X] to Exit' : 'Press [X] or Click');
+  refreshPlaneTexture('vr-btn-focus-screen-tex', 'cvs-btn-focus-screen');
+}
+
+function renderFocusBoardCanvas() {
+  var cvs = document.getElementById('cvs-btn-focus-board');
+  if (!cvs) return;
+  var ctx = cvs.getContext('2d');
+  var isSel = (selectedVRButtonIndex === 1);
+  var isActive = (activeFocusSource === 'board');
+  var bg = isActive ? 'rgba(16, 185, 129, 0.98)' : 'rgba(13, 148, 136, 0.96)';
+  drawVRButtonBg(ctx, bg, isSel);
+  drawVRBadge(ctx, '[Y] BOARD', isActive ? '#86efac' : '#5eead4');
+
+  // Whiteboard outline + graph curve
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 14;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  roundRect(ctx, 150, 135, 212, 132, 18);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(180, 225); ctx.lineTo(220, 180); ctx.lineTo(260, 210); ctx.lineTo(330, 165);
+  ctx.stroke();
+  // Tray at bottom
+  ctx.beginPath();
+  ctx.moveTo(195, 282); ctx.lineTo(317, 282);
+  ctx.stroke();
+
+  drawVRLabels(ctx, isActive ? 'EXPANDED' : 'BOARD', isActive ? 'Press [Y] to Exit' : 'Press [Y] or Click');
+  refreshPlaneTexture('vr-btn-focus-board-tex', 'cvs-btn-focus-board');
 }
 
 function renderFixScreenCanvas() {
   var cvs = document.getElementById('cvs-btn-screen');
   if (!cvs) return;
   var ctx = cvs.getContext('2d');
-  ctx.clearRect(0, 0, 256, 256);
+  var isSel = (selectedVRButtonIndex === 4);
+  drawVRButtonBg(ctx, 'rgba(2, 132, 199, 0.96)', isSel);
+  drawVRBadge(ctx, '[START]', '#7dd3fc');
 
-  ctx.fillStyle = 'rgba(2, 132, 199, 0.95)';
-  roundRect(ctx, 12, 12, 232, 232, 40);
-  ctx.fill();
-
+  // Precision Crosshair / Recenter target
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 8;
+  ctx.lineWidth = 14;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-
-  // Crosshair / Monitor
-  roundRect(ctx, 95, 68, 66, 46, 8);
+  ctx.beginPath();
+  ctx.arc(256, 205, 68, 0, Math.PI * 2);
   ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(128, 114); ctx.lineTo(128, 134);
-  ctx.moveTo(112, 134); ctx.lineTo(144, 134);
+  ctx.moveTo(256, 120); ctx.lineTo(256, 160);
+  ctx.moveTo(256, 250); ctx.lineTo(256, 290);
+  ctx.moveTo(171, 205); ctx.lineTo(211, 205);
+  ctx.moveTo(301, 205); ctx.lineTo(341, 205);
   ctx.stroke();
-
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 24px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('FIX SCREEN', 128, 196);
+  ctx.beginPath();
+  ctx.arc(256, 205, 14, 0, Math.PI * 2);
+  ctx.fill();
 
-  ctx.font = '16px sans-serif';
-  ctx.fillText('Center view', 128, 226);
-
+  drawVRLabels(ctx, 'RECENTER', 'Press [START] or Click');
   refreshPlaneTexture('vr-btn-screen-tex', 'cvs-btn-screen');
 }
 
@@ -1273,38 +1493,54 @@ function renderLeaveCanvas() {
   var cvs = document.getElementById('cvs-btn-leave');
   if (!cvs) return;
   var ctx = cvs.getContext('2d');
-  ctx.clearRect(0, 0, 256, 256);
+  var isSel = (selectedVRButtonIndex === 5);
+  drawVRButtonBg(ctx, 'rgba(185, 28, 28, 0.96)', isSel);
+  drawVRBadge(ctx, 'LEAVE', '#fca5a5');
 
-  ctx.fillStyle = 'rgba(220, 38, 38, 0.95)';
-  roundRect(ctx, 12, 12, 232, 232, 40);
-  ctx.fill();
-
+  // Doorway & Exit Arrow
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 8;
+  ctx.lineWidth = 14;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-
-  // Exit door icon
-  ctx.strokeRect(102, 68, 34, 60);
+  ctx.strokeRect(200, 135, 70, 130);
   ctx.beginPath();
-  ctx.moveTo(136, 98); ctx.lineTo(162, 98);
-  ctx.moveTo(150, 86); ctx.lineTo(164, 98); ctx.lineTo(150, 110);
+  ctx.moveTo(270, 200); ctx.lineTo(325, 200);
+  ctx.moveTo(305, 175); ctx.lineTo(327, 200); ctx.lineTo(305, 225);
   ctx.stroke();
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 24px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('LEAVE', 128, 196);
-
-  ctx.font = '16px sans-serif';
-  ctx.fillText('Exit class', 128, 226);
-
+  drawVRLabels(ctx, 'LEAVE', 'Exit Classroom');
   refreshPlaneTexture('vr-btn-leave-tex', 'cvs-btn-leave');
+}
+
+function renderExpandIconCanvas() {
+  var cvs = document.getElementById('cvs-icon-expand');
+  if (!cvs) return;
+  var ctx = cvs.getContext('2d');
+  ctx.clearRect(0, 0, 512, 512);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
+  roundRect(ctx, 24, 24, 464, 464, 80);
+  ctx.fill();
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 28;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // 4 bold corner expand arrows
+  ctx.beginPath();
+  ctx.moveTo(120, 210); ctx.lineTo(120, 120); ctx.lineTo(210, 120);
+  ctx.moveTo(392, 210); ctx.lineTo(392, 120); ctx.lineTo(302, 120);
+  ctx.moveTo(120, 302); ctx.lineTo(120, 392); ctx.lineTo(210, 392);
+  ctx.moveTo(392, 302); ctx.lineTo(392, 392); ctx.lineTo(302, 392);
+  ctx.stroke();
+  refreshPlaneTexture('screen-expand-tex', 'cvs-icon-expand');
+  refreshPlaneTexture('wb-expand-tex', 'cvs-icon-expand');
 }
 
 function initVRButtonCanvases() {
   renderMicCanvas();
   renderHandCanvas();
+  renderFocusScreenCanvas();
+  renderFocusBoardCanvas();
+  renderExpandIconCanvas();
   renderFixScreenCanvas();
   renderLeaveCanvas();
 }
@@ -1575,6 +1811,52 @@ function updateMuteState(m){
 }
 
 // ── Bluetooth VR Controller & Click Handler ─────────────────────────────
+var VR_BUTTON_ACTIONS = ['focus-screen', 'focus-board', 'mic', 'hand', 'screen', 'leave'];
+var selectedVRButtonIndex = -1; // -1 = center gaze reticle default; 0..5 = D-pad selected button
+
+function navigateVRConsole(delta) {
+  if (selectedVRButtonIndex === -1) {
+    selectedVRButtonIndex = delta > 0 ? 0 : VR_BUTTON_ACTIONS.length - 1;
+  } else {
+    selectedVRButtonIndex = (selectedVRButtonIndex + delta + VR_BUTTON_ACTIONS.length) % VR_BUTTON_ACTIONS.length;
+  }
+  updateVRConsoleHighlights();
+  window.showInputHUD('SELECT: [' + VR_BUTTON_ACTIONS[selectedVRButtonIndex].toUpperCase() + ']');
+}
+
+function updateVRConsoleHighlights() {
+  VR_BUTTON_ACTIONS.forEach(function(act, idx) {
+    var btnEl = document.getElementById('vr-btn-' + act);
+    if (btnEl) {
+      if (idx === selectedVRButtonIndex) {
+        btnEl.setAttribute('scale', '1.14 1.14 1.14');
+        btnEl.setAttribute('material', 'color', '#38bdf8');
+      } else {
+        btnEl.setAttribute('scale', '1 1 1');
+        var baseColor = (act === 'focus-screen' || act === 'screen') ? '#0284c7' :
+                        (act === 'focus-board') ? '#059669' :
+                        (act === 'mic') ? (isMuted ? '#dc2626' : '#16a34a') :
+                        (act === 'hand') ? (handRaised ? '#d97706' : '#1e293b') :
+                        '#b91c1c';
+        btnEl.setAttribute('material', 'color', baseColor);
+      }
+    }
+  });
+  initVRButtonCanvases();
+}
+
+function triggerSelectedVRButton() {
+  if (selectedVRButtonIndex < 0 || selectedVRButtonIndex >= VR_BUTTON_ACTIONS.length) return false;
+  var act = VR_BUTTON_ACTIONS[selectedVRButtonIndex];
+  var btnEl = document.getElementById('vr-btn-' + act);
+  if (btnEl) {
+    console.log('[VR-TRIGGER] Triggering D-Pad selected button:', btnEl.id);
+    btnEl.emit('click');
+    return true;
+  }
+  return false;
+}
+
 // Helper to fire click on a targeted entity or its vr-btn-click ancestor/descendant
 function executeVRClickOnElement(el) {
   if (!el) return false;
@@ -1582,8 +1864,11 @@ function executeVRClickOnElement(el) {
   if (!btnEl && el.querySelector) {
     btnEl = el.querySelector('[vr-btn-click]');
   }
+  if (!btnEl && el.classList && el.classList.contains('clickable')) {
+    btnEl = el;
+  }
   if (btnEl) {
-    console.log('[VR-TRIGGER] Executing click on button:', btnEl.id);
+    console.log('[VR-TRIGGER] Executing click on element:', btnEl.id);
     btnEl.emit('click');
     return true;
   }
@@ -1591,6 +1876,12 @@ function executeVRClickOnElement(el) {
 }
 
 window.triggerVRClick = function() {
+  // If in focus mode, clicking anywhere or on exit button exits focus
+  if (activeFocusSource) {
+    exitFocusView();
+    return true;
+  }
+
   // 1. Check laser controllers (generic laserControls, right hand, then left hand)
   var laserControls = document.getElementById('laserControls');
   var rightHand = document.getElementById('rightHand');
@@ -1608,7 +1899,7 @@ window.triggerVRClick = function() {
     }
   }
 
-  // 2. Check gaze cursor (cardboard reticle)
+  // 2. Check gaze cursor (cardboard center reticle)
   var cursorEl = document.getElementById('vr-cursor') || document.querySelector('[cursor]') || document.querySelector('a-cursor');
   if (cursorEl) {
     var cursorComp = cursorEl.components ? cursorEl.components.cursor : null;
@@ -1627,6 +1918,12 @@ window.triggerVRClick = function() {
       }
     }
   }
+
+  // 3. Fallback: if D-pad button is selected, trigger it
+  if (selectedVRButtonIndex >= 0) {
+    return triggerSelectedVRButton();
+  }
+
   return false;
 };
 
@@ -1648,17 +1945,86 @@ window.addEventListener('load', function() {
   setTimeout(setupControllerListeners, 1500);
 });
 
-// Bluetooth VR Controller key buttons (Enter, Space, Button A/B/X/Y, DPad Center, Volume triggers, etc.)
-// Extended keydown: Enter, NumpadEnter, Space, MediaPlayPause, keyCodes 13,23,66,79,85
+// Bluetooth VR Controller keyboard / key events
 window.addEventListener('keydown', function(e) {
   var code = e.keyCode || e.which;
-  var VR_CLICK_KEYS = [13, 23, 32, 66, 79, 85, 96, 97, 99, 100, 24, 25];
-  if (VR_CLICK_KEYS.indexOf(code) !== -1 || e.key === 'Enter' || e.key === ' ' || e.key === 'Select' || e.key === 'MediaPlayPause') {
+  var key = (e.key || '').toLowerCase();
+
+  // If in Focus Mode: Back / Escape / B / Space / Enter exits focus
+  if (activeFocusSource) {
+    if (code === 27 || key === 'escape' || code === 4 || code === 97 || key === 'b' || code === 13 || code === 32) {
+      e.preventDefault();
+      exitFocusView();
+      return;
+    }
+    if (code === 99 || key === 'x') {
+      e.preventDefault();
+      if (activeFocusSource === 'screen') exitFocusView();
+      else enterFocusMode('screen');
+      return;
+    }
+    if (code === 100 || key === 'y') {
+      e.preventDefault();
+      if (activeFocusSource === 'board') exitFocusView();
+      else enterFocusMode('board');
+      return;
+    }
+    if (code === 102 || key === 'm') {
+      e.preventDefault();
+      toggleMute();
+      return;
+    }
+  }
+
+  // Direct Shortcuts
+  if (code === 99 || key === 'x') { // Button X: Screen Focus
+    e.preventDefault();
+    toggleFocus('screen');
+    return;
+  }
+  if (code === 100 || key === 'y') { // Button Y: Board Focus
+    e.preventDefault();
+    toggleFocus('board');
+    return;
+  }
+  if (code === 102 || key === 'm') { // Button L1 / M: Mute
+    e.preventDefault();
+    toggleMute();
+    return;
+  }
+  if (code === 97 || code === 103 || key === 'h') { // Button B / R1 / H: Hand
+    e.preventDefault();
+    toggleHand();
+    return;
+  }
+  if (code === 108 || code === 109 || key === 'r') { // Button START / SELECT / R: Recenter
+    e.preventDefault();
+    fixScreen();
+    return;
+  }
+
+  // D-Pad navigation
+  if (code === 37 || code === 21) { // Left arrow / KEYCODE_DPAD_LEFT
+    e.preventDefault();
+    navigateVRConsole(-1);
+    return;
+  }
+  if (code === 39 || code === 22) { // Right arrow / KEYCODE_DPAD_RIGHT
+    e.preventDefault();
+    navigateVRConsole(1);
+    return;
+  }
+
+  // Click triggers: Enter, Space, Button A (96), DPad Center (23), Enter (66)
+  var VR_CLICK_KEYS = [13, 23, 32, 66, 96, 160];
+  if (VR_CLICK_KEYS.indexOf(code) !== -1 || key === 'enter' || key === ' ') {
+    e.preventDefault();
     window.showInputHUD('KEY ' + code);
-    window.triggerVRClick();
+    if (!window.triggerVRClick() && selectedVRButtonIndex >= 0) {
+      triggerSelectedVRButton();
+    }
   }
 });
-
 
 // ── Gamepad API polling (Bluetooth controllers with gamepad profile) ──
 var _gamepadPollId = null;
@@ -1671,34 +2037,62 @@ function pollGamepad() {
     var id = gp.index;
     if (!_prevGamepadButtons[id]) _prevGamepadButtons[id] = {};
 
-    // Buttons 0,1,2,3,5,7 = VR click; 8 or 9 = fixScreen (recenter)
-    var clickButtons = [0,1,2,3,5,7];
-    var recenterButtons = [8,9];
     for (var bi = 0; bi < gp.buttons.length; bi++) {
       var pressed = gp.buttons[bi].pressed;
       var wasPrev = !!_prevGamepadButtons[id][bi];
       if (pressed && !wasPrev) {
-        if (clickButtons.indexOf(bi) !== -1) {
-          window.showInputHUD('PAD btn ' + bi);
-          window.triggerVRClick();
-        } else if (recenterButtons.indexOf(bi) !== -1) {
-          window.showInputHUD('PAD recenter btn ' + bi);
-          fixScreen();
+        window.showInputHUD('PAD BTN ' + bi);
+
+        if (activeFocusSource) {
+          // In focus mode: Button 0 (A), Button 1 (B), or any click button exits focus
+          if (bi === 0 || bi === 1 || bi === 6 || bi === 7) {
+            exitFocusView();
+          } else if (bi === 2) { // Button X
+            if (activeFocusSource === 'screen') exitFocusView();
+            else enterFocusMode('screen');
+          } else if (bi === 3) { // Button Y
+            if (activeFocusSource === 'board') exitFocusView();
+            else enterFocusMode('board');
+          } else if (bi === 4) { // Button L1
+            toggleMute();
+          }
+        } else {
+          // Standard Classroom mode
+          if (bi === 0) { // Button A: Click targeted or selected button
+            if (!window.triggerVRClick() && selectedVRButtonIndex >= 0) {
+              triggerSelectedVRButton();
+            }
+          } else if (bi === 1) { // Button B: Toggle Hand
+            toggleHand();
+          } else if (bi === 2) { // Button X: Toggle Screen Focus
+            toggleFocus('screen');
+          } else if (bi === 3) { // Button Y: Toggle Board Focus
+            toggleFocus('board');
+          } else if (bi === 4) { // Button L1: Toggle Mic
+            toggleMute();
+          } else if (bi === 5) { // Button R1: Toggle Hand
+            toggleHand();
+          } else if (bi === 8 || bi === 9) { // Select / Start: Recenter
+            fixScreen();
+          } else if (bi === 14) { // D-pad Left
+            navigateVRConsole(-1);
+          } else if (bi === 15) { // D-pad Right
+            navigateVRConsole(1);
+          } else if (bi === 12) { // D-pad Up
+            rotateCameraBy(0, 5);
+          } else if (bi === 13) { // D-pad Down
+            rotateCameraBy(0, -5);
+          }
         }
-        // D-pad (buttons 12-15): rotate camera
-        if (bi === 12) rotateCameraBy(0, 5);   // up
-        if (bi === 13) rotateCameraBy(0, -5);  // down
-        if (bi === 14) rotateCameraBy(-5, 0);  // left
-        if (bi === 15) rotateCameraBy(5, 0);   // right
       }
       _prevGamepadButtons[id][bi] = pressed;
     }
 
-    // Sticks (axes 0-3): rotate camera yaw/pitch
-    var ax0 = gp.axes[0] || 0; // left stick X
-    var ax1 = gp.axes[1] || 0; // left stick Y
-    var ax2 = gp.axes[2] || 0; // right stick X
-    var ax3 = gp.axes[3] || 0; // right stick Y
+    // Analog Sticks (axes 0-3): camera look
+    var ax0 = gp.axes[0] || 0;
+    var ax1 = gp.axes[1] || 0;
+    var ax2 = gp.axes[2] || 0;
+    var ax3 = gp.axes[3] || 0;
     var deadzone = 0.2;
     var yawRate = 0, pitchRate = 0;
     if (Math.abs(ax0) > deadzone) yawRate += ax0 * 2.0;
@@ -1710,6 +2104,7 @@ function pollGamepad() {
     }
   }
 }
+
 function rotateCameraBy(yawDeg, pitchDeg) {
   var cam = document.getElementById('main-camera');
   if (!cam) return;
@@ -1719,7 +2114,7 @@ function rotateCameraBy(yawDeg, pitchDeg) {
     if (lc.pitchObject) lc.pitchObject.rotation.x -= (pitchDeg * Math.PI / 180);
   }
 }
-// Start gamepad poll at ~60Hz
+
 if (!_gamepadPollId) {
   _gamepadPollId = setInterval(pollGamepad, 16);
 }
@@ -1728,15 +2123,71 @@ if (!_gamepadPollId) {
 window.onNativeKey = function(code, isDown) {
   if (!isDown) return;
   window.showInputHUD('NATIVE ' + code);
-  // select/enter/click keys
-  var clickCodes = [23, 66, 96, 97, 99, 100, 62, 110]; // DPAD_CENTER, ENTER, BUTTON_A/B/X/Y, SPACE, NUMPAD_ENTER
-  var recenterCodes = [108, 109]; // BUTTON_START, BUTTON_SELECT
-  if (clickCodes.indexOf(code) !== -1) {
-    window.triggerVRClick();
-  } else if (recenterCodes.indexOf(code) !== -1) {
+
+  // If in Focus Mode: Back (4), Escape (111), Button B (97), Button A (96), Enter (66), Space (62) exits focus
+  if (activeFocusSource) {
+    var exitCodes = [4, 97, 111, 96, 23, 66, 62];
+    if (exitCodes.indexOf(code) !== -1) {
+      exitFocusView();
+      return;
+    }
+    if (code === 99) { // BUTTON_X
+      if (activeFocusSource === 'screen') exitFocusView();
+      else enterFocusMode('screen');
+      return;
+    }
+    if (code === 100) { // BUTTON_Y
+      if (activeFocusSource === 'board') exitFocusView();
+      else enterFocusMode('board');
+      return;
+    }
+    if (code === 102 || code === 24) { // BUTTON_L1 or VOLUME_UP
+      toggleMute();
+      return;
+    }
+  }
+
+  // 1. Direct Shortcuts
+  if (code === 99) { // BUTTON_X: Toggle Screen Focus
+    toggleFocus('screen');
+    return;
+  }
+  if (code === 100) { // BUTTON_Y: Toggle Board Focus
+    toggleFocus('board');
+    return;
+  }
+  if (code === 102 || code === 24) { // BUTTON_L1 / VOLUME_UP: Toggle Mic
+    toggleMute();
+    return;
+  }
+  if (code === 97 || code === 103 || code === 25) { // BUTTON_B / BUTTON_R1 / VOLUME_DOWN: Toggle Hand
+    toggleHand();
+    return;
+  }
+  if (code === 108 || code === 109) { // BUTTON_START / BUTTON_SELECT: Recenter
     fixScreen();
+    return;
+  }
+
+  // 2. D-Pad Left / Right Console Navigation
+  if (code === 21) { // KEYCODE_DPAD_LEFT
+    navigateVRConsole(-1);
+    return;
+  }
+  if (code === 22) { // KEYCODE_DPAD_RIGHT
+    navigateVRConsole(1);
+    return;
+  }
+
+  // 3. Primary Click / Trigger: BUTTON_A (96), DPAD_CENTER (23), ENTER (66), SPACE (62), NUMPAD_ENTER (160)
+  var clickCodes = [96, 23, 66, 62, 160];
+  if (clickCodes.indexOf(code) !== -1) {
+    if (!window.triggerVRClick() && selectedVRButtonIndex >= 0) {
+      triggerSelectedVRButton();
+    }
   }
 };
+
 window.onNativeAxis = function(x, y, rx, ry) {
   var deadzone = 0.2;
   var yawRate = 0, pitchRate = 0;
@@ -1755,7 +2206,7 @@ window.showInputHUD = function(msg) {
   if (!el) {
     el = document.createElement('div');
     el.id = 'input-hud-line';
-    el.style.cssText = 'position:fixed;bottom:80px;right:16px;z-index:10000;color:#38bdf8;font-size:11px;font-family:monospace;background:rgba(0,0,0,0.6);padding:3px 8px;border-radius:6px;pointer-events:none;';
+    el.style.cssText = 'position:fixed;bottom:80px;right:16px;z-index:10000;color:#38bdf8;font-size:12px;font-weight:700;font-family:monospace;background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.4);padding:4px 10px;border-radius:8px;pointer-events:none;letter-spacing:1px;';
     document.body.appendChild(el);
   }
   el.textContent = msg + ' [' + new Date().toLocaleTimeString() + ']';
@@ -1763,26 +2214,25 @@ window.showInputHUD = function(msg) {
   window._inputHudTimer = setTimeout(function(){ el.textContent = ''; }, 4000);
 };
 
-// Touch / Cardboard screen tap trigger (triggers VR click immediately on tap, ignoring 2D HUD touches)
+// Touch / Cardboard screen tap trigger (ignoring 2D HUD touches)
 window.addEventListener('touchstart', function(e) {
-  if (e.target && e.target.closest && e.target.closest('#hud-controls, #startup-overlay')) {
+  if (e.target && e.target.closest && e.target.closest('#hud-controls, #startup-overlay, #fs-focus-overlay')) {
     return;
   }
   window.triggerVRClick();
 }, { passive: true });
 
 window.addEventListener('click', function(e) {
-  if (e.target && e.target.closest && e.target.closest('#hud-controls, #startup-overlay')) {
+  if (e.target && e.target.closest && e.target.closest('#hud-controls, #startup-overlay, #fs-focus-overlay')) {
     return;
   }
   window.triggerVRClick();
 });
 
-// Calibration debug flag (false by default so markers are hidden; set to true if needed)
+// Calibration debug flag
 window.DEBUG_CALIBRATION = false;
 
 // Panorama pixel coordinates -> 3D world position on cylinder
-// Uses three.js CylinderGeometry math and real mesh transform (scale.x flip, BackSide, rotation.y = yawOffset)
 function pixelToWorld(px, py, r_dist) {
   var panoEl = document.getElementById('panorama-bg');
   var mesh = panoEl ? panoEl.getObject3D('mesh') : null;
@@ -1819,61 +2269,320 @@ function pixelToWorld(px, py, r_dist) {
   };
 }
 
+// ── FULLSCREEN FOCUS VIEW ARCHITECTURE (VR & Non-VR) ──────────────────────────
+var activeFocusSource = null;
+
+function enterFocusMode(source) {
+  if (source !== 'screen' && source !== 'board') return;
+  activeFocusSource = source;
+  console.log('[FOCUS-VIEW] Entering focus mode for: ' + source);
+
+  // Notify Android native bridge for hardware Back button routing
+  if (window.AndroidBridge && window.AndroidBridge.setFocusActive) {
+    try { window.AndroidBridge.setFocusActive(true); } catch(e){}
+  }
+
+  var scene = document.querySelector('a-scene');
+  var inVR = isStereoMode || (scene && scene.is && scene.is('vr-mode'));
+
+  if (inVR) {
+    // ── VR Stereoscopic Cardboard Mode ──
+    // 1. Hide front-wall panels
+    var sCont = document.getElementById('screen-container');
+    var wCont = document.getElementById('whiteboard-container');
+    if (sCont) sCont.setAttribute('visible', 'false');
+    if (wCont) wCont.setAttribute('visible', 'false');
+
+    // 2. Hide VR HUD console so it does not occlude the focus plane
+    var hud = document.getElementById('vr-hud-console');
+    if (hud) hud.setAttribute('visible', 'false');
+
+    // 3. Show Camera-Locked VR Focus Display
+    var vrCamFocus = document.getElementById('vr-camera-focus');
+    var focusPlane = document.getElementById('focus-plane');
+    if (vrCamFocus) {
+      vrCamFocus.setAttribute('visible', 'true');
+    }
+
+    // 4. Adapt focus plane size to source aspect ratio (fills ~96° FOV at z = -0.85m)
+    var aspect = 16 / 9;
+    if (source === 'screen') {
+      var vid = document.getElementById('teacher-video');
+      if (vid && vid.videoWidth > 0 && vid.videoHeight > 0) {
+        aspect = vid.videoWidth / vid.videoHeight;
+      }
+    } else if (source === 'board') {
+      var wbC = document.getElementById('wb-canvas');
+      if (wbC && wbC.width > 0 && wbC.height > 0) {
+        aspect = wbC.width / wbC.height;
+      }
+      aspect = Math.max(1.0, Math.min(2.0, aspect));
+    }
+
+    var maxW = 1.85, maxH = 1.10;
+    var fW = maxW, fH = maxW / aspect;
+    if (fH > maxH) {
+      fH = maxH;
+      fW = fH * aspect;
+    }
+    if (focusPlane) {
+      focusPlane.setAttribute('width', fW.toFixed(3));
+      focusPlane.setAttribute('height', fH.toFixed(3));
+      var exitBtn = document.getElementById('focus-exit-btn');
+      if (exitBtn) {
+        exitBtn.setAttribute('position', '0 ' + (-fH / 2 - 0.10).toFixed(3) + ' 0.02');
+      }
+    }
+
+    syncFocusTexture();
+  } else {
+    // ── 2D Native Phone / Non-VR Mode ──
+    var overlay = document.getElementById('fs-focus-overlay');
+    var titleEl = document.getElementById('fs-focus-title');
+    var fsVid = document.getElementById('fs-focus-video');
+    var fsCvs = document.getElementById('fs-focus-canvas');
+    if (overlay) overlay.style.display = 'flex';
+    if (titleEl) titleEl.textContent = source === 'screen' ? "TEACHER'S SCREEN" : "CLASS WHITEBOARD";
+
+    if (source === 'screen') {
+      if (fsCvs) fsCvs.style.display = 'none';
+      if (fsVid) {
+        fsVid.style.display = 'block';
+        var tVid = document.getElementById('teacher-video');
+        if (tVid && tVid.srcObject) {
+          fsVid.srcObject = tVid.srcObject;
+          fsVid.play().catch(function(){});
+        }
+      }
+    } else {
+      if (fsVid) fsVid.style.display = 'none';
+      if (fsCvs) {
+        fsCvs.style.display = 'block';
+        syncFsWhiteboard();
+      }
+    }
+  }
+
+  renderFocusScreenCanvas();
+  renderFocusBoardCanvas();
+}
+
+function exitFocusView() {
+  if (!activeFocusSource) return;
+  console.log('[FOCUS-VIEW] Exiting focus mode');
+  activeFocusSource = null;
+
+  // Notify Android native bridge
+  if (window.AndroidBridge && window.AndroidBridge.setFocusActive) {
+    try { window.AndroidBridge.setFocusActive(false); } catch(e){}
+  }
+
+  // Hide 2D Phone Overlay
+  var overlay = document.getElementById('fs-focus-overlay');
+  var fsVid = document.getElementById('fs-focus-video');
+  var fsCvs = document.getElementById('fs-focus-canvas');
+  if (overlay) overlay.style.display = 'none';
+  if (fsVid) {
+    fsVid.pause();
+    fsVid.srcObject = null;
+    fsVid.style.display = 'none';
+  }
+  if (fsCvs) fsCvs.style.display = 'none';
+
+  // Hide VR Camera-locked focus display
+  var vrCamFocus = document.getElementById('vr-camera-focus');
+  if (vrCamFocus) vrCamFocus.setAttribute('visible', 'false');
+
+  // Restore VR HUD console
+  var hud = document.getElementById('vr-hud-console');
+  if (hud) hud.setAttribute('visible', 'true');
+
+  // Restore front-wall panels
+  var sCont = document.getElementById('screen-container');
+  var wCont = document.getElementById('whiteboard-container');
+  if (sCont) sCont.setAttribute('visible', 'true');
+  if (wCont) wCont.setAttribute('visible', 'true');
+
+  renderFocusScreenCanvas();
+  renderFocusBoardCanvas();
+}
+
+function toggleFocus(source) {
+  if (activeFocusSource === source) {
+    exitFocusView();
+  } else {
+    enterFocusMode(source);
+  }
+}
+
+window.enterFocusMode = enterFocusMode;
+window.exitFocusView = exitFocusView;
+window.toggleFocus = toggleFocus;
+
+function syncFocusTexture() {
+  if (activeFocusSource === 'board') {
+    syncFsWhiteboard();
+  }
+
+  var fp = document.getElementById('focus-plane');
+  if (!fp) return;
+  var fMesh = fp.getObject3D('mesh');
+  if (!fMesh || !fMesh.material) return;
+
+  var THREE = AFRAME.THREE || window.THREE;
+
+  if (activeFocusSource === 'screen') {
+    var sb = document.getElementById('screen-board');
+    var sbMesh = sb ? sb.getObject3D('mesh') : null;
+    if (sbMesh && sbMesh.material && sbMesh.material.map) {
+      fMesh.material.map = sbMesh.material.map; // Share the high-res WebRTC video texture!
+      fMesh.material.map.minFilter = THREE.LinearFilter;
+      fMesh.material.map.magFilter = THREE.LinearFilter;
+      fMesh.material.map.generateMipmaps = false;
+      fMesh.material.color.set(0xffffff);
+      fMesh.material.opacity = 1.0;
+      fMesh.material.transparent = false;
+    } else {
+      var tVid = document.getElementById('teacher-video');
+      if (tVid && tVid.videoWidth > 0 && THREE) {
+        if (!fMesh.material.map || !fMesh.material.map.image) {
+          fMesh.material.map = new THREE.VideoTexture(tVid);
+          fMesh.material.map.minFilter = THREE.LinearFilter;
+          fMesh.material.map.magFilter = THREE.LinearFilter;
+          fMesh.material.map.generateMipmaps = false;
+        }
+        fMesh.material.color.set(0xffffff);
+        fMesh.material.opacity = 1.0;
+        fMesh.material.transparent = false;
+      } else {
+        fMesh.material.map = null;
+        fMesh.material.color.set(0x0f172a);
+      }
+    }
+  } else if (activeFocusSource === 'board') {
+    var wb = document.getElementById('wb-plane');
+    var wbMesh = wb ? wb.getObject3D('mesh') : null;
+    if (wbMesh && wbMesh.material && wbMesh.material.map) {
+      fMesh.material.map = wbMesh.material.map;
+      fMesh.material.color.set(0xffffff);
+      fMesh.material.opacity = 1.0;
+      fMesh.material.transparent = false;
+    } else if (wbTexture) {
+      fMesh.material.map = wbTexture;
+      fMesh.material.color.set(0xffffff);
+      fMesh.material.opacity = 1.0;
+      fMesh.material.transparent = false;
+    } else {
+      var wbCanvas = document.getElementById('wb-canvas');
+      if (wbCanvas && THREE) {
+        fMesh.material.map = new THREE.CanvasTexture(wbCanvas);
+        fMesh.material.map.minFilter = THREE.LinearFilter;
+        fMesh.material.map.magFilter = THREE.LinearFilter;
+        fMesh.material.color.set(0xffffff);
+        fMesh.material.opacity = 1.0;
+      }
+    }
+  }
+  fMesh.material.needsUpdate = true;
+}
+window.syncFocusTexture = syncFocusTexture;
+
+function syncFsWhiteboard() {
+  var fsCvs = document.getElementById('fs-focus-canvas');
+  var wbC = document.getElementById('wb-canvas');
+  if (!fsCvs || !wbC || activeFocusSource !== 'board') return;
+  if (fsCvs.width !== wbC.width || fsCvs.height !== wbC.height) {
+    fsCvs.width = wbC.width;
+    fsCvs.height = wbC.height;
+  }
+  var ctx = fsCvs.getContext('2d');
+  ctx.drawImage(wbC, 0, 0);
+}
+window.syncFsWhiteboard = syncFsWhiteboard;
+
+
 // Update panels on front wall according to panorama pixel mapping
 function updateClassroomPanels() {
   var cfg = SCENE_CONFIG.panorama;
   var r = cfg.radius || 25;
   var r_panel = 23.5; // inside cylinder to avoid depth-clipping by panorama
   var cylinderHeight = 2 * Math.PI * r * (431 / 2576);
+  var panelScale = (SCENE_CONFIG && SCENE_CONFIG.panelScale) || 1.12;
 
-  // 1. SCREEN SHARE panel on projector screen (panorama px x 248–415, y 100–250, center: px 331.5, py 175.0)
-  // Configured 10.11 x 9.31 m at r=25
+  // 1. SCREEN SHARE panel on projector screen (panorama px x 248-415, y 100-250, center: px 331.5, py 175.0)
   var dTheta_screen = ((415 - 248) / 2576) * 2 * Math.PI;
-  var screenW = (SCENE_CONFIG.classroom && SCENE_CONFIG.classroom.screenWidth) || (2 * r_panel * Math.sin(dTheta_screen / 2));
-  var screenH = (SCENE_CONFIG.classroom && SCENE_CONFIG.classroom.screenHeight) || (((250 - 100) / 431) * cylinderHeight);
+  var baseScreenW = (SCENE_CONFIG.classroom && SCENE_CONFIG.classroom.screenWidth) || (2 * r_panel * Math.sin(dTheta_screen / 2));
+  var baseScreenH = (SCENE_CONFIG.classroom && SCENE_CONFIG.classroom.screenHeight) || (((250 - 100) / 431) * cylinderHeight);
+  var screenW = baseScreenW * panelScale;
+  var screenH = baseScreenH * panelScale;
+  var deltaW_screen = screenW - baseScreenW;
+  var deltaH_screen = screenH - baseScreenH;
+  // Shared inner edge fixed: left edge stays fixed, grows outward to right (+x)
+  var dx_screen = deltaW_screen / 2;
+  // Height: grows 70% upward, 30% downward => center shift = +0.2 * deltaH
+  var dy_screen = deltaH_screen * 0.2;
   var screen = pixelToWorld(331.5, 175.0, r_panel);
 
   var screenCont = document.getElementById('screen-container');
   var screenBoard = document.getElementById('screen-board');
   var screenBack = document.getElementById('screen-back') || (screenCont ? screenCont.querySelector('a-plane[position="0 0 -0.02"]') : null);
+  var screenExpandBtn = document.getElementById('screen-expand-btn');
   if (screenCont) {
     screenCont.setAttribute('position', screen.pos.map(function(v){ return v.toFixed(3); }).join(' '));
     screenCont.setAttribute('rotation', '0 ' + screen.rot[1].toFixed(2) + ' 0');
   }
   if (screenBoard) {
+    screenBoard.setAttribute('position', dx_screen.toFixed(3) + ' ' + dy_screen.toFixed(3) + ' 0');
     screenBoard.setAttribute('width', screenW.toFixed(2));
     screenBoard.setAttribute('height', screenH.toFixed(2));
     if (screenBoard.object3D) { screenBoard.object3D.renderOrder = 2; screenBoard.object3D.traverse(function(c){ if(c.material) c.material.depthTest = true; }); }
     if (screenBack) {
+      screenBack.setAttribute('position', dx_screen.toFixed(3) + ' ' + dy_screen.toFixed(3) + ' -0.02');
       screenBack.setAttribute('width', (screenW + 0.16).toFixed(2));
       screenBack.setAttribute('height', (screenH + 0.16).toFixed(2));
       if (screenBack.object3D) { screenBack.object3D.renderOrder = 1; screenBack.object3D.traverse(function(c){ if(c.material) c.material.depthTest = true; }); }
     }
+    if (screenExpandBtn) {
+      screenExpandBtn.setAttribute('position', (dx_screen + screenW / 2 - 0.25).toFixed(3) + ' ' + (dy_screen - screenH / 2 + 0.25).toFixed(3) + ' 0.03');
+    }
     console.log('[SCREEN] pos=' + screen.pos.map(function(v){ return v.toFixed(2); }).join(',') + ' az=' + screen.azimuth.toFixed(2) + '° w=' + screenW.toFixed(2) + 'm h=' + screenH.toFixed(2) + 'm (fit=' + SCENE_CONFIG.screenFit + ')');
   }
 
-  // 2. WHITEBOARD panel on left whiteboard (panorama px x 130–248, y 148–252, center: px 189.0, py 200.0)
-  // Configured 7.17 x 6.34 m at r=25
+  // 2. WHITEBOARD panel on left whiteboard (panorama px x 130-248, y 148-252, center: px 189.0, py 200.0)
   var dTheta_wb = ((248 - 130) / 2576) * 2 * Math.PI;
-  var wbW = (SCENE_CONFIG.classroom && SCENE_CONFIG.classroom.whiteboardWidth) || (2 * r_panel * Math.sin(dTheta_wb / 2));
-  var wbH = (SCENE_CONFIG.classroom && SCENE_CONFIG.classroom.whiteboardHeight) || (((252 - 148) / 431) * cylinderHeight);
+  var baseWbW = (SCENE_CONFIG.classroom && SCENE_CONFIG.classroom.whiteboardWidth) || (2 * r_panel * Math.sin(dTheta_wb / 2));
+  var baseWbH = (SCENE_CONFIG.classroom && SCENE_CONFIG.classroom.whiteboardHeight) || (((252 - 148) / 431) * cylinderHeight);
+  var wbW = baseWbW * panelScale;
+  var wbH = baseWbH * panelScale;
+  var deltaW_wb = wbW - baseWbW;
+  var deltaH_wb = wbH - baseWbH;
+  // Shared inner edge fixed: right edge stays fixed, grows outward to left (-x)
+  var dx_wb = -deltaW_wb / 2;
+  // Height: grows 70% upward, 30% downward => center shift = +0.2 * deltaH
+  var dy_wb = deltaH_wb * 0.2;
   var wb = pixelToWorld(189.0, 200.0, r_panel);
 
   var wbCont = document.getElementById('whiteboard-container');
   var wbPlane = document.getElementById('wb-plane');
   var wbBack = document.getElementById('wb-back') || (wbCont ? wbCont.querySelector('a-plane[position="0 0 -0.02"]') : null);
+  var wbExpandBtn = document.getElementById('wb-expand-btn');
   if (wbCont) {
     wbCont.setAttribute('position', wb.pos.map(function(v){ return v.toFixed(3); }).join(' '));
     wbCont.setAttribute('rotation', '0 ' + wb.rot[1].toFixed(2) + ' 0');
   }
   if (wbPlane) {
+    wbPlane.setAttribute('position', dx_wb.toFixed(3) + ' ' + dy_wb.toFixed(3) + ' 0');
     wbPlane.setAttribute('width', wbW.toFixed(2));
     wbPlane.setAttribute('height', wbH.toFixed(2));
     if (wbPlane.object3D) { wbPlane.object3D.renderOrder = 2; wbPlane.object3D.traverse(function(c){ if(c.material) c.material.depthTest = true; }); }
     if (wbBack) {
+      wbBack.setAttribute('position', dx_wb.toFixed(3) + ' ' + dy_wb.toFixed(3) + ' -0.02');
       wbBack.setAttribute('width', (wbW + 0.16).toFixed(2));
       wbBack.setAttribute('height', (wbH + 0.16).toFixed(2));
       if (wbBack.object3D) { wbBack.object3D.renderOrder = 1; wbBack.object3D.traverse(function(c){ if(c.material) c.material.depthTest = true; }); }
+    }
+    if (wbExpandBtn) {
+      wbExpandBtn.setAttribute('position', (dx_wb + wbW / 2 - 0.25).toFixed(3) + ' ' + (dy_wb - wbH / 2 + 0.25).toFixed(3) + ' 0.03');
     }
     console.log('[WHITEBOARD] pos=' + wb.pos.map(function(v){ return v.toFixed(2); }).join(',') + ' az=' + wb.azimuth.toFixed(2) + '° w=' + wbW.toFixed(2) + 'm h=' + wbH.toFixed(2) + 'm');
   }
