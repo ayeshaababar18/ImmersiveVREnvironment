@@ -22,7 +22,6 @@
     <!-- Firebase SDKs for Whiteboard sync -->
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsrsasign/10.5.24/jsrsasign-all-min.js"></script>
     
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
@@ -558,136 +557,40 @@
           });
       }
 
-      // --- JaaS Student Credentials ---
-      const jaasKid = 'vpaas-magic-cookie-e7ea90f23c3249fb8ce6805ade3e625c/82c17e'; 
-      const jaasPrivateKey = `-----BEGIN PRIVATE KEY-----
-MIIEvwIBADANBgkqhkiG9w0BAQEFAASCBKkwggSlAgEAAoIBAQDIWzN/uEYGy+Qn
-raKZKtirdF1Ms1nDrLrkTr+PcHTW6dQonEn+mSm2jL28ue04YwsUmebQFjRzNvo2
-VZmO4n9oq/qQ5RRd+SzCe+gqPkw+xRqrPqbTOrtp0dwtM15QA88QoUxSRQQJuQpp
-5jTwEzg48jO5DW9Pmr8e5gmPf1GdUZJXtSX6WHYsMNfG8+UZ5cGgraPMtISlYKGT
-LO5P0gTCXXBhbEsi6CTss0MT+9xtHyyrk16TsS/lozRG0C3QB9WZyW1uZfzN/qmU
-4BBFtBwkq+4F6sQxOMvfB7ZCq0pTkbGXcDRIMaKEFq99jnef05CEEYvqY57ujCED
-C5J721u7AgMBAAECggEBALn7RsPBJ2e5rlFSscOibTxCqTTAq4ui9F1n6BPbXOn+
-Zk1IPruSK5Fj9eCRam3UKn32GraAVjG5D+yN6xwijgh40//aVdyhp3XlFO7Zo2cF
-Cit53dvoAf5JqyteKqb10ilqwPEBVa080jjZU7yi6qaZ1X9qxC/NwqmI+cj1c6om
-YFpYCg//jbnMIGnnZFFghWeOJr4eOMnqw7bpt+0/2q9/pepmkVFvrkWVNaOrE2TY
-rRq3rwWoydyJVr6m8ZdLOmqJy7ZQ7mp/9Yle/Kdbkqx8eUeaviy9B4Fg8xO5xv56
-np2NgW31yPcjuFpjmGnX7NTskwIoM2ZaZUmOJUIfWikCgYEA7UaJg90kiiy7hwSf
-EvpGbDws1MZYlwHmPmgaATDAUJoZLrPK5qOocNfhJzV9SAXD/u4YYEOjocTtc2SM
-mL6gWIYK6tXYx+8aCZ++mUchGcRpox1gjE9/Iag1BjeAHU4IOq5l7Zx//l2GvA/Q
-ISRATsoEDSbEHZepeiI/A8fyX2UCgYEA2CrRMwuTodQdi9DFKM6mltltXJ40V9Ee
-/Sk1OijFDr90OAIAOkKjt/srmgdRhwjwSwS7opu3KArBZWZS8wNNvHgPblELdqD/
-qnwdtx22mNp1HFQaaO7/K0vIGjUAhP2vr7GZDYocwkF3TmDDAFDT78mGMk3VSWLY
-fJHu409N7J8CgYEA0UR5+mPrWzZyunVX+zvjKoi0HYFGFwEk2XulG9GsfCo89ZS6
-6koDQGsV+CfT89ap80h5FUXyprVxm2leG0VdVFX8gPvUcxmthDlwt+0lA33YkXVS
-ds2SWdPp2C7Q/oeY+HBiE3wI4wYH1Au6S9CWKyc/BX5gT504azCTFTmeyYUCgYEA
-gLQdknLWF4gff1txx/YiIbaa8oYPTCnqdXjPhC06BqnfHGm0kPuUVrppH3A0Dl44
-E7JhtVNZHbIpq6HcyWuyIQCqz1fZp2v8TRlQ5/H9Ac0v5Qn+H3QM4U5heZkNEiGp
-NMZdBj6xGMe5rSTXdZyqUx59k/3be7IqiyCoRxa0oqkCgYBB0e0FUbrSKhuKlsZr
-4Jd79iWME/7N9KJYpByh21PkH5Mj0B8wms2XVcIahegT+EKQ6G+KJCBQNdFTnlCD
-Q3eU/EsMOy5gM/2iwIzvijo89AAdD0wmi0z+/p23cnps+nTIsvoD9DRfgc3xWz4c
-jmbvmNOFMKwY+MhBp70RmynTVQ==
------END PRIVATE KEY-----`;
-
-      function generateStudentJaaSToken() {
-          try {
-              if (typeof KJUR === 'undefined') return null;
-              const jaasAppId = jaasKid.split('/')[0];
-              const header = { alg: "RS256", typ: "JWT", kid: jaasKid };
-              const now = Math.floor(Date.now() / 1000);
-              const payload = {
-                  aud: "jitsi",
-                  iss: "chat",
-                  iat: now,
-                  exp: now + 7200,
-                  nbf: now - 30,
-                  sub: jaasAppId,
-                  room: "*",
-                  context: {
-                      features: { livestreaming: false, recording: false },
-                      user: {
-                          moderator: "false",
-                          name: window.studentName || "Student",
-                          id: "student_" + Math.random().toString(36).substring(7)
-                      }
-                  }
-              };
-              return KJUR.jws.JWS.sign("RS256", JSON.stringify(header), JSON.stringify(payload), jaasPrivateKey);
-          } catch(e) {
-              console.warn("Student JaaS token error:", e);
-              return null;
-          }
-      }
-
       function connectJitsi(code) {
           updateStatus('CONNECTING...');
           try { JitsiMeetJS.init({ disableAudioLevels: true }); } catch(e){}
 
-          const roomName = ('vrclassroom_' + code).toLowerCase();
-          const jaasAppId = jaasKid.split('/')[0];
-          const studentJwt = generateStudentJaaSToken();
+          const roomName = 'VRClassroom_' + code;
+          const cfg = window.config || {};
+          const hosts = (cfg.hosts && cfg.hosts.domain) ? Object.assign({}, cfg.hosts) : {
+              domain: 'alpha.jitsi.net',
+              muc: 'conference.alpha.jitsi.net'
+          };
+          delete hosts.focus;
 
-          function tryJaas() {
-              const jaasUrl = 'wss://8x8.vc/' + jaasAppId + '/xmpp-websocket?room=' + roomName;
-              const jaasConfig = {
-                  hosts: {
-                      domain: '8x8.vc',
-                      muc: 'conference.' + jaasAppId + '.8x8.vc',
-                      focus: 'focus.8x8.vc'
-                  },
-                  serviceUrl: jaasUrl,
-                  websocket: jaasUrl,
-                  enableLipSync: false,
-                  disableAudioLevels: true,
-                  p2p: { enabled: false }
-              };
-
-              if (jitsiConn) {
-                  try { jitsiConn.disconnect(); } catch(e){}
-                  jitsiConn = null;
-              }
-
-              jitsiConn = new JitsiMeetJS.JitsiConnection(null, studentJwt, jaasConfig);
-              jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_ESTABLISHED, () => {
-                  console.log('[VR] Connected to 8x8 JaaS via ' + jaasUrl);
-                  joinConference(roomName);
-              });
-              jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_FAILED, (err) => {
-                  console.warn('[VR] JaaS connection failed, falling back to meet.jit.si', err);
-                  tryFallback('wss://meet.jit.si/xmpp-websocket?room=' + roomName, false);
-              });
-              jitsiConn.connect();
-          }
-
-          function tryFallback(serviceUrl, isBosh) {
-              const fallbackConfig = {
-                  hosts: {
-                      domain: 'meet.jit.si',
-                      muc: 'conference.meet.jit.si',
-                      anonymousdomain: 'guest.meet.jit.si',
-                      focus: 'focus.meet.jit.si'
-                  },
+          function doConnect(serviceUrl, isFallback) {
+              const c = Object.assign({}, cfg, {
+                  hosts: hosts,
                   serviceUrl: serviceUrl,
-                  websocket: serviceUrl,
-                  enableLipSync: false,
-                  disableAudioLevels: true,
-                  p2p: { enabled: false }
-              };
+                  bosh: 'https://alpha.jitsi.net/http-bind?room=' + roomName,
+                  websocket: 'wss://alpha.jitsi.net/xmpp-websocket?room=' + roomName
+              });
 
               if (jitsiConn) {
                   try { jitsiConn.disconnect(); } catch(e){}
                   jitsiConn = null;
               }
 
-              jitsiConn = new JitsiMeetJS.JitsiConnection(null, null, fallbackConfig);
+              jitsiConn = new JitsiMeetJS.JitsiConnection(null, null, c);
               jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_ESTABLISHED, () => {
                   console.log('[VR] Connected via ' + serviceUrl);
                   joinConference(roomName);
               });
               jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_FAILED, (err) => {
-                  console.warn('[VR] Connection failed on ' + serviceUrl, err);
-                  if (!isBosh) {
-                      tryFallback('https://meet.jit.si/http-bind?room=' + roomName, true);
+                  console.warn('[VR] Jitsi connection failed on ' + serviceUrl, err);
+                  if (!isFallback) {
+                      doConnect('https://alpha.jitsi.net/http-bind?room=' + roomName, true);
                   } else {
                       updateStatus('FAILED');
                   }
@@ -695,7 +598,7 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
               jitsiConn.connect();
           }
 
-          tryJaas();
+          doConnect('wss://alpha.jitsi.net/xmpp-websocket?room=' + roomName, false);
       }
 
       function joinConference(roomName) {
