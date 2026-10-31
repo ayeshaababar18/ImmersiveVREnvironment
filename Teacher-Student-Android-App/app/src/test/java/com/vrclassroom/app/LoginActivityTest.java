@@ -65,7 +65,7 @@ public class LoginActivityTest {
         MaterialButton btnLogin = activity.findViewById(R.id.btnLogin);
         ProgressBar progressBar = activity.findViewById(R.id.progressBar);
 
-        etEmail.setText("teacher@example.com");
+        etEmail.setText("teacher@gmail.com");
         etPassword.setText("password123");
 
         // Assert: Button should be enabled before clicking
@@ -91,7 +91,7 @@ public class LoginActivityTest {
         TextInputEditText etPassword = activity.findViewById(R.id.etPassword);
         ProgressBar progressBar = activity.findViewById(R.id.progressBar);
 
-        etEmail.setText("teacher@example.com");
+        etEmail.setText("teacher@gmail.com");
         etPassword.setText("password123");
 
         // Assert: Progress bar should be GONE initially
@@ -119,7 +119,7 @@ public class LoginActivityTest {
         TextInputEditText etEmail = activity.findViewById(R.id.etEmail);
         TextInputEditText etPassword = activity.findViewById(R.id.etPassword);
 
-        etEmail.setText("user@example.com");
+        etEmail.setText("user@gmail.com");
         etPassword.setText("wrongpassword");
 
         // Act
@@ -158,7 +158,7 @@ public class LoginActivityTest {
         TextInputEditText etEmail = activity.findViewById(R.id.etEmail);
         TextInputEditText etPassword = activity.findViewById(R.id.etPassword);
 
-        etEmail.setText("unregistered@example.com");
+        etEmail.setText("unregistered@gmail.com");
         etPassword.setText("somepassword");
 
         // Act
@@ -218,7 +218,7 @@ public class LoginActivityTest {
         TextInputEditText etEmail = activity.findViewById(R.id.etEmail);
         TextInputEditText etPassword = activity.findViewById(R.id.etPassword);
 
-        etEmail.setText("user@example.com");
+        etEmail.setText("user@gmail.com");
         etPassword.setText(""); // Empty
 
         // Act
@@ -245,7 +245,7 @@ public class LoginActivityTest {
         TextInputEditText etEmail = activity.findViewById(R.id.etEmail);
         TextInputEditText etPassword = activity.findViewById(R.id.etPassword);
 
-        etEmail.setText("user@example.com");
+        etEmail.setText("user@gmail.com");
         etPassword.setText("password123");
 
         // Act: Click login — this triggers Firebase which may timeout

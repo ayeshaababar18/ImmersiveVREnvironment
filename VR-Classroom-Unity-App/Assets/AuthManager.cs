@@ -33,13 +33,29 @@ public class AuthManager : MonoBehaviour
 		@"^[a-zA-Z0-9](?:[a-zA-Z0-9._%+\-]*[a-zA-Z0-9])?@(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$",
 		RegexOptions.Compiled);
 
+	private static readonly HashSet<string> TrustedDomains = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase)
+	{
+		"gmail.com", "outlook.com", "hotmail.com", "yahoo.com", "icloud.com", "live.com", "msn.com"
+	};
+
+	public static bool IsAllowedDomain(string email)
+	{
+		if (string.IsNullOrEmpty(email) || !email.Contains("@")) return false;
+		string[] parts = email.Trim().Split('@');
+		string domain = parts[parts.Length - 1].ToLowerInvariant();
+		if (TrustedDomains.Contains(domain)) return true;
+		if (domain.Equals("edu") || domain.EndsWith(".edu") || Regex.IsMatch(domain, @"\.(edu|ac)\.[a-z]{2,}$")) return true;
+		return false;
+	}
+
 	public static bool IsValidEmail(string email)
 	{
 		if (string.IsNullOrEmpty(email)) return false;
 		string trimmed = email.Trim();
 		if (trimmed.Length == 0 || trimmed.Length > 254) return false;
 		if (trimmed.Contains(" ") || trimmed.Contains("..")) return false;
-		return EmailRegex.IsMatch(trimmed);
+		if (!EmailRegex.IsMatch(trimmed)) return false;
+		return IsAllowedDomain(trimmed);
 	}
 
 	void Start()
@@ -84,7 +100,7 @@ public class AuthManager : MonoBehaviour
 
 		if (!IsValidEmail(email))
 		{
-			ShowToast("Please enter a valid email address (e.g. name@domain.com).");
+			ShowToast("Only trusted providers (Gmail, Outlook, Yahoo, iCloud) or .edu domains are allowed.");
 			return;
 		}
 
@@ -102,10 +118,17 @@ public class AuthManager : MonoBehaviour
 				return;
 			}
 
-			string userId = task.Result.User.UserId;
-			Dictionary<string, object> userData = new Dictionary<string, object> { { "Name", name }, { "Role", role } };
+			FirebaseUser user = task.Result.User;
+			user.SendEmailVerificationAsync();
+			string userId = user.UserId;
+			Dictionary<string, object> userData = new Dictionary<string, object> {
+				{ "Name", name },
+				{ "Role", role },
+				{ "emailVerified", false }
+			};
 			dbReference.Child("users").Child(userId).SetValueAsync(userData);
-			ShowToast("Success! Account created.");
+			auth.SignOut();
+			ShowToast("Verification link sent to " + email + ". Please verify before logging in.");
 		});
 	}
 
@@ -132,6 +155,15 @@ public class AuthManager : MonoBehaviour
 				ShowToast("Login failed! Check your credentials.");
 				return;
 			}
+
+			FirebaseUser user = task.Result.User;
+			if (user != null && !user.IsEmailVerified)
+			{
+				auth.SignOut();
+				ShowToast("Email not verified! Check your inbox.");
+				return;
+			}
+
 			ShowToast("Login Successful!");
 		});
 	}

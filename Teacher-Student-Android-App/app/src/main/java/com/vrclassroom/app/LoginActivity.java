@@ -22,6 +22,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.button.MaterialButton;
@@ -195,11 +196,21 @@ public class LoginActivity extends AppCompatActivity {
         mAuth.signInWithEmailAndPassword(email, password)
             .addOnCompleteListener(this, task -> {
                 if (task.isSuccessful()) {
-                    // Sign-in succeeded — now determine user role
                     FirebaseUser user = mAuth.getCurrentUser();
                     if (user != null) {
-                        Toast.makeText(this, R.string.login_success, Toast.LENGTH_SHORT).show();
-                        routeUserByRole(user.getUid());
+                        // Reload user state to get latest emailVerified status from server
+                        user.reload().addOnCompleteListener(reloadTask -> {
+                            if (!user.isEmailVerified()) {
+                                showLoading(false);
+                                showUnverifiedEmailDialog(user, email);
+                                return;
+                            }
+                            // Email is verified — sync to DB and proceed
+                            mDatabase.child("users").child(user.getUid()).child("emailVerified").setValue(true);
+                            showLoading(false);
+                            Toast.makeText(this, R.string.login_success, Toast.LENGTH_SHORT).show();
+                            routeUserByRole(user.getUid());
+                        });
                     }
                 } else {
                     // Sign-in failed — show inline error under password field + Toast
@@ -233,6 +244,33 @@ public class LoginActivity extends AppCompatActivity {
      *
      * @param uid The Firebase UID of the authenticated user
      */
+    private void showUnverifiedEmailDialog(FirebaseUser user, String email) {
+        new AlertDialog.Builder(this)
+            .setTitle(R.string.dialog_email_unverified_title)
+            .setMessage(getString(R.string.dialog_email_unverified_msg, email))
+            .setPositiveButton(R.string.btn_resend_verification, (dialog, which) -> {
+                if (user != null) {
+                    user.sendEmailVerification()
+                        .addOnCompleteListener(sendTask -> {
+                            mAuth.signOut();
+                            if (sendTask.isSuccessful()) {
+                                Toast.makeText(LoginActivity.this, R.string.verification_email_resent, Toast.LENGTH_LONG).show();
+                            } else {
+                                String err = sendTask.getException() != null ? sendTask.getException().getMessage() : "Unknown error";
+                                Toast.makeText(LoginActivity.this, getString(R.string.verification_email_resend_failed, err), Toast.LENGTH_LONG).show();
+                            }
+                        });
+                } else {
+                    mAuth.signOut();
+                }
+            })
+            .setNegativeButton(R.string.btn_ok, (dialog, which) -> {
+                mAuth.signOut();
+            })
+            .setCancelable(false)
+            .show();
+    }
+
     private void routeUserByRole(String uid) {
         mDatabase.child("users").child(uid).child("role")
             .addListenerForSingleValueEvent(new ValueEventListener() {

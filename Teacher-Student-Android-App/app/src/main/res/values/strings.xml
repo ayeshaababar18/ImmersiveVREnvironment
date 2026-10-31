@@ -16,7 +16,21 @@
     <string name="link_no_account">Don\'t have an account? <b>Register</b></string>
     <string name="error_empty_email">Please enter your email</string>
     <string name="error_invalid_email">Please enter a valid email (e.g. name@domain.com)</string>
+    <string name="error_unsupported_domain">Only trusted providers (Gmail, Outlook, Yahoo, iCloud) or educational domains (.edu) are allowed</string>
     <string name="error_empty_password">Please enter your password</string>
+    <string name="dialog_email_verification_title">Verify Your Email</string>
+    <string name="dialog_email_verification_msg">A verification email has been sent to %1$s.
+
+Please check your inbox (and spam folder) and click the verification link before logging in.</string>
+    <string name="btn_go_to_login">Go to Login</string>
+    <string name="dialog_email_unverified_title">Email Not Verified</string>
+    <string name="dialog_email_unverified_msg">Your email address (%1$s) has not been verified yet.
+
+Please verify your email via the link sent to your inbox before logging in.</string>
+    <string name="btn_resend_verification">Resend Verification Link</string>
+    <string name="btn_ok">OK</string>
+    <string name="verification_email_resent">Verification email resent! Please check your inbox.</string>
+    <string name="verification_email_resend_failed">Failed to resend verification email: %1$s</string>
     <string name="login_failed">Login failed: %1$s</string>
     <string name="login_success">Login successful!</string>
 

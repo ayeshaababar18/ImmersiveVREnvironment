@@ -96,7 +96,7 @@ public class RegisterActivityTest {
         MaterialButton btnRegister = activity.findViewById(R.id.btnRegister);
 
         etFullName.setText("Test User");
-        etEmail.setText("test@example.com");
+        etEmail.setText("test@gmail.com");
         etPassword.setText("password123");
         etConfirmPassword.setText("password123");
         rgRole.check(R.id.rbStudent);
@@ -137,7 +137,7 @@ public class RegisterActivityTest {
         RadioGroup rgRole = activity.findViewById(R.id.rgRole);
 
         etFullName.setText("Test User");
-        etEmail.setText("test@example.com");
+        etEmail.setText("test@gmail.com");
         etPassword.setText("password123");
         etConfirmPassword.setText("password123");
         rgRole.clearCheck(); // No role selected
@@ -163,7 +163,7 @@ public class RegisterActivityTest {
         RadioGroup rgRole = activity.findViewById(R.id.rgRole);
 
         etFullName.setText(""); // Empty
-        etEmail.setText("test@example.com");
+        etEmail.setText("test@gmail.com");
         etPassword.setText("password123");
         etConfirmPassword.setText("password123");
         rgRole.check(R.id.rbStudent);
@@ -222,7 +222,7 @@ public class RegisterActivityTest {
         RadioGroup rgRole = activity.findViewById(R.id.rgRole);
 
         etFullName.setText("Test User");
-        etEmail.setText("test@example.com");
+        etEmail.setText("test@gmail.com");
         etPassword.setText("abc");           // Too short (< 6 chars)
         etConfirmPassword.setText("abc");
         rgRole.check(R.id.rbStudent);
@@ -250,7 +250,7 @@ public class RegisterActivityTest {
         RadioGroup rgRole = activity.findViewById(R.id.rgRole);
 
         etFullName.setText("Test User");
-        etEmail.setText("test@example.com");
+        etEmail.setText("test@gmail.com");
         etPassword.setText("abcde");         // Exactly 5 chars (still < 6)
         etConfirmPassword.setText("abcde");
         rgRole.check(R.id.rbStudent);
@@ -308,7 +308,7 @@ public class RegisterActivityTest {
         ProgressBar progressBar = activity.findViewById(R.id.progressBar);
 
         etFullName.setText("Test User");
-        etEmail.setText("newuser@example.com");
+        etEmail.setText("newuser@gmail.com");
         etPassword.setText("password123");
         etConfirmPassword.setText("password123");
         rgRole.check(R.id.rbStudent);
@@ -342,7 +342,7 @@ public class RegisterActivityTest {
         RadioGroup rgRole = activity.findViewById(R.id.rgRole);
 
         etFullName.setText("Test User");
-        etEmail.setText("test@example.com");
+        etEmail.setText("test@gmail.com");
         etPassword.setText("password123");
         etConfirmPassword.setText("differentpassword"); // Mismatch
         rgRole.check(R.id.rbStudent);
@@ -447,5 +447,47 @@ public class RegisterActivityTest {
 
         TextInputLayout tilEmail = activity.findViewById(R.id.tilEmail);
         assertNotNull("Email error should be set for teacher with consecutive dots", tilEmail.getError());
+    }
+
+    @Test
+    public void tc5g_untrustedDomain_Student_shouldShowDomainError() {
+        TextInputEditText etFullName = activity.findViewById(R.id.etFullName);
+        TextInputEditText etEmail = activity.findViewById(R.id.etEmail);
+        TextInputEditText etPassword = activity.findViewById(R.id.etPassword);
+        TextInputEditText etConfirmPassword = activity.findViewById(R.id.etConfirmPassword);
+        RadioGroup rgRole = activity.findViewById(R.id.rgRole);
+
+        etFullName.setText("Student User");
+        etEmail.setText("student@fake-disposable.com");
+        etPassword.setText("password123");
+        etConfirmPassword.setText("password123");
+        rgRole.check(R.id.rbStudent);
+
+        MaterialButton btnRegister = activity.findViewById(R.id.btnRegister);
+        btnRegister.performClick();
+
+        TextInputLayout tilEmail = activity.findViewById(R.id.tilEmail);
+        assertNotNull("Email error should be set for untrusted domain", tilEmail.getError());
+    }
+
+    @Test
+    public void tc5h_untrustedDomain_Teacher_shouldShowDomainError() {
+        TextInputEditText etFullName = activity.findViewById(R.id.etFullName);
+        TextInputEditText etEmail = activity.findViewById(R.id.etEmail);
+        TextInputEditText etPassword = activity.findViewById(R.id.etPassword);
+        TextInputEditText etConfirmPassword = activity.findViewById(R.id.etConfirmPassword);
+        RadioGroup rgRole = activity.findViewById(R.id.rgRole);
+
+        etFullName.setText("Teacher User");
+        etEmail.setText("teacher@spammer-domain.xyz");
+        etPassword.setText("password123");
+        etConfirmPassword.setText("password123");
+        rgRole.check(R.id.rbTeacher);
+
+        MaterialButton btnRegister = activity.findViewById(R.id.btnRegister);
+        btnRegister.performClick();
+
+        TextInputLayout tilEmail = activity.findViewById(R.id.tilEmail);
+        assertNotNull("Email error should be set for teacher with untrusted domain", tilEmail.getError());
     }
 }

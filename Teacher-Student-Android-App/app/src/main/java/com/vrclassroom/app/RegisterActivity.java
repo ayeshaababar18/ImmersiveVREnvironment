@@ -28,6 +28,7 @@ import android.widget.RadioGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.button.MaterialButton;
@@ -180,9 +181,16 @@ public class RegisterActivity extends AppCompatActivity {
             return;
         }
 
-        // 3. Email must be a valid format (strict validation)
-        if (!EmailValidator.isValidEmail(email)) {
+        // 3. Email must be a valid format
+        if (!EmailValidator.isValidEmailFormat(email)) {
             tilEmail.setError(getString(R.string.error_invalid_email));
+            etEmail.requestFocus();
+            return;
+        }
+
+        // 3.5. Email must be from an allowed provider or educational institution
+        if (!EmailValidator.isAllowedDomain(email)) {
+            tilEmail.setError(getString(R.string.error_unsupported_domain));
             etEmail.requestFocus();
             return;
         }
@@ -242,7 +250,10 @@ public class RegisterActivity extends AppCompatActivity {
                             .setDisplayName(fullName)
                             .build();
                         user.updateProfile(profileUpdates)
-                            .addOnCompleteListener(profileTask -> saveUserToDatabase(user.getUid(), fullName, email, role));
+                            .addOnCompleteListener(profileTask -> {
+                                user.sendEmailVerification();
+                                saveUserToDatabase(user.getUid(), fullName, email, role);
+                            });
                     }
                 } else {
                     // Registration failed — show inline field error + Toast
@@ -291,6 +302,7 @@ public class RegisterActivity extends AppCompatActivity {
         userProfile.put("displayName", fullName);
         userProfile.put("email", email);
         userProfile.put("role", role);
+        userProfile.put("emailVerified", false);
 
         // Write to /users/{uid}
         mDatabase.child("users").child(uid).setValue(userProfile)
@@ -298,8 +310,9 @@ public class RegisterActivity extends AppCompatActivity {
                 showLoading(false);
 
                 if (task.isSuccessful()) {
-                    Toast.makeText(this, R.string.register_success, Toast.LENGTH_SHORT).show();
-                    navigateToDashboard(role);
+                    // Sign out so unverified user cannot bypass verification
+                    mAuth.signOut();
+                    showVerificationSentDialog(email);
                 } else {
                     // DB write failed (rare) — user is still authenticated,
                     // but their role wasn't saved. Show error.
@@ -311,6 +324,20 @@ public class RegisterActivity extends AppCompatActivity {
                             Toast.LENGTH_LONG).show();
                 }
             });
+    }
+
+    private void showVerificationSentDialog(String email) {
+        new AlertDialog.Builder(this)
+            .setTitle(R.string.dialog_email_verification_title)
+            .setMessage(getString(R.string.dialog_email_verification_msg, email))
+            .setPositiveButton(R.string.btn_go_to_login, (dialog, which) -> {
+                Intent intent = new Intent(RegisterActivity.this, LoginActivity.class);
+                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                startActivity(intent);
+                finish();
+            })
+            .setCancelable(false)
+            .show();
     }
 
     // =========================================================================

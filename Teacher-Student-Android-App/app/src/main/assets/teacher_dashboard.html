@@ -1950,14 +1950,34 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
         //   - Requires @ with valid domain labels
         //   - TLD must be at least 2 alphabetic characters
         //   - Max 254 characters (RFC 5321)
+        const TRUSTED_DOMAINS = ['gmail.com', 'outlook.com', 'hotmail.com', 'yahoo.com', 'icloud.com', 'live.com', 'msn.com'];
+
+        function isAllowedDomain(email) {
+            if (!email || !email.includes('@')) return false;
+            const domain = email.trim().toLowerCase().split('@').pop();
+            if (TRUSTED_DOMAINS.includes(domain)) return true;
+            if (domain.endsWith('.edu') || /\.edu\.[a-z]{2,}$/i.test(domain) || /\.ac\.[a-z]{2,}$/i.test(domain)) {
+                return true;
+            }
+            return false;
+        }
+
         function isValidEmail(email) {
             if (!email || typeof email !== 'string') return false;
             email = email.trim();
             if (email.length === 0 || email.length > 254) return false;
-            if (email.includes(' ')) return false;
-            if (email.includes('..')) return false;
+            if (email.includes(' ') || email.includes('..')) return false;
             const re = /^[a-zA-Z0-9](?:[a-zA-Z0-9._%+\-]*[a-zA-Z0-9])?@(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/;
-            return re.test(email);
+            if (!re.test(email)) return false;
+            return isAllowedDomain(email);
+        }
+
+        function resendWebVerification() {
+            if (window.pendingUnverifiedUser) {
+                window.pendingUnverifiedUser.sendEmailVerification()
+                    .then(() => showToast('Verification link resent to your email!', 'success'))
+                    .catch(err => showToast('Failed to resend: ' + err.message, 'error'));
+            }
         }
 
         function handleTeacherLogin(e) {
@@ -1979,6 +1999,15 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
 
             auth.signInWithEmailAndPassword(email, password)
                 .then(cred => {
+                    if (cred.user && !cred.user.emailVerified) {
+                        btn.disabled = false;
+                        btn.innerText = 'Sign In to Portal';
+                        errBanner.style.display = 'block';
+                        errBanner.innerHTML = 'Your email address is not verified yet. Please check your inbox and verify your email before signing in. <br><button type="button" class="btn btn-outline" style="margin-top:8px; padding:6px 12px; font-size:12px; cursor:pointer;" onclick="resendWebVerification()">Resend Verification Link</button>';
+                        window.pendingUnverifiedUser = cred.user;
+                        auth.signOut();
+                        return;
+                    }
                     btn.disabled = false;
                     btn.innerText = 'Sign In to Portal';
                     showToast('Welcome back, Educator!', 'success');

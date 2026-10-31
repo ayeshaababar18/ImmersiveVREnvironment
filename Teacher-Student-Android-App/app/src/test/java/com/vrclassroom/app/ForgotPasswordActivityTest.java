@@ -62,7 +62,7 @@ public class ForgotPasswordActivityTest {
         TextInputEditText etEmail = activity.findViewById(R.id.etEmail);
         MaterialButton btnSendResetLink = activity.findViewById(R.id.btnSendResetLink);
 
-        etEmail.setText("registered@example.com");
+        etEmail.setText("registered@gmail.com");
 
         // Act: Tap the send reset link button
         btnSendResetLink.performClick();
@@ -93,7 +93,7 @@ public class ForgotPasswordActivityTest {
         MaterialButton btnSendResetLink = activity.findViewById(R.id.btnSendResetLink);
         ProgressBar progressBar = activity.findViewById(R.id.progressBar);
 
-        etEmail.setText("registered@example.com");
+        etEmail.setText("registered@gmail.com");
 
         // Assert: Initial state
         assertEquals("Progress bar should be hidden initially",
@@ -112,7 +112,7 @@ public class ForgotPasswordActivityTest {
     public void tc14d_verifyEmailPrefillFromIntent() {
         // Arrange: Create activity with pre-filled email from LoginActivity
         Intent intent = new Intent();
-        intent.putExtra(ForgotPasswordActivity.EXTRA_EMAIL, "prefilled@example.com");
+        intent.putExtra(ForgotPasswordActivity.EXTRA_EMAIL, "prefilled@gmail.com");
 
         ForgotPasswordActivity activityWithIntent = Robolectric.buildActivity(
                 ForgotPasswordActivity.class, intent)
@@ -125,7 +125,7 @@ public class ForgotPasswordActivityTest {
         TextInputEditText etEmail = activityWithIntent.findViewById(R.id.etEmail);
         assertNotNull("Email field should exist", etEmail);
         assertEquals("Email should be pre-filled from intent",
-                "prefilled@example.com", etEmail.getText().toString());
+                "prefilled@gmail.com", etEmail.getText().toString());
     }
 
     // =========================================================================
