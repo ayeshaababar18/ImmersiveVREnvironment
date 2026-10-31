@@ -99,7 +99,7 @@ public class ForgotPasswordActivity extends AppCompatActivity {
             return;
         }
 
-        if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+        if (!EmailValidator.isValidEmail(email)) {
             tilEmail.setError(getString(R.string.error_invalid_email));
             etEmail.requestFocus();
             return;

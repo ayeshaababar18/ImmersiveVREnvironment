@@ -180,8 +180,8 @@ public class RegisterActivity extends AppCompatActivity {
             return;
         }
 
-        // 3. Email must be a valid format
-        if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+        // 3. Email must be a valid format (strict validation)
+        if (!EmailValidator.isValidEmail(email)) {
             tilEmail.setError(getString(R.string.error_invalid_email));
             etEmail.requestFocus();
             return;

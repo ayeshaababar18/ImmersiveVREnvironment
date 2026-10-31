@@ -845,6 +845,10 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                         Toast.makeText(this, R.string.error_empty_student_email, Toast.LENGTH_SHORT).show();
                         return;
                     }
+                    if (!EmailValidator.isValidEmail(email)) {
+                        Toast.makeText(this, R.string.error_invalid_email, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
                     enrollStudentByEmail(classId, email);
                 })
                 .setNegativeButton(R.string.btn_cancel, null)

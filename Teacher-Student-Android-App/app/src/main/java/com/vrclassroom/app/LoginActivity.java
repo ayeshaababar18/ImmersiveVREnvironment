@@ -175,8 +175,8 @@ public class LoginActivity extends AppCompatActivity {
             return;
         }
 
-        // Check: Email must be a valid format (e.g., user@domain.com)
-        if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+        // Check: Email must be a valid format (strict validation)
+        if (!EmailValidator.isValidEmail(email)) {
             tilEmail.setError(getString(R.string.error_invalid_email));
             etEmail.requestFocus();
             return;

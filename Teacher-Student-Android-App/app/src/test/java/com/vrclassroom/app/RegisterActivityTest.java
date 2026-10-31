@@ -385,4 +385,67 @@ public class RegisterActivityTest {
                 tilEmail.getError().toString().toLowerCase().contains("email")
                 || tilEmail.getError().toString().toLowerCase().contains("valid"));
     }
+
+    @Test
+    public void tc5d_studentRegistration_invalidEmailNoTLD_shouldShowEmailError() {
+        TextInputEditText etFullName = activity.findViewById(R.id.etFullName);
+        TextInputEditText etEmail = activity.findViewById(R.id.etEmail);
+        TextInputEditText etPassword = activity.findViewById(R.id.etPassword);
+        TextInputEditText etConfirmPassword = activity.findViewById(R.id.etConfirmPassword);
+        RadioGroup rgRole = activity.findViewById(R.id.rgRole);
+
+        etFullName.setText("Student User");
+        etEmail.setText("student@domain");    // Missing TLD
+        etPassword.setText("password123");
+        etConfirmPassword.setText("password123");
+        rgRole.check(R.id.rbStudent);
+
+        MaterialButton btnRegister = activity.findViewById(R.id.btnRegister);
+        btnRegister.performClick();
+
+        TextInputLayout tilEmail = activity.findViewById(R.id.tilEmail);
+        assertNotNull("Email error should be set for student with missing TLD", tilEmail.getError());
+    }
+
+    @Test
+    public void tc5e_teacherRegistration_invalidEmailOneCharTLD_shouldShowEmailError() {
+        TextInputEditText etFullName = activity.findViewById(R.id.etFullName);
+        TextInputEditText etEmail = activity.findViewById(R.id.etEmail);
+        TextInputEditText etPassword = activity.findViewById(R.id.etPassword);
+        TextInputEditText etConfirmPassword = activity.findViewById(R.id.etConfirmPassword);
+        RadioGroup rgRole = activity.findViewById(R.id.rgRole);
+
+        etFullName.setText("Teacher User");
+        etEmail.setText("teacher@domain.c");    // Single char TLD
+        etPassword.setText("password123");
+        etConfirmPassword.setText("password123");
+        rgRole.check(R.id.rbTeacher);
+
+        MaterialButton btnRegister = activity.findViewById(R.id.btnRegister);
+        btnRegister.performClick();
+
+        TextInputLayout tilEmail = activity.findViewById(R.id.tilEmail);
+        assertNotNull("Email error should be set for teacher with 1-char TLD", tilEmail.getError());
+    }
+
+    @Test
+    public void tc5f_teacherRegistration_invalidEmailConsecutiveDots_shouldShowEmailError() {
+        TextInputEditText etFullName = activity.findViewById(R.id.etFullName);
+        TextInputEditText etEmail = activity.findViewById(R.id.etEmail);
+        TextInputEditText etPassword = activity.findViewById(R.id.etPassword);
+        TextInputEditText etConfirmPassword = activity.findViewById(R.id.etConfirmPassword);
+        RadioGroup rgRole = activity.findViewById(R.id.rgRole);
+
+        etFullName.setText("Teacher User");
+        etEmail.setText("teacher..test@school.edu");    // Consecutive dots
+        etPassword.setText("password123");
+        etConfirmPassword.setText("password123");
+        rgRole.check(R.id.rbTeacher);
+
+        MaterialButton btnRegister = activity.findViewById(R.id.btnRegister);
+        btnRegister.performClick();
+
+        TextInputLayout tilEmail = activity.findViewById(R.id.tilEmail);
+        assertNotNull("Email error should be set for teacher with consecutive dots", tilEmail.getError());
+    }
 }

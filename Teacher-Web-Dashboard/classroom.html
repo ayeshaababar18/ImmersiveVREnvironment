@@ -788,6 +788,15 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             }
         };
 
+        function isValidEmail(email) {
+            if (!email || typeof email !== 'string') return false;
+            email = email.trim();
+            if (email.length === 0 || email.length > 254) return false;
+            if (email.includes(' ') || email.includes('..')) return false;
+            const re = /^[a-zA-Z0-9](?:[a-zA-Z0-9._%+\-]*[a-zA-Z0-9])?@(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/;
+            return re.test(email);
+        }
+
         function startStandalone() {
             const email = document.getElementById('teacher-email').value.trim();
             const pass = document.getElementById('teacher-pass').value.trim();
@@ -796,6 +805,11 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             
             if (code.length < 4 || !email || !pass) {
                 document.getElementById('login-error').innerText = "Please fill in all fields.";
+                return;
+            }
+
+            if (!isValidEmail(email)) {
+                document.getElementById('login-error').innerText = "Please enter a valid email address (e.g. name@domain.com)";
                 return;
             }
 

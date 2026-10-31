@@ -15,7 +15,7 @@
     <string name="btn_login">Login</string>
     <string name="link_no_account">Don\'t have an account? <b>Register</b></string>
     <string name="error_empty_email">Please enter your email</string>
-    <string name="error_invalid_email">Please enter a valid email</string>
+    <string name="error_invalid_email">Please enter a valid email (e.g. name@domain.com)</string>
     <string name="error_empty_password">Please enter your password</string>
     <string name="login_failed">Login failed: %1$s</string>
     <string name="login_success">Login successful!</string>

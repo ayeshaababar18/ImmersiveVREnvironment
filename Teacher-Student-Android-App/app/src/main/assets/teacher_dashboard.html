@@ -1942,12 +1942,36 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             }
         });
 
+
+        // ── STRICT EMAIL VALIDATION ──
+        // Matches the same rules as EmailValidator.java on Android:
+        //   - Starts/ends with alphanumeric in local part
+        //   - No consecutive dots
+        //   - Requires @ with valid domain labels
+        //   - TLD must be at least 2 alphabetic characters
+        //   - Max 254 characters (RFC 5321)
+        function isValidEmail(email) {
+            if (!email || typeof email !== 'string') return false;
+            email = email.trim();
+            if (email.length === 0 || email.length > 254) return false;
+            if (email.includes(' ')) return false;
+            if (email.includes('..')) return false;
+            const re = /^[a-zA-Z0-9](?:[a-zA-Z0-9._%+\-]*[a-zA-Z0-9])?@(?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/;
+            return re.test(email);
+        }
+
         function handleTeacherLogin(e) {
             e.preventDefault();
             const email = document.getElementById('login-email').value.trim();
             const password = document.getElementById('login-password').value;
             const btn = document.getElementById('btn-login');
             const errBanner = document.getElementById('login-error');
+
+            if (!isValidEmail(email)) {
+                errBanner.style.display = 'block';
+                errBanner.innerText = 'Please enter a valid email address (e.g. name@domain.com)';
+                return;
+            }
 
             btn.disabled = true;
             btn.innerText = 'Signing In...';
@@ -2320,6 +2344,11 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
 
             if (!classId) {
                 showToast('Please select a target class', 'error');
+                return;
+            }
+
+            if (!isValidEmail(email)) {
+                showToast('Please enter a valid email address (e.g. name@domain.com)', 'error');
                 return;
             }
 
