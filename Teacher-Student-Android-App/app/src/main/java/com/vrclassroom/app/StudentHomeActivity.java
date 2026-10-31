@@ -1,6 +1,10 @@
 package com.vrclassroom.app;
 
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import androidx.core.content.ContextCompat;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -64,8 +68,23 @@ public class StudentHomeActivity extends AppCompatActivity {
     private ProgressBar progressBar;
 
     private LinearLayout navHome;
+    private LinearLayout navClasses;
     private LinearLayout navProfile;
     private LinearLayout navLogout;
+
+    private View layoutHomeSection;
+    private View layoutClassesSection;
+    private View cardQuickSwitchClasses;
+    private TextView tvClassesSummary;
+    private ImageView ivNavHome;
+    private ImageView ivNavClasses;
+    private ImageView ivNavProfile;
+    private TextView tvNavHome;
+    private TextView tvNavClasses;
+    private TextView tvNavProfile;
+    private MaterialButton btnTabHome;
+    private MaterialButton btnTabClasses;
+    private boolean isCurrentTabHome = true;
 
     private String currentRoomCode;
     private String currentTeacherName;
@@ -143,8 +162,21 @@ public class StudentHomeActivity extends AppCompatActivity {
         progressBar = findViewById(R.id.progressBar);
         
         navHome = findViewById(R.id.navHome);
+        navClasses = findViewById(R.id.navClasses);
         navProfile = findViewById(R.id.navProfile);
         navLogout = findViewById(R.id.navLogout);
+        layoutHomeSection = findViewById(R.id.layoutHomeSection);
+        layoutClassesSection = findViewById(R.id.layoutClassesSection);
+        cardQuickSwitchClasses = findViewById(R.id.cardQuickSwitchClasses);
+        tvClassesSummary = findViewById(R.id.tvClassesSummary);
+        ivNavHome = findViewById(R.id.ivNavHome);
+        ivNavClasses = findViewById(R.id.ivNavClasses);
+        ivNavProfile = findViewById(R.id.ivNavProfile);
+        tvNavHome = findViewById(R.id.tvNavHome);
+        tvNavClasses = findViewById(R.id.tvNavClasses);
+        tvNavProfile = findViewById(R.id.tvNavProfile);
+        btnTabHome = findViewById(R.id.btnTabHome);
+        btnTabClasses = findViewById(R.id.btnTabClasses);
         llMyClasses = findViewById(R.id.llMyClasses);
         tvNoEnrolledClasses = findViewById(R.id.tvNoEnrolledClasses);
 
@@ -179,9 +211,19 @@ public class StudentHomeActivity extends AppCompatActivity {
         });
 
         if (navHome != null) {
-            navHome.setOnClickListener(v -> {
-                // Already on home, do nothing or scroll to top
-            });
+            navHome.setOnClickListener(v -> switchStudentTab(true));
+        }
+        if (navClasses != null) {
+            navClasses.setOnClickListener(v -> switchStudentTab(false));
+        }
+        if (btnTabHome != null) {
+            btnTabHome.setOnClickListener(v -> switchStudentTab(true));
+        }
+        if (btnTabClasses != null) {
+            btnTabClasses.setOnClickListener(v -> switchStudentTab(false));
+        }
+        if (cardQuickSwitchClasses != null) {
+            cardQuickSwitchClasses.setOnClickListener(v -> switchStudentTab(false));
         }
         if (navProfile != null) {
             navProfile.setOnClickListener(v -> startActivity(new Intent(StudentHomeActivity.this, ProfileEditActivity.class)));
@@ -1147,6 +1189,11 @@ public class StudentHomeActivity extends AppCompatActivity {
             return nameA.compareToIgnoreCase(nameB);
         });
 
+        if (tvClassesSummary != null) {
+            int count = enrolledClassMap.size();
+            tvClassesSummary.setText(count > 0 ? (count + " enrolled class" + (count > 1 ? "es" : "") + " • Tap to view") : "View all classes, schedules & announcements");
+        }
+
         // Check if current child order already matches the sorted order
         if (llMyClasses.getChildCount() == list.size()) {
             boolean alreadySorted = true;
@@ -1181,8 +1228,50 @@ public class StudentHomeActivity extends AppCompatActivity {
         }
     }
 
+    private void switchStudentTab(boolean isHome) {
+        isCurrentTabHome = isHome;
+        if (layoutHomeSection != null) layoutHomeSection.setVisibility(isHome ? View.VISIBLE : View.GONE);
+        if (layoutClassesSection != null) layoutClassesSection.setVisibility(isHome ? View.GONE : View.VISIBLE);
+
+        int activeColor = ContextCompat.getColor(this, R.color.primary);
+        int inactiveColor = ContextCompat.getColor(this, R.color.text_hint);
+
+        if (btnTabHome != null) {
+            btnTabHome.setBackgroundTintList(ColorStateList.valueOf(isHome ? activeColor : Color.TRANSPARENT));
+            btnTabHome.setTextColor(isHome ? Color.WHITE : inactiveColor);
+            btnTabHome.setTypeface(null, isHome ? Typeface.BOLD : Typeface.NORMAL);
+        }
+        if (btnTabClasses != null) {
+            btnTabClasses.setBackgroundTintList(ColorStateList.valueOf(!isHome ? activeColor : Color.TRANSPARENT));
+            btnTabClasses.setTextColor(!isHome ? Color.WHITE : inactiveColor);
+            btnTabClasses.setTypeface(null, !isHome ? Typeface.BOLD : Typeface.NORMAL);
+        }
+
+        if (ivNavHome != null) ivNavHome.setImageTintList(ColorStateList.valueOf(isHome ? activeColor : inactiveColor));
+        if (tvNavHome != null) {
+            tvNavHome.setTextColor(isHome ? activeColor : inactiveColor);
+            tvNavHome.setTypeface(null, isHome ? Typeface.BOLD : Typeface.NORMAL);
+        }
+
+        if (ivNavClasses != null) ivNavClasses.setImageTintList(ColorStateList.valueOf(!isHome ? activeColor : inactiveColor));
+        if (tvNavClasses != null) {
+            tvNavClasses.setTextColor(!isHome ? activeColor : inactiveColor);
+            tvNavClasses.setTypeface(null, !isHome ? Typeface.BOLD : Typeface.NORMAL);
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (!isCurrentTabHome) {
+            switchStudentTab(true);
+            return;
+        }
+        super.onBackPressed();
+    }
+
     private void joinFromClass(String sessionCode) {
         if (!TextUtils.isEmpty(sessionCode)) {
+            switchStudentTab(true);
             etRoomCode.setText(sessionCode);
             verifyRoomCode();
         }
