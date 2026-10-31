@@ -58,12 +58,7 @@ public class StudentHomeActivity extends AppCompatActivity {
     private TextInputLayout tilRoomCode;
     private TextInputEditText etRoomCode;
     private MaterialButton btnVerifyCode;
-    private View btnEnterVrClassroom; // hidden stub - replaced by cardActiveLiveBanner
-    private View cardActiveLiveBanner;
-    private TextView tvActiveLiveClassName;
-    private TextView tvActiveLiveSubtitle;
-    private MaterialButton btnJoinActiveLive;
-    private String activeLiveRoomCodeForBanner = null;
+    private View btnEnterVrClassroom; // hidden stub - button removed from layout
     private MaterialButton btnLeaveClass;
     private MaterialButton btnToggleMic;
     private MaterialButton btnEditProfile;
@@ -157,12 +152,7 @@ public class StudentHomeActivity extends AppCompatActivity {
         tilRoomCode = findViewById(R.id.tilRoomCode);
         etRoomCode = findViewById(R.id.etRoomCode);
         btnVerifyCode = findViewById(R.id.btnVerifyCode);
-        btnEnterVrClassroom = findViewById(R.id.btnEnterVrClassroom); // hidden stub
-        if (btnEnterVrClassroom != null) btnEnterVrClassroom.setEnabled(false);
-        cardActiveLiveBanner = findViewById(R.id.cardActiveLiveBanner);
-        tvActiveLiveClassName = findViewById(R.id.tvActiveLiveClassName);
-        tvActiveLiveSubtitle = findViewById(R.id.tvActiveLiveSubtitle);
-        btnJoinActiveLive = findViewById(R.id.btnJoinActiveLive);
+        btnEnterVrClassroom = findViewById(R.id.btnEnterVrClassroom);
         btnToggleMic = findViewById(R.id.btnToggleMic);
         btnEditProfile = findViewById(R.id.btnEditProfile);
         btnRaiseHand = findViewById(R.id.btnRaiseHand);
@@ -190,7 +180,7 @@ public class StudentHomeActivity extends AppCompatActivity {
         llMyClasses = findViewById(R.id.llMyClasses);
         tvNoEnrolledClasses = findViewById(R.id.tvNoEnrolledClasses);
 
-        if (cardActiveLiveBanner != null) cardActiveLiveBanner.setVisibility(View.GONE);
+                if (btnEnterVrClassroom != null) btnEnterVrClassroom.setEnabled(false);
         btnRaiseHand.setEnabled(false);
         btnVerifyCode.setEnabled(true);
         tvConnectedLabel.setVisibility(View.GONE);
@@ -206,7 +196,7 @@ public class StudentHomeActivity extends AppCompatActivity {
 
     private void setupClickListeners() {
         btnVerifyCode.setOnClickListener(v -> verifyRoomCode());
-        // btnJoinActiveLive: wired dynamically in showActiveLiveBanner();
+        // btnEnterVrClassroom removed from layout
         btnLeaveClass.setOnClickListener(v -> confirmLeaveCurrentRoom());
         btnToggleMic.setOnClickListener(v -> toggleStudentMic());
         btnRaiseHand.setOnClickListener(v -> toggleRaiseHand());
@@ -565,7 +555,7 @@ public class StudentHomeActivity extends AppCompatActivity {
     }
 
     private void requestTokenAndLaunchUnity(String uid, String avatarId) {
-        Intent launchIntent = new Intent(StudentHomeActivity.this, StudentSessionActivity.class);
+                Intent launchIntent = new Intent(StudentHomeActivity.this, StudentSessionActivity.class);
         launchIntent.putExtra("roomCode", currentRoomCode);
         launchIntent.putExtra("teacherName", currentTeacherName);
         startActivity(launchIntent);
@@ -586,6 +576,7 @@ public class StudentHomeActivity extends AppCompatActivity {
         }
 
         isHandRaised = !isHandRaised;
+        if (btnEnterVrClassroom != null) btnEnterVrClassroom.setEnabled(false);
         btnRaiseHand.setEnabled(false);
         mDatabase.child("sessions").child(currentRoomCode).child("participants")
                 .child(currentUser.getUid()).child("raisedHand")
@@ -770,7 +761,7 @@ public class StudentHomeActivity extends AppCompatActivity {
         progressBar.setVisibility(isLoading ? ProgressBar.VISIBLE : ProgressBar.GONE);
         btnVerifyCode.setEnabled(!isLoading);
         if (!TextUtils.isEmpty(currentRoomCode)) {
-            if (hasJoinedSession) {
+                        if (hasJoinedSession) {
                 btnRaiseHand.setEnabled(!isLoading);
             }
         }
@@ -790,7 +781,8 @@ public class StudentHomeActivity extends AppCompatActivity {
         tvStudentSessionDetails.setVisibility(View.GONE);
         if (llParticipantsContainer != null) llParticipantsContainer.setVisibility(View.GONE);
         llStudentParticipants.removeAllViews();
-        btnLeaveClass.setVisibility(View.GONE);
+                btnLeaveClass.setVisibility(View.GONE);
+        if (btnEnterVrClassroom != null) btnEnterVrClassroom.setEnabled(false);
         btnRaiseHand.setEnabled(false);
         btnRaiseHand.setText(R.string.btn_raise_hand);
         raiseHandContainer.setVisibility(View.GONE);
@@ -997,13 +989,13 @@ public class StudentHomeActivity extends AppCompatActivity {
                     classExpanded.put(classId, !currentlyExpanded);
                     llClassDetails.setVisibility(!currentlyExpanded ? View.VISIBLE : View.GONE);
                     if (tvToggle != null) {
-                        tvToggle.setText(!currentlyExpanded ? "ðŸ‘¥ Hide Classmates â–²" : "ðŸ‘¥ View Classmates â–¼");
+                        tvToggle.setText(!currentlyExpanded ? "👥 Hide Classmates ▲" : "👥 View Classmates ▼");
                     }
                 };
                 tvName.setOnClickListener(toggleListener);
                 if (tvToggle != null) {
                     tvToggle.setOnClickListener(toggleListener);
-                    tvToggle.setText(expanded ? "ðŸ‘¥ Hide Classmates â–²" : "ðŸ‘¥ View Classmates â–¼");
+                    tvToggle.setText(expanded ? "👥 Hide Classmates ▲" : "👥 View Classmates ▼");
                 }
 
                 tvName.setText(item.name);
@@ -1198,7 +1190,7 @@ public class StudentHomeActivity extends AppCompatActivity {
 
         if (tvClassesSummary != null) {
             int count = enrolledClassMap.size();
-            tvClassesSummary.setText(count > 0 ? (count + " enrolled class" + (count > 1 ? "es" : "") + " â€¢ Tap to view") : "View all classes, schedules & announcements");
+            tvClassesSummary.setText(count > 0 ? (count + " enrolled class" + (count > 1 ? "es" : "") + " • Tap to view") : "View all classes, schedules & announcements");
         }
 
         // Check if current child order already matches the sorted order
@@ -1333,7 +1325,7 @@ public class StudentHomeActivity extends AppCompatActivity {
 
         @Override
         public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-            holder.tvName.setText("â€¢ " + studentNames.get(position));
+            holder.tvName.setText("• " + studentNames.get(position));
         }
 
         @Override
@@ -1373,30 +1365,5 @@ public class StudentHomeActivity extends AppCompatActivity {
             if (!participant.child("leftAt").exists()) count++;
         }
         return count;
-    }
-
-    // â”€â”€ Active Live Class Banner Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-    private void showActiveLiveBanner(String className, String sessionCode) {
-        if (cardActiveLiveBanner == null) return;
-        activeLiveRoomCodeForBanner = sessionCode;
-        if (tvActiveLiveClassName != null) {
-            tvActiveLiveClassName.setText(className != null ? className : "Live Class");
-        }
-        if (tvActiveLiveSubtitle != null) {
-            tvActiveLiveSubtitle.setText("Your teacher has started a live session â€” tap to join now!");
-        }
-        if (btnJoinActiveLive != null) {
-            final String code = sessionCode;
-            btnJoinActiveLive.setOnClickListener(v -> joinFromClass(code));
-        }
-        cardActiveLiveBanner.setVisibility(View.VISIBLE);
-    }
-
-    private void hideActiveLiveBannerIfMatch(String sessionCode) {
-        if (cardActiveLiveBanner == null) return;
-        if (sessionCode == null || sessionCode.equals(activeLiveRoomCodeForBanner)) {
-            cardActiveLiveBanner.setVisibility(View.GONE);
-            activeLiveRoomCodeForBanner = null;
-        }
     }
 }

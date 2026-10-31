@@ -1,7 +1,7 @@
 package com.vrclassroom.app;
 
 // =============================================================================
-// JoinSessionActivityTest.java Ã¢â‚¬â€ Unit Tests for Join Session (E2-US2)
+// JoinSessionActivityTest.java — Unit Tests for Join Session (E2-US2)
 // =============================================================================
 // Test Cases from FYP Mids PDF:
 //   TC24 (E2-US2-TC1): Verify active room entry
@@ -29,7 +29,7 @@ import static org.junit.Assert.*;
 
 /**
  * Unit tests for JoinSessionActivity and StudentHomeActivity covering
- * FYP test cases TC24Ã¢â‚¬â€œTC27.
+ * FYP test cases TC24–TC27.
  *
  * These tests verify room code validation, entry logic, and error handling
  * for the student join session flow.
@@ -141,7 +141,7 @@ public class JoinSessionActivityTest {
         EditText etRoomCode = joinActivity.findViewById(R.id.etRoomCode);
         MaterialButton btnJoin = joinActivity.findViewById(R.id.btnJoin);
 
-        etRoomCode.setText("123"); // Only 3 digits Ã¢â‚¬â€ too short
+        etRoomCode.setText("123"); // Only 3 digits — too short
 
         // Act
         btnJoin.performClick();
@@ -179,11 +179,11 @@ public class JoinSessionActivityTest {
         MaterialButton btnVerifyCode = studentHomeActivity.findViewById(R.id.btnVerifyCode);
 
         if (etRoomCode == null || btnVerifyCode == null) {
-            assertTrue("StudentHome UI test Ã¢â‚¬â€ activity may have finished", true);
+            assertTrue("StudentHome UI test — activity may have finished", true);
             return;
         }
 
-        etRoomCode.setText("999"); // Too short Ã¢â‚¬â€ validation should block
+        etRoomCode.setText("999"); // Too short — validation should block
 
         // Act
         btnVerifyCode.performClick();
@@ -243,7 +243,7 @@ public class JoinSessionActivityTest {
         TextInputEditText etRoomCode = studentHomeActivity.findViewById(R.id.etRoomCode);
 
         if (etRoomCode == null) {
-            assertTrue("StudentHome test Ã¢â‚¬â€ activity may have finished", true);
+            assertTrue("StudentHome test — activity may have finished", true);
             return;
         }
 
@@ -368,7 +368,7 @@ public class JoinSessionActivityTest {
         EditText etRoomCode = joinActivity.findViewById(R.id.etRoomCode);
         MaterialButton btnJoin = joinActivity.findViewById(R.id.btnJoin);
 
-        etRoomCode.setText("1234567"); // 7 digits Ã¢â‚¬â€ too long
+        etRoomCode.setText("1234567"); // 7 digits — too long
 
         // Act
         btnJoin.performClick();

@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -1674,7 +1674,9 @@
                         <div class="live-sidebar">
                             <div class="live-sidebar-header">
                                 <h4>Students in Session (<span id="live-stu-count">0</span>)</h4>
-                                <div style="display:flex;gap:6px;"><button class="btn btn-secondary btn-sm" onclick="muteAllStudents()" title="Mute all">🔇 Mute All</button><button class="btn btn-secondary btn-sm" onclick="unmuteAllStudents()" style="color:#4ade80;border-color:rgba(74,222,128,0.3);" title="Unmute all">🔊 Unmute All</button></div>
+                                <button class="btn btn-secondary btn-sm" onclick="muteAllStudents()">
+                                    Mute All
+                                </button>
                             </div>
                             <div id="live-students-list" class="students-roster-list">
                                 <div class="table-empty">Waiting for students to join with Room Code...</div>
@@ -3171,17 +3173,6 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             }
             db.ref().update(updates)
                 .then(() => showToast('Muted all students', 'info'));
-        }
-
-        function unmuteAllStudents() {
-            if (!activeLiveRoomCode) return;
-            const updates = {};
-            for (let uid in liveParticipantsMap) {
-                updates[`sessions/${activeLiveRoomCode}/participants/${uid}/isMuted`] = false;
-                updates[`sessions/${activeLiveRoomCode}/participants/${uid}/mutedByTeacher`] = false;
-            }
-            db.ref().update(updates)
-                .then(() => showToast('Unmuted all students', 'success'));
         }
 
         function confirmEndSession() {

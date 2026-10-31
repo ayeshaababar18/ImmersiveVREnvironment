@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- ======================================================================= -->
-<!-- colors.xml â€” VR Classroom Professional Color Palette                    -->
+<!-- colors.xml — VR Classroom Professional Color Palette                    -->
 <!-- ======================================================================= -->
 <!-- Vibrant, Light, Microsoft Teams/Zoom Inspired Theme                     -->
 <!-- ======================================================================= -->
@@ -60,5 +60,4 @@
 
     <!-- Outline -->
     <color name="outline">#C9D2E2</color>
-    <color name="success">#22c55e</color>
 </resources>
