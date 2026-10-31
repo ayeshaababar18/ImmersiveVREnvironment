@@ -31,6 +31,7 @@
       schema: { src: { type: 'selector' } },
       init: function () {
         this.videoTexture = null;
+        window.videoTex = null;
         this.mesh = null;
         this.loggedShareMetrics = false;
       },
@@ -55,7 +56,7 @@
         var vid = this.data.src || document.getElementById('teacher-video');
         if (!vid) return;
 
-        var hasData = (vid.readyState >= 2) || (vid.currentTime > 0 && !vid.paused);
+        var hasData = (vid.readyState >= 1) || (vid.videoWidth > 0) || (vid.currentTime > 0 && !vid.paused) || (vid.srcObject && vid.srcObject.active);
         if (hasData) {
           if (!this.mesh) {
             this.mesh = this.el.getObject3D('mesh');
@@ -78,6 +79,7 @@
                 this.videoTexture.anisotropy = sceneEl.renderer.capabilities.getMaxAnisotropy();
               }
               this.mesh.material.map = this.videoTexture;
+              window.videoTex = this.videoTexture;
               this.mesh.material.color.set(0xffffff); // Unlit, sharp, bright content without tint
               this.mesh.material.opacity = 1.0;       // Fully opaque
               this.mesh.material.transparent = false;
@@ -499,6 +501,12 @@
   <button class="hbtn" id="btn-vr" onclick="toggleVR()" title="Toggle VR Cardboard Mode">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 13.5v-3C22 7.46 17.52 3 12 3S2 7.46 2 10.5v3c0 2.21 1.79 4 4 4h1.5c1.1 0 2-.9 2-2v-1c0-1.1.9-2 2-2h1c1.1 0 2 .9 2 2v1c0 1.1.9 2 2 2H18c2.21 0 4-1.79 4-4Z"/></svg>
   </button>
+  <button class="hbtn" id="btn-focus-screen-2d" onclick="toggleFocus('screen')" title="Expand Screen Share (2D Fullscreen)">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+  </button>
+  <button class="hbtn" id="btn-focus-board-2d" onclick="toggleFocus('board')" title="Expand Whiteboard (2D Fullscreen)">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+  </button>
   <button class="hbtn end" onclick="endClass()" title="Leave Class">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="22" y1="2" x2="2" y2="22"/></svg>
   </button>
@@ -511,7 +519,11 @@
 <div id="fs-focus-overlay" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:#000000; z-index:99999; overflow:hidden; flex-direction:column; align-items:center; justify-content:center;">
   <!-- Floating Top Control Bar -->
   <div style="position:absolute; top:16px; left:20px; right:20px; display:flex; justify-content:space-between; align-items:center; z-index:100000; pointer-events:auto;">
-    <div id="fs-focus-title" style="color:#38bdf8; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; font-size:15px; font-weight:700; letter-spacing:1px; background:rgba(15,23,42,0.85); backdrop-filter:blur(8px); padding:8px 16px; border-radius:10px; border:1px solid rgba(56,189,248,0.3);">TEACHER'S SCREEN</div>
+    <div style="display:flex; align-items:center; gap:8px;">
+      <button id="fs-tab-screen" onclick="enterFocusMode('screen')" style="background:#0284c7; color:#fff; border:none; padding:8px 14px; border-radius:8px; font-size:13px; font-weight:700; cursor:pointer;">Teacher's Screen</button>
+      <button id="fs-tab-board" onclick="enterFocusMode('board')" style="background:#059669; color:#fff; border:none; padding:8px 14px; border-radius:8px; font-size:13px; font-weight:700; cursor:pointer;">Class Whiteboard</button>
+      <div id="fs-focus-title" style="color:#94a3b8; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; font-size:13px; font-weight:600; margin-left:8px;">2D Fullscreen</div>
+    </div>
     <div style="display:flex; gap:10px;">
       <button id="fs-btn-vr" onclick="toggleVR()" style="background:rgba(30,41,59,0.85); backdrop-filter:blur(8px); color:#ffffff; border:1px solid rgba(255,255,255,0.2); padding:8px 14px; border-radius:10px; font-size:14px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:6px;">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 13.5v-3C22 7.46 17.52 3 12 3S2 7.46 2 10.5v3c0 2.21 1.79 4 4 4h1.5c1.1 0 2-.9 2-2v-1c0-1.1.9-2 2-2h1c1.1 0 2 .9 2 2v1c0 1.1.9 2 2 2H18c2.21 0 4-1.79 4-4Z"/></svg>
@@ -563,7 +575,7 @@
     <!-- SCREEN SHARE panel on projector screen (configured 9.71 x 8.75 m at r=23.5, center px: 331.5, 175.0) -->
     <a-entity id="screen-container" position="0.03 4.21 -24.95" rotation="0 -0.07 0">
       <a-plane id="screen-back" position="0 0 -0.02" width="9.87" height="8.91" material="shader:flat; color:#1e293b; opacity:1; side:double; depthTest:true" render-order="1"></a-plane>
-      <a-plane id="screen-board" webrtc-video="src: #teacher-video" position="0 0 0" width="9.71" height="8.75" material="shader:flat; color:#111827; opacity:1; transparent:false; side:double; depthTest:true" render-order="2">
+      <a-plane id="screen-board" class="clickable" vr-btn-click="action: focus-screen" webrtc-video="src: #teacher-video" position="0 0 0" width="9.71" height="8.75" material="shader:flat; color:#111827; opacity:1; transparent:false; side:double; depthTest:true" render-order="2">
         <a-text id="wait-text" value="Waiting for screen share..." align="center" position="0 0 0.02" width="10" color="#64748b" scale="1 1 1"></a-text>
       </a-plane>
       <a-text value="TEACHER'S SCREEN" position="0 5.4 0" align="center" width="12" color="#3b82f6" letter-spacing="2" scale="1 1 1"></a-text>
@@ -575,7 +587,7 @@
     <!-- WHITEBOARD panel on left whiteboard (configured 6.81 x 5.96 m at r=23.5, center px: 189.0, 200.0) -->
     <a-entity id="whiteboard-container" position="-8.50 2.66 -23.46" rotation="0 19.92 0">
       <a-plane id="wb-back" position="0 0 -0.02" width="6.97" height="6.12" material="shader:flat; color:#1e293b; opacity:1; side:double; depthTest:true" render-order="1"></a-plane>
-      <a-plane id="wb-plane" position="0 0 0" width="6.81" height="5.96" material="shader:flat; color:#ffffff; opacity:1; transparent:false; side:double; depthTest:true" render-order="2"></a-plane>
+      <a-plane id="wb-plane" class="clickable" vr-btn-click="action: focus-board" position="0 0 0" width="6.81" height="5.96" material="shader:flat; color:#ffffff; opacity:1; transparent:false; side:double; depthTest:true" render-order="2"></a-plane>
       <a-text value="WHITEBOARD" position="0 3.9 0" align="center" width="10" color="#3b82f6" letter-spacing="1" scale="1 1 1"></a-text>
       <!-- Small expand icon in bottom-right corner -->
       <a-plane id="wb-expand-btn" class="clickable" vr-btn-click="action: focus-board" position="3.20 -2.75 0.03" width="0.45" height="0.45" material="shader:flat; color:#1e293b; opacity:0.95; side:double" render-order="3">
@@ -644,42 +656,45 @@
 <!-- VR Focus display is camera-locked inside #main-camera -->
 
   <!-- World-fixed Classroom Controls Bar: 1.9m ahead, comfortable eye/tilt level, bold controller-clickable buttons -->
-  <a-entity id="vr-hud-console" position="0 0.60 -1.9" scale="1 1 1" rotation="-20 0 0">
-    <!-- Premium glass background panel -->
-    <a-plane position="0 0 -0.01" width="3.8" height="0.95" material="shader:flat; color:#0b1329; opacity:0.96"></a-plane>
-    <!-- Border glow -->
-    <a-plane position="0 0 -0.015" width="3.84" height="0.99" material="shader:flat; color:#1e293b; opacity:1"></a-plane>
-    <a-text value="CLASSROOM CONTROLS - CLICK WITH CONTROLLER [A]" position="0 0.36 0.01" align="center" width="4.0" color="#38bdf8" letter-spacing="1"></a-text>
-    <a-text value="Shortcuts: [X] Screen | [Y] Board | [L1] Mic | [B] Hand | [Start] Recenter" position="0 0.25 0.01" align="center" width="3.4" color="#94a3b8"></a-text>
+  <a-entity id="vr-hud-console" position="0 0.82 -2.3" scale="1 1 1" rotation="-16 0 0">
+    <!-- Premium glass background panel (compact 2.8m x 0.78m) -->
+    <a-plane position="0 0 -0.01" width="2.8" height="0.78" material="shader:flat; color:#0b1329; opacity:0.95"></a-plane>
+    <!-- Border glow line -->
+    <a-plane position="0 0 -0.015" width="2.84" height="0.82" material="shader:flat; color:#1e293b; opacity:1"></a-plane>
+    
+    <!-- Clean, non-wrapping single-line header and subheader -->
+    <a-text value="CLASSROOM CONTROLS" position="0 0.28 0.01" align="center" width="3.2" color="#38bdf8" letter-spacing="1"></a-text>
+    <a-text value="Aim &amp; Click [A] / Trigger  |  [X] Screen  |  [Y] Board  |  [L1] Mic  |  [B] Hand" position="0 0.17 0.01" align="center" width="2.8" color="#94a3b8"></a-text>
 
-    <!-- Button 1: VR Focus Screen Button [X] -->
-    <a-plane id="vr-btn-focus-screen" class="clickable vr-ctrl-btn" vr-btn-click="action: focus-screen" position="-1.40 -0.08 0.02" width="0.52" height="0.52" material="shader:flat; color:#0284c7; opacity:0.95">
-      <a-plane id="vr-btn-focus-screen-tex" width="0.52" height="0.52" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-focus-screen"></a-plane>
+    <!-- 6 Compact, perfectly spaced buttons at Y = -0.10, size 0.40m x 0.40m -->
+    <!-- Button 1: VR Focus Screen [X] -->
+    <a-plane id="vr-btn-focus-screen" class="clickable vr-ctrl-btn" vr-btn-click="action: focus-screen" position="-1.05 -0.10 0.02" width="0.40" height="0.40" material="shader:flat; color:#0284c7; opacity:0.95">
+      <a-plane id="vr-btn-focus-screen-tex" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-focus-screen"></a-plane>
     </a-plane>
 
-    <!-- Button 2: VR Focus Board Button [Y] -->
-    <a-plane id="vr-btn-focus-board" class="clickable vr-ctrl-btn" vr-btn-click="action: focus-board" position="-0.84 -0.08 0.02" width="0.52" height="0.52" material="shader:flat; color:#059669; opacity:0.95">
-      <a-plane id="vr-btn-focus-board-tex" width="0.52" height="0.52" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-focus-board"></a-plane>
+    <!-- Button 2: VR Focus Board [Y] -->
+    <a-plane id="vr-btn-focus-board" class="clickable vr-ctrl-btn" vr-btn-click="action: focus-board" position="-0.63 -0.10 0.02" width="0.40" height="0.40" material="shader:flat; color:#059669; opacity:0.95">
+      <a-plane id="vr-btn-focus-board-tex" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-focus-board"></a-plane>
     </a-plane>
 
-    <!-- Button 3: VR Mic Button [L1] -->
-    <a-plane id="vr-btn-mic" class="clickable vr-ctrl-btn" vr-btn-click="action: mic" position="-0.28 -0.08 0.02" width="0.52" height="0.52" material="shader:flat; color:#dc2626; opacity:0.95">
-      <a-plane id="vr-btn-mic-tex" width="0.52" height="0.52" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-mic"></a-plane>
+    <!-- Button 3: VR Mic [L1] -->
+    <a-plane id="vr-btn-mic" class="clickable vr-ctrl-btn" vr-btn-click="action: mic" position="-0.21 -0.10 0.02" width="0.40" height="0.40" material="shader:flat; color:#dc2626; opacity:0.95">
+      <a-plane id="vr-btn-mic-tex" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-mic"></a-plane>
     </a-plane>
 
-    <!-- Button 4: VR Raise Hand Button [B] -->
-    <a-plane id="vr-btn-hand" class="clickable vr-ctrl-btn" vr-btn-click="action: hand" position="0.28 -0.08 0.02" width="0.52" height="0.52" material="shader:flat; color:#d97706; opacity:0.95">
-      <a-plane id="vr-btn-hand-tex" width="0.52" height="0.52" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-hand"></a-plane>
+    <!-- Button 4: VR Raise Hand [B] -->
+    <a-plane id="vr-btn-hand" class="clickable vr-ctrl-btn" vr-btn-click="action: hand" position="0.21 -0.10 0.02" width="0.40" height="0.40" material="shader:flat; color:#d97706; opacity:0.95">
+      <a-plane id="vr-btn-hand-tex" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-hand"></a-plane>
     </a-plane>
 
-    <!-- Button 5: VR Fix Screen Button [START] -->
-    <a-plane id="vr-btn-screen" class="clickable vr-ctrl-btn" vr-btn-click="action: screen" position="0.84 -0.08 0.02" width="0.52" height="0.52" material="shader:flat; color:#0284c7; opacity:0.95">
-      <a-plane id="vr-btn-screen-tex" width="0.52" height="0.52" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-screen"></a-plane>
+    <!-- Button 5: VR Recenter [START] -->
+    <a-plane id="vr-btn-screen" class="clickable vr-ctrl-btn" vr-btn-click="action: screen" position="0.63 -0.10 0.02" width="0.40" height="0.40" material="shader:flat; color:#0284c7; opacity:0.95">
+      <a-plane id="vr-btn-screen-tex" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-screen"></a-plane>
     </a-plane>
 
-    <!-- Button 6: VR Leave Button -->
-    <a-plane id="vr-btn-leave" class="clickable vr-ctrl-btn" vr-btn-click="action: leave" position="1.40 -0.08 0.02" width="0.52" height="0.52" material="shader:flat; color:#b91c1c; opacity:0.95">
-      <a-plane id="vr-btn-leave-tex" width="0.52" height="0.52" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-leave"></a-plane>
+    <!-- Button 6: VR Leave -->
+    <a-plane id="vr-btn-leave" class="clickable vr-ctrl-btn" vr-btn-click="action: leave" position="1.05 -0.10 0.02" width="0.40" height="0.40" material="shader:flat; color:#b91c1c; opacity:0.95">
+      <a-plane id="vr-btn-leave-tex" width="0.40" height="0.40" position="0 0 0.005" material="shader:flat; transparent:true; src:#cvs-btn-leave"></a-plane>
     </a-plane>
   </a-entity>
 
@@ -1073,7 +1088,7 @@ function _doJitsiConnect(useBosh) {
   }
   var serviceUrl = (useBosh ? srv.bosh : srv.ws) + '?room=' + _jitsiRoomName;
   var c = {
-    hosts: { domain: srv.domain, muc: srv.muc },
+    hosts: { domain: srv.domain, muc: srv.muc, anonymousdomain: 'guest.' + srv.domain, focus: 'focus.' + srv.domain },
     serviceUrl: serviceUrl,
     bosh: srv.bosh + '?room=' + _jitsiRoomName,
     websocket: srv.ws + '?room=' + _jitsiRoomName,
@@ -2180,7 +2195,7 @@ window.onNativeKey = function(code, isDown) {
   }
 
   // 3. Primary Click / Trigger: BUTTON_A (96), DPAD_CENTER (23), ENTER (66), SPACE (62), NUMPAD_ENTER (160)
-  var clickCodes = [96, 23, 66, 62, 160];
+  var clickCodes = [96, 97, 98, 23, 66, 62, 160, 104, 105];
   if (clickCodes.indexOf(code) !== -1) {
     if (!window.triggerVRClick() && selectedVRButtonIndex >= 0) {
       triggerSelectedVRButton();

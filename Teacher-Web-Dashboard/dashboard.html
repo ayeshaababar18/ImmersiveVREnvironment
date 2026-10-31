@@ -713,6 +713,15 @@
         }
 
         /* Whiteboard Overlay */
+        #wb-container.fullscreen-wb {
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            z-index: 999999 !important;
+            border-radius: 0 !important;
+        }
         #wb-container {
             display: none;
             position: absolute;
@@ -1377,6 +1386,7 @@
                                         <button class="btn btn-secondary btn-sm" onclick="setWbMode('erase')">🧹 Eraser</button>
                                         <button class="btn btn-danger btn-sm" onclick="clearWhiteboard()">Clear All</button>
                                     </div>
+                                    <button class="btn btn-secondary btn-sm" onclick="toggleWbFullscreen()" style="margin-right:6px;">⛶ Fullscreen</button>
                                     <button class="btn btn-secondary btn-sm" onclick="toggleWhiteboard(false)">✕ Close Whiteboard</button>
                                 </div>
                                 <canvas id="wb-canvas"></canvas>
@@ -1396,6 +1406,7 @@
                                 <button id="btn-toggle-share" class="btn-live-ctrl" onclick="toggleJitsiScreenShare()" title="Share Screen (1080p HD)">
                                     🖥️
                                 </button>
+                                <button id="btn-toggle-fs" class="btn-live-ctrl" onclick="toggleJitsiFullscreen()" title="Fullscreen Video/Screen Share">⛶</button>
                                 <button id="btn-toggle-wb" class="btn-live-ctrl" onclick="toggleWhiteboard()" title="Toggle Interactive Whiteboard">
                                     📋
                                 </button>
@@ -2333,6 +2344,8 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                     startWithAudioMuted: false,
                     startWithVideoMuted: false,
                     prejoinConfig: { enabled: false },
+                    p2p: { enabled: false },
+                    openBridgeChannel: true,
                     resolution: 1080,
                     constraints: {
                         video: {
@@ -2577,6 +2590,32 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             window.onmouseup = () => { isDrawing = false; };
         }
 
+        
+        function toggleWbFullscreen() {
+            const container = document.getElementById('wb-container');
+            if (!container) return;
+            container.classList.toggle('fullscreen-wb');
+            setTimeout(function() {
+                const canvas = document.getElementById('wb-canvas');
+                if (canvas) {
+                    canvas.width = container.clientWidth || 1920;
+                    canvas.height = (container.clientHeight - 60) || 1080;
+                    if (typeof redrawAllStrokes === 'function') redrawAllStrokes();
+                }
+            }, 100);
+        }
+        function toggleJitsiFullscreen() {
+            const frame = document.getElementById('jitsi-meet-frame');
+            if (!frame) return;
+            if (!document.fullscreenElement) {
+                if (frame.requestFullscreen) frame.requestFullscreen();
+                else if (frame.webkitRequestFullscreen) frame.webkitRequestFullscreen();
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen();
+                else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+            }
+        }
+    
         function toggleWhiteboard(show) {
             const container = document.getElementById('wb-container');
             const shouldShow = (show !== undefined) ? show : (container.style.display !== 'flex');

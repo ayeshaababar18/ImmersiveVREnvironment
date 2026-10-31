@@ -37,9 +37,10 @@
 | - Features:                                |             | - A-Frame (v1.4.x / Three.js)      |
 |   * Screen Sharing capture (WebRTC)        |  WebRTC     | - WebXR Polyfill (Cardboard Gyro)  |
 |   * Interactive Whiteboard Canvas          |===========> | - Projection Boards:               |
-|   * Student Roster & Moderation            | (meet.jit.si|   * Left: Realtime Whiteboard      |
-|     (Mute all, Kick, Hand raises)          |  / Jitsi)   |   * Right: Screen Share Stream     |
-|   * Session & Class Lifecycle              |             | - Stereo 360 Classroom Sky Dome   |
+|     (with 2D Fullscreen expansion)         | (meet.jit.si|   * Left: Realtime Whiteboard      |
+|   * Student Roster & Moderation            |  / Jitsi)   |   * Right: Screen Share Stream     |
+|     (Mute all, Kick, Hand raises)          |             | - Stereo 360 Classroom Sky Dome   |
+|   * Session & Class Lifecycle              |             | - 2D Screen Fullscreen Overlay     |
 +--------------------------------------------+             +------------------------------------+
 ```
 
@@ -60,18 +61,25 @@
 - **Core Visual & Interactive Elements**:
   - **360° Stereoscopic Environment**: High-resolution equirectangular background (`360view.jpg` / `PXL_20261012_075532543.PANO.jpg`) mapped as a sky cylinder/sphere for realistic classroom presence.
   - **Dual Presentation Wall (Front Wall)**:
-    - **Left Board (Whiteboard)**: Synchronized drawing plane updating live from Firebase Realtime Database path `whiteboards/{roomCode}` or direct data stream.
-    - **Right Board (Screen Share)**: Video texture plane subscribing to the teacher's WebRTC video track (desktop screen capture).
+    - **Left Board (Whiteboard)**: Synchronized drawing plane updating live from Firebase Realtime Database path `whiteboards/{roomCode}` or direct data stream. Directly clickable in VR to expand.
+    - **Right Board (Screen Share)**: Video texture plane subscribing to teacher's WebRTC desktop screen stream (`meet.jit.si`). Directly clickable in VR to expand.
   - **Camera Rig & Controls**:
     - Dual stereoscopic rendering in VR mode.
     - Gyroscope head tracking via WebXR Polyfill.
-    - Interactive Gaze Cursor (`<a-cursor>`) with fuse-trigger.
+    - Interactive Gaze Cursor (`<a-cursor>`) with reticle.
     - Laser Pointer VR Controller entities for WebXR motion controllers and Bluetooth gamepads.
+  - **Classroom Controls Bar**:
+    - Fixed at eye/chest level (`position="0 0.82 -2.3" rotation="-16 0 0"`) to prevent lens distortion and double vision.
+    - Non-wrapping headers and subheadings.
+    - 6 neatly proportioned buttons: Screen Focus [X], Board Focus [Y], Mic [L1], Hand [B], Recenter [Start], Leave.
+  - **2D Screen Fullscreen Focus Overlay**:
+    - Floating tabs for Teacher's Screen and Class Whiteboard.
+    - High-performance, zero-latency 2D canvas and video rendering with easy exit button.
 
 ### C. Teacher Web Dashboard (`/Teacher-Web-Dashboard` & `teacher_dashboard.html`)
 - Standalone HTML5/JS dashboard (`index.html`, `dashboard.html`).
-- **Whiteboard Engine**: High-performance canvas drawing with pen, highlighter, eraser, shapes, color pickers, and undo/clear commands that broadcast stroke events to Firebase.
-- **Screen Sharing**: Broadcasts via `navigator.mediaDevices.getDisplayMedia` into the shared Jitsi Meet room.
+- **Whiteboard Engine**: High-performance canvas drawing with pen, highlighter, eraser, shapes, color pickers, and undo/clear commands that broadcast stroke events to Firebase. Includes 2D Fullscreen toggle (`⛶ Fullscreen`).
+- **Screen Sharing**: Broadcasts via `navigator.mediaDevices.getDisplayMedia` into the shared Jitsi Meet room. Forced MCU routing (`p2p: { enabled: false }`) guarantees delivery to students.
 - **Moderation Panel**: Realtime participant list, individual mute, mute all, kick student, hand raise indicator counter.
 
 ### D. Unity VR Project (`/VR-Classroom-Unity-App` & `/ScaniversePhoneVR`)
@@ -134,8 +142,10 @@
 
 ## 4. Recent Development Progress & Commit Log
 
-| Commit | Summary | Key Files Modified |
+| Commit / Change | Summary | Key Files Modified |
 |---|---|---|
+| `Current` | Fix teacher screen sharing display, realign VR HUD console, enable full VR controller/gaze interaction, and add 2D expansion options | `vr_classroom.html`, `StudentSessionActivity.java`, `teacher_dashboard.html`, `Teacher-Web-Dashboard/dashboard.html`, `Teacher-Web-Dashboard/index.html` |
+| `7ff1c26` | Docs: create detail.md and establish continuous workflow tracking | `detail.md` |
 | `2ccb75e` | Fix screen sharing and whiteboard synchronization in VR classroom and dashboards | `vr_classroom.html`, `teacher_dashboard.html`, `dashboard.html` |
 | `bef8dc9` | Add sky background for full 360° stereoscopic view | `vr_classroom.html` |
 | `0b67ed9` | Fix: align VR boards to front wall, fix panel clipping, add controller input | `vr_classroom.html`, `StudentSessionActivity.java` |
@@ -148,10 +158,13 @@
 ## 5. Ongoing Tasks, Current Priorities & Roadmap
 
 - [x] Integrate stereoscopic WebVR classroom with WebXR polyfill.
-- [x] Configure Jitsi Meet on `meet.jit.si` for low-latency screen sharing and audio.
+- [x] Configure Jitsi Meet on `meet.jit.si` for low-latency screen sharing and audio (with `anonymousdomain`, `focus`, and `p2p: false`).
 - [x] Establish bidirectional Firebase sync for the whiteboard between teacher canvas and VR board.
 - [x] Synchronize teacher dashboard and Android assets (`teacher_dashboard.html` <-> `Teacher-Web-Dashboard/dashboard.html`).
-- [ ] Implement focus-zoom mode: allow students in VR to gaze/click a button to bring either the whiteboard or screen share into full-view focus.
+- [x] Implement focus-zoom mode: allow students in VR to gaze/click a button or board to bring either the whiteboard or screen share into full-view focus.
+- [x] Implement 2D screen expansion: buttons on 2D HUD and tab switcher inside `#fs-focus-overlay` to view screen share and whiteboard in native 2D fullscreen.
+- [x] Realign VR HUD console to eliminate Cardboard lens clipping and text collisions.
+- [x] Fix Bluetooth controller and gaze reticle clicking for all standard gamepads and clickers.
 - [ ] Add network status and reconnect indicators inside the VR HUD.
 - [ ] Validate audio speakerphone routing and microphone permission handling across Android 12, 13, and 14+.
 - [ ] Finalize end-to-end integration tests between teacher web console and mobile student headset.

@@ -363,6 +363,7 @@ public class StudentSessionActivity extends AppCompatActivity {
                 return true;
             case KeyEvent.KEYCODE_BUTTON_A:
             case KeyEvent.KEYCODE_BUTTON_B:
+            case KeyEvent.KEYCODE_BUTTON_C:
             case KeyEvent.KEYCODE_BUTTON_X:
             case KeyEvent.KEYCODE_BUTTON_Y:
             case KeyEvent.KEYCODE_DPAD_CENTER:
@@ -388,7 +389,7 @@ public class StudentSessionActivity extends AppCompatActivity {
 
     @Override
     public boolean onGenericMotionEvent(MotionEvent event) {
-        if (webView != null && ((event.getSource() & android.view.InputDevice.SOURCE_JOYSTICK) != 0 || (event.getSource() & android.view.InputDevice.SOURCE_GAMEPAD) != 0)) {
+        if (webView != null) {
             float x  = event.getAxisValue(MotionEvent.AXIS_X);
             float y  = event.getAxisValue(MotionEvent.AXIS_Y);
             float rx = event.getAxisValue(MotionEvent.AXIS_Z);
