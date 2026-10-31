@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
@@ -971,8 +971,30 @@ function refreshWb() {
 }
 
 // â”€â”€ UI / Status helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Friendly Jitsi error code mapper
+function _friendlyJitsiStatus(raw) {
+  if (!raw) return 'CONNECTING';
+  var s = String(raw).toLowerCase();
+  if (s.indexOf('membersonly') !== -1 || s.indexOf('conference.connectionerror') !== -1) return 'WAITING FOR TEACHER';
+  if (s.indexOf('passwordrequired') !== -1)  return 'PASSWORD REQUIRED';
+  if (s.indexOf('notallowed') !== -1)        return 'ACCESS DENIED';
+  if (s.indexOf('noserveravailable') !== -1 || (s.indexOf('failed') !== -1 && s.indexOf('no server') !== -1)) return 'NO SERVER - RETRYING';
+  if (s.indexOf('connection_error') !== -1 || s.indexOf('connectionerror') !== -1) return 'WAITING FOR TEACHER';
+  var friendly = ['CONNECTING','JOINING','IN CLASS','WAITING FOR TEACHER',
+    'RECONNECTING...','PASSWORD REQUIRED','ACCESS DENIED','NO SERVER - RETRYING','LEFT'];
+  if (friendly.indexOf(raw.toUpperCase()) !== -1) return raw.toUpperCase();
+  // Never show raw Jitsi codes to the user
+  return 'RECONNECTING...';
+}
 function setStatus(s){
-  var el=document.getElementById('status-text'); if(el) el.innerText=s.toUpperCase();
+  var el = document.getElementById('status-text');
+  if (!el) return;
+  var mapped = _friendlyJitsiStatus(s);
+  el.innerText = mapped;
+  if (mapped === 'IN CLASS')                                        el.style.color = '#4ade80';
+  else if (mapped === 'CONNECTING' || mapped.indexOf('JOINING') !== -1 || mapped.indexOf('WAIT') !== -1 || mapped.indexOf('RECONNECT') !== -1) el.style.color = '#fbbf24';
+  else if (mapped.indexOf('DENIED') !== -1 || mapped.indexOf('NO SERVER') !== -1) el.style.color = '#f87171';
+  else                                                              el.style.color = '#94a3b8';
 }
 function setUsers(n){
   var el=document.getElementById('users-label'); if(el) el.innerText='Users: '+n;
@@ -1165,7 +1187,7 @@ var _jitsiRoomName  = '';
 function _doJitsiConnect(useBosh) {
   var srv = JITSI_SERVERS[_jitsiServerIdx];
   if (!srv) {
-    setStatus('FAILED - NO SERVER');
+    setStatus('NO SERVER - RETRYING');
     console.error('[VR-JOIN] All Jitsi servers exhausted. Retrying in 10s...');
     setTimeout(function(){ _jitsiServerIdx = 0; _doJitsiConnect(false); }, 10000);
     return;
@@ -1213,7 +1235,7 @@ function joinRoom(roomName){
     console.log('[VR-JOIN] Conference object created successfully');
   } catch(err) {
     console.error('[VR-JOIN] initJitsiConference FAILED:', err.message || err);
-    setStatus('FAILED: ' + (err.message || err));
+    setStatus('RECONNECTING...');
     return;
   }
 
@@ -1230,8 +1252,35 @@ function joinRoom(roomName){
   });
 
   jitsiRoom.on(JitsiMeetJS.events.conference.CONFERENCE_FAILED, function(err){
-    console.error('Conference failed:', err);
-    setStatus('FAILED: ' + err);
+    console.warn('[VR] Conference failed event:', err);
+    var errStr = String(err || '').toLowerCase();
+    if (errStr.indexOf('membersonly') !== -1) {
+      // Room requires a moderator/teacher to start first.
+      setStatus('WAITING FOR TEACHER');
+      console.log('[VR] Room is members-only. Waiting for teacher to start session... Auto-retrying in 5s');
+      setTimeout(function(){
+        try {
+          if (jitsiConn && jitsiConn.isConnected()) {
+            joinRoom(roomName);
+          } else {
+            connectJitsi(pendingCode || roomName.replace('vrclassroom_', ''));
+          }
+        } catch(retryErr) {
+          console.warn('[VR] Auto-retry error:', retryErr);
+        }
+      }, 5000);
+      return;
+    }
+    if (errStr.indexOf('passwordrequired') !== -1) {
+      setStatus('PASSWORD REQUIRED');
+      return;
+    }
+    setStatus('RECONNECTING...');
+    setTimeout(function(){
+      try {
+        connectJitsi(pendingCode || roomName.replace('vrclassroom_', ''));
+      } catch(e){}
+    }, 6000);
   });
   jitsiRoom.on(JitsiMeetJS.events.conference.CONFERENCE_ERROR, function(err){
     console.error('Conference error:', err);
