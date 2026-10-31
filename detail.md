@@ -78,6 +78,7 @@
 
 ### C. Teacher Web Dashboard (`/Teacher-Web-Dashboard` & `teacher_dashboard.html`)
 - Standalone HTML5/JS dashboard (`index.html`, `dashboard.html`).
+- **Role-Based Access Control**: Strict educator role verification on both login (`handleTeacherLogin`) and session restoration (`auth.onAuthStateChanged`) querying Firebase Realtime Database (`/users/{uid}/role`). Automatically denies entry and signs out student or unauthorized accounts with a prominent "Access Denied" overlay.
 - **Whiteboard Engine**: High-performance canvas drawing with pen, highlighter, eraser, shapes, color pickers, and undo/clear commands that broadcast stroke events to Firebase. Includes 2D Fullscreen toggle (`⛶ Fullscreen`).
 - **Screen Sharing**: Broadcasts via `navigator.mediaDevices.getDisplayMedia` into the shared Jitsi Meet room. Forced MCU routing (`p2p: { enabled: false }`) guarantees delivery to students.
 - **Moderation Panel**: Realtime participant list, individual mute, mute all, kick student, hand raise indicator counter.
@@ -144,7 +145,8 @@
 
 | Commit / Change | Summary | Key Files Modified |
 |---|---|---|
-| `Current` | Professional theme polish, fix class announcement cross-platform sync (Web <-> Android), prominent dedicated announcement area in Student & Teacher apps with left-accent LMS card styling | `item_enrolled_class.xml`, `item_teacher_class.xml`, `StudentHomeActivity.java`, `TeacherDashboardActivity.java`, `index.html`, `dashboard.html`, `teacher_dashboard.html`, `bg_announcement_box.xml`, `bg_schedule_box.xml` |
+| `Current` | Strict teacher role restriction on Web Dashboard login and session restore: non-teacher/student accounts are blocked with prominent "Access Denied" and immediately signed out | `dashboard.html`, `index.html`, `teacher_dashboard.html` |
+| `619da83` | Fix teacher mobile session WebView sidebar drawer and separate enrolled classes into Teams/Zoom style section in student app | `item_enrolled_class.xml`, `item_teacher_class.xml`, `StudentHomeActivity.java`, `TeacherDashboardActivity.java`, `index.html`, `dashboard.html`, `teacher_dashboard.html`, `bg_announcement_box.xml`, `bg_schedule_box.xml` |
 | `26da0f9` | Strict email validation, trusted provider restrictions (@gmail, @outlook, @hotmail, @yahoo, @icloud, .edu), mandatory email verification link confirmation before dashboard access | `EmailValidator.java`, `RegisterActivity.java`, `LoginActivity.java`, `AuthManager.cs`, `index.html`, `dashboard.html`, `teacher_dashboard.html`, `classroom.html`, `strings.xml` |
 | `1fb2317` | Enforce strict email regex validation across registration, login, and enrollment for both teachers and students | `EmailValidator.java`, `RegisterActivity.java`, `LoginActivity.java`, `TeacherDashboardActivity.java`, `AuthManager.cs` |
 | `9d4ba40` | Sync class announcements cross-platform and enhance card UI with dedicated announcement & schedule blocks | `TeacherDashboardActivity.java`, `StudentHomeActivity.java`, `teacher_dashboard.html`, `dashboard.html`, `index.html`, `item_enrolled_class.xml`, `item_teacher_class.xml` |
@@ -183,6 +185,7 @@
 - [x] Create prominent dedicated Announcement and Schedule areas in Student & Teacher class cards with LMS styling.
 - [x] Implement collapsible mobile sidebar drawer with hamburger toggle for teacher session WebView so live session content is not blocked.
 - [x] Separate enrolled classes into dedicated section in Student App (Teams/Zoom style) with top segment controls and bottom navigation tabs.
+- [x] Enforce strict teacher role verification on Web Dashboard login and session restore (blocks student accounts from logging into Teacher Portal).
 - [ ] Add network status and reconnect indicators inside the VR HUD.
 - [ ] Validate audio speakerphone routing and microphone permission handling across Android 12, 13, and 14+.
 - [ ] Finalize end-to-end integration tests between teacher web console and mobile student headset.

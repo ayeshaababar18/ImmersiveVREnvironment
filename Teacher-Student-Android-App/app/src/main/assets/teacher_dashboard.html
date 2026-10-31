@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Teacher Management Portal | Immersive VR Classroom</title>
     <!-- Google Fonts: Inter -->
@@ -1163,6 +1166,33 @@
         .toast.error { border-left-color: var(--danger); }
         .toast-msg { font-size: 13px; font-weight: 500; }
 
+        /* ─── CONFIRM DIALOG MODAL ─── */
+        #modal-confirm .modal-card { max-width: 420px; }
+        #modal-confirm .confirm-icon {
+            width: 56px; height: 56px; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 26px; margin: 0 auto 16px auto;
+        }
+        #modal-confirm .confirm-icon.danger  { background: var(--danger-light); }
+        #modal-confirm .confirm-icon.warning { background: var(--warning-light); }
+        #modal-confirm .confirm-icon.info    { background: var(--primary-light); }
+        #modal-confirm .confirm-title {
+            font-size: 18px; font-weight: 700; text-align: center;
+            margin-bottom: 8px; color: var(--text-main);
+        }
+        #modal-confirm .confirm-msg {
+            font-size: 13px; color: var(--text-secondary);
+            text-align: center; line-height: 1.6;
+        }
+        .toast.warning { border-left-color: var(--warning); }
+        .toast-close {
+            margin-left: auto; background: none; border: none;
+            color: var(--text-muted); font-size: 16px; cursor: pointer;
+            padding: 0 0 0 8px; line-height: 1; pointer-events: auto;
+        }
+        .toast-close:hover { color: var(--text-main); }
+
+
         /* ─── MOBILE DRAWER & SIDEBAR TOGGLE ─── */
         .btn-sidebar-toggle {
             display: none;
@@ -1908,6 +1938,22 @@
     </div>
 
     <!-- Toast Notifications Container -->
+
+    <!-- Confirm Dialog Modal -->
+    <div id="modal-confirm" class="modal-backdrop">
+        <div class="modal-card">
+            <div class="modal-body" style="padding:32px 28px 8px 28px;">
+                <div id="confirm-icon" class="confirm-icon danger">⚠️</div>
+                <div id="confirm-title" class="confirm-title">Are you sure?</div>
+                <p id="confirm-msg" class="confirm-msg">This action cannot be undone.</p>
+            </div>
+            <div class="modal-footer" style="justify-content:center; gap:12px; padding: 20px 28px 28px 28px;">
+                <button id="confirm-cancel-btn" class="btn btn-secondary" style="min-width:110px;" onclick="closeModal('modal-confirm')">Cancel</button>
+                <button id="confirm-ok-btn" class="btn btn-danger" style="min-width:110px;">Confirm</button>
+            </div>
+        </div>
+    </div>
+
     <div id="toast-container" class="toast-container"></div>
 
     <!-- ─── SCRIPT APPLICATION LOGIC ─── -->
@@ -2001,14 +2047,53 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             toast.className = `toast ${type}`;
             let icon = 'ℹ️';
             if (type === 'success') icon = '✅';
-            if (type === 'error') icon = '❌';
+            if (type === 'error')   icon = '❌';
+            if (type === 'warning') icon = '⚠️';
+            const closeBtn = document.createElement('button');
+            closeBtn.className = 'toast-close';
+            closeBtn.innerHTML = '✕';
+            closeBtn.onclick = () => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 350);
+            };
             toast.innerHTML = `<span style="font-size:16px;">${icon}</span><span class="toast-msg">${message}</span>`;
+            toast.appendChild(closeBtn);
             container.appendChild(toast);
             setTimeout(() => toast.classList.add('show'), 10);
             setTimeout(() => {
-                toast.classList.remove('show');
-                setTimeout(() => toast.remove(), 350);
-            }, 4500);
+                if (toast.parentNode) {
+                    toast.classList.remove('show');
+                    setTimeout(() => toast.remove(), 350);
+                }
+            }, 5000);
+        }
+
+        // ── CUSTOM CONFIRM DIALOG ──
+        function showConfirm(message, onConfirm, opts = {}) {
+            const title   = opts.title   || 'Are you sure?';
+            const okLabel = opts.okLabel || 'Confirm';
+            const okClass = opts.okClass || 'btn-danger';
+            const icon    = opts.icon    || '⚠️';
+            const iconType= opts.iconType|| 'danger';
+
+            document.getElementById('confirm-title').innerText   = title;
+            document.getElementById('confirm-msg').innerText     = message;
+            document.getElementById('confirm-icon').innerHTML    = icon;
+            document.getElementById('confirm-icon').className    = 'confirm-icon ' + iconType;
+            const okBtn = document.getElementById('confirm-ok-btn');
+            okBtn.className = 'btn ' + okClass;
+            okBtn.innerText = okLabel;
+            okBtn.style.minWidth = '110px';
+
+            // Clone to remove old listeners
+            const freshOk = okBtn.cloneNode(true);
+            okBtn.parentNode.replaceChild(freshOk, okBtn);
+            freshOk.addEventListener('click', () => {
+                closeModal('modal-confirm');
+                if (typeof onConfirm === 'function') onConfirm();
+            });
+
+            openModal('modal-confirm');
         }
 
         // Modals
@@ -2052,17 +2137,70 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             if (tabId === 'live') populateLiveClassDropdown();
         }
 
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
         // ── AUTHENTICATION ──
         auth.onAuthStateChanged(user => {
+            const overlay = document.getElementById('auth-overlay');
+            const errBanner = document.getElementById('login-error');
+
             if (user) {
-                currentAuthUser = user;
-                document.getElementById('auth-overlay').style.display = 'none';
-                loadTeacherProfile();
-                loadTeacherClasses();
-                listenForActiveSessions();
+                // If currentAuthUser is already set and verified for this uid, keep portal open
+                if (currentAuthUser && currentAuthUser.uid === user.uid) {
+                    if (overlay) overlay.style.display = 'none';
+                    return;
+                }
+
+                // Keep overlay shown while we verify the role from Firebase database
+                if (overlay) overlay.style.display = 'flex';
+
+                // Role guard: strictly check that role is 'teacher'
+                db.ref('users/' + user.uid + '/role').once('value').then(function(snap) {
+                    const role = (snap.val() || '').toString().trim().toLowerCase();
+                    if (role !== 'teacher') {
+                        // User is student or non-teacher: immediately sign out and reject access
+                        auth.signOut().catch(() => {});
+                        currentAuthUser = null;
+                        if (overlay) overlay.style.display = 'flex';
+                        if (errBanner) {
+                            errBanner.style.display = 'block';
+                            errBanner.innerHTML = '<strong>⛔ Access Denied: Teacher Role Required</strong><br>' +
+                                'Only educator accounts are permitted to log in to this web dashboard.<br>' +
+                                'Account <strong>' + escapeHtml(user.email) + '</strong> is registered with role <em>"' + (role ? escapeHtml(role) : 'student') + '"</em>.<br>' +
+                                '<span style="font-size:12px; margin-top:6px; display:inline-block; opacity:0.85;">Please use the VR Classroom Student App to join and participate in classes.</span>';
+                        }
+                        showToast('Access Denied: Teacher account required', 'error');
+                        return;
+                    }
+
+                    // Role confirmed as teacher — grant full portal access
+                    currentAuthUser = user;
+                    if (overlay) overlay.style.display = 'none';
+                    if (errBanner) errBanner.style.display = 'none';
+                    loadTeacherProfile();
+                    loadTeacherClasses();
+                    listenForActiveSessions();
+                }).catch(function(err) {
+                    // Firebase read failed — deny access for safety
+                    auth.signOut().catch(() => {});
+                    currentAuthUser = null;
+                    if (overlay) overlay.style.display = 'flex';
+                    if (errBanner) {
+                        errBanner.style.display = 'block';
+                        errBanner.innerText = 'Could not verify educator account permissions. Please check your internet connection and try again.';
+                    }
+                });
             } else {
                 currentAuthUser = null;
-                document.getElementById('auth-overlay').style.display = 'flex';
+                if (overlay) overlay.style.display = 'flex';
             }
         });
 
@@ -2123,18 +2261,48 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
 
             auth.signInWithEmailAndPassword(email, password)
                 .then(cred => {
-                    if (cred.user && !cred.user.emailVerified) {
+                    const user = cred.user;
+                    if (user && !user.emailVerified) {
                         btn.disabled = false;
                         btn.innerText = 'Sign In to Portal';
                         errBanner.style.display = 'block';
                         errBanner.innerHTML = 'Your email address is not verified yet. Please check your inbox and verify your email before signing in. <br><button type="button" class="btn btn-outline" style="margin-top:8px; padding:6px 12px; font-size:12px; cursor:pointer;" onclick="resendWebVerification()">Resend Verification Link</button>';
-                        window.pendingUnverifiedUser = cred.user;
+                        window.pendingUnverifiedUser = user;
                         auth.signOut();
                         return;
                     }
-                    btn.disabled = false;
-                    btn.innerText = 'Sign In to Portal';
-                    showToast('Welcome back, Educator!', 'success');
+
+                    btn.innerText = 'Verifying teacher permissions...';
+
+                    // Strictly check user role in Firebase database
+                    return db.ref('users/' + user.uid + '/role').once('value').then(snap => {
+                        const role = (snap.val() || '').toString().trim().toLowerCase();
+                        if (role !== 'teacher') {
+                            auth.signOut().catch(() => {});
+                            currentAuthUser = null;
+                            btn.disabled = false;
+                            btn.innerText = 'Sign In to Portal';
+                            errBanner.style.display = 'block';
+                            errBanner.innerHTML = '<strong>⛔ Access Denied: Teacher Role Required</strong><br>' +
+                                'Only educator accounts are permitted to log in to this web dashboard.<br>' +
+                                'Account <strong>' + escapeHtml(user.email) + '</strong> is registered with role <em>"' + (role ? escapeHtml(role) : 'student') + '"</em>.<br>' +
+                                '<span style="font-size:12px; margin-top:6px; display:inline-block; opacity:0.85;">Please use the VR Classroom Student App to join and participate in classes.</span>';
+                            showToast('Access Denied: Teacher account required', 'error');
+                            return;
+                        }
+
+                        // Verified educator role — allow access
+                        currentAuthUser = user;
+                        btn.disabled = false;
+                        btn.innerText = 'Sign In to Portal';
+                        const overlay = document.getElementById('auth-overlay');
+                        if (overlay) overlay.style.display = 'none';
+                        if (errBanner) errBanner.style.display = 'none';
+                        showToast('Welcome back, Educator!', 'success');
+                        loadTeacherProfile();
+                        loadTeacherClasses();
+                        listenForActiveSessions();
+                    });
                 })
                 .catch(err => {
                     btn.disabled = false;
@@ -2145,12 +2313,12 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
         }
 
         function confirmLogout() {
-            if (confirm("Are you sure you want to sign out of the Teacher Portal?")) {
+            showConfirm("You will be signed out of the Teacher Portal.", () => {
                 if (activeLiveRoomCode) {
                     endLiveSession(activeLiveClassId, activeLiveRoomCode);
                 }
                 auth.signOut();
-            }
+            }, { title: "Sign Out", okLabel: "Sign Out", okClass: "btn-danger", icon: "🚪", iconType: "warning" });
         }
 
         // ── TEACHER PROFILE ──
@@ -2366,11 +2534,15 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
         }
 
         function confirmDeleteClass(classId, className) {
-            if (confirm(`Are you sure you want to permanently delete "${className}"? All enrolled student links will be removed.`)) {
-                db.ref('classes/' + classId).remove()
-                    .then(() => showToast(`Class "${className}" deleted`, 'info'))
-                    .catch(err => showToast('Delete failed: ' + err.message, 'error'));
-            }
+            showConfirm(
+                `Permanently delete "${className}"? All enrolled student links will be removed.`,
+                () => {
+                    db.ref('classes/' + classId).remove()
+                        .then(() => showToast(`Class "${className}" deleted`, 'info'))
+                        .catch(err => showToast('Delete failed: ' + err.message, 'error'));
+                },
+                { title: 'Delete Class', okLabel: 'Delete', okClass: 'btn-danger', icon: '🗑️', iconType: 'danger' }
+            );
         }
 
         // ── STUDENT ROSTER ──
@@ -2536,14 +2708,18 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
         }
 
         function removeStudentFromRoster(classId, studentUid, studentName) {
-            if (confirm(`Remove ${studentName} from this class roster?`)) {
-                const updates = {};
-                updates[`classes/${classId}/enrolledStudents/${studentUid}`] = null;
-                updates[`enrollments/${studentUid}/${classId}`] = null;
-                db.ref().update(updates)
-                    .then(() => showToast(`Removed ${studentName} from roster`, 'info'))
-                    .catch(err => showToast('Failed to remove: ' + err.message, 'error'));
-            }
+            showConfirm(
+                `Remove ${studentName} from this class roster?`,
+                () => {
+                    const updates = {};
+                    updates[`classes/${classId}/enrolledStudents/${studentUid}`] = null;
+                    updates[`enrollments/${studentUid}/${classId}`] = null;
+                    db.ref().update(updates)
+                        .then(() => showToast(`Removed ${studentName} from roster`, 'info'))
+                        .catch(err => showToast('Failed to remove: ' + err.message, 'error'));
+                },
+                { title: 'Remove Student', okLabel: 'Remove', okClass: 'btn-danger', icon: '👤', iconType: 'warning' }
+            );
         }
 
         function filterRosterTable() {
@@ -2690,7 +2866,6 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             try {
                 if (typeof JitsiMeetExternalAPI !== 'undefined') {
                     jitsiApiInstance = new JitsiMeetExternalAPI("meet.jit.si", options);
-                    // Hook screen-share status to Firebase after Jitsi is ready
                     setTimeout(function() { setupJitsiScreenShareListener(); }, 2000);
                 } else {
                     console.warn("Jitsi Meet external API not available yet");
@@ -2867,12 +3042,16 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
         }
 
         function kickStudent(roomCode, studentUid) {
-            if (confirm("Disconnect this student from the active session?")) {
-                db.ref(`sessions/${roomCode}/participants/${studentUid}`).update({
-                    kicked: true,
-                    leftAt: firebase.database.ServerValue.TIMESTAMP
-                });
-            }
+            showConfirm(
+                'Disconnect this student from the active session?',
+                () => {
+                    db.ref(`sessions/${roomCode}/participants/${studentUid}`).update({
+                        kicked: true,
+                        leftAt: firebase.database.ServerValue.TIMESTAMP
+                    });
+                },
+                { title: 'Kick Student', okLabel: 'Disconnect', okClass: 'btn-danger', icon: '🚫', iconType: 'danger' }
+            );
         }
 
         function muteAllStudents() {
@@ -2887,9 +3066,11 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
         }
 
         function confirmEndSession() {
-            if (confirm("End this live class broadcast? All students will be dismissed and attendance finalized.")) {
-                endLiveSession(activeLiveClassId, activeLiveRoomCode);
-            }
+            showConfirm(
+                'End this live class broadcast? All students will be dismissed and attendance will be finalized.',
+                () => endLiveSession(activeLiveClassId, activeLiveRoomCode),
+                { title: 'End Live Session', okLabel: 'End Session', okClass: 'btn-danger', icon: '📡', iconType: 'danger' }
+            );
         }
 
         function endLiveSession(classId, roomCode) {
@@ -3334,7 +3515,7 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
         }
 
         function deleteAnnouncement(classId, annId) {
-            if (confirm("Delete this announcement?")) {
+            showConfirm('Delete this announcement? This cannot be undone.', () => {
                 db.ref(`classes/${classId}/announcements/${annId}`).remove()
                     .then(() => {
                         // Resync latest announcement field for students
@@ -3355,7 +3536,8 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                         });
                         showToast('Announcement deleted', 'info');
                     });
-            }
+            },
+            { title: 'Delete Announcement', okLabel: 'Delete', okClass: 'btn-danger', icon: '🗑️', iconType: 'danger' });
         }
 
         // Active Session Listener to alert educator
