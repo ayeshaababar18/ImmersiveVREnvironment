@@ -144,7 +144,8 @@
 
 | Commit / Change | Summary | Key Files Modified |
 |---|---|---|
-| `Current` | Fix teacher screen sharing display, realign VR HUD console, enable full VR controller/gaze interaction, and add 2D expansion options | `vr_classroom.html`, `StudentSessionActivity.java`, `teacher_dashboard.html`, `Teacher-Web-Dashboard/dashboard.html`, `Teacher-Web-Dashboard/index.html` |
+| `Current` | Enable direct screen-touch raycasting for VR buttons and focus expansion; robust `executeVRClickOnElement` with direct function dispatch; syncFocusTexture `map.needsUpdate` fix | `vr_classroom.html` |
+| `1e5a722` | Fix teacher screen sharing display, realign VR HUD console, enable full VR controller/gaze interaction, and add 2D expansion options | `vr_classroom.html`, `StudentSessionActivity.java`, `teacher_dashboard.html`, `Teacher-Web-Dashboard/dashboard.html`, `Teacher-Web-Dashboard/index.html` |
 | `7ff1c26` | Docs: create detail.md and establish continuous workflow tracking | `detail.md` |
 | `2ccb75e` | Fix screen sharing and whiteboard synchronization in VR classroom and dashboards | `vr_classroom.html`, `teacher_dashboard.html`, `dashboard.html` |
 | `bef8dc9` | Add sky background for full 360° stereoscopic view | `vr_classroom.html` |
@@ -165,6 +166,9 @@
 - [x] Implement 2D screen expansion: buttons on 2D HUD and tab switcher inside `#fs-focus-overlay` to view screen share and whiteboard in native 2D fullscreen.
 - [x] Realign VR HUD console to eliminate Cardboard lens clipping and text collisions.
 - [x] Fix Bluetooth controller and gaze reticle clicking for all standard gamepads and clickers.
+- [x] Enable direct screen-touch raycasting: tapping on VR buttons/boards with finger on phone screen activates them via Three.js raycasting (stereo-aware NDC per-eye normalization), bypassing the need for a physical Bluetooth controller.
+- [x] Robust `executeVRClickOnElement`: walks parent hierarchy, derives action from element ID, and directly calls `toggleFocus`, `toggleMute`, `toggleHand`, `fixScreen`, `endClass`, `exitFocusView` instead of relying on `emit('click')` alone.
+- [x] Fix `syncFocusTexture` to set `material.map.needsUpdate = true` so expanded focus view textures refresh every frame.
 - [ ] Add network status and reconnect indicators inside the VR HUD.
 - [ ] Validate audio speakerphone routing and microphone permission handling across Android 12, 13, and 14+.
 - [ ] Finalize end-to-end integration tests between teacher web console and mobile student headset.

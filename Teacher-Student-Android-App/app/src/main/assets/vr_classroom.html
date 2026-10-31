@@ -1873,21 +1873,86 @@ function triggerSelectedVRButton() {
 }
 
 // Helper to fire click on a targeted entity or its vr-btn-click ancestor/descendant
+// Enhanced: walks parent hierarchy and directly invokes named actions for reliable touch activation
 function executeVRClickOnElement(el) {
   if (!el) return false;
-  var btnEl = el.hasAttribute && el.hasAttribute('vr-btn-click') ? el : (el.closest ? el.closest('[vr-btn-click]') : null);
-  if (!btnEl && el.querySelector) {
-    btnEl = el.querySelector('[vr-btn-click]');
+
+  // Search current element and parent hierarchy for an actionable entity
+  var curr = el;
+  var btnEl = null;
+  while (curr && curr !== document.body && curr.nodeType === 1) {
+    if (curr.hasAttribute && curr.hasAttribute('vr-btn-click')) {
+      btnEl = curr;
+      break;
+    }
+    if (curr.id === 'screen-board' || curr.id === 'wb-plane' || curr.id === 'focus-exit-btn') {
+      btnEl = curr;
+      break;
+    }
+    if (curr.classList && (curr.classList.contains('vr-ctrl-btn') || curr.classList.contains('clickable'))) {
+      btnEl = curr;
+      break;
+    }
+    curr = curr.parentElement;
   }
-  if (!btnEl && el.classList && el.classList.contains('clickable')) {
-    btnEl = el;
+  if (!btnEl) btnEl = el;
+
+  var id = btnEl.id || '';
+  var act = '';
+
+  // Try to get action from vr-btn-click attribute
+  if (btnEl.hasAttribute && btnEl.hasAttribute('vr-btn-click')) {
+    act = btnEl.getAttribute('vr-btn-click');
+    if (typeof act === 'object' && act.action) act = act.action;
+    else if (typeof act === 'string') {
+      var m = act.match(/action:\s*([^;]+)/);
+      if (m) act = m[1].trim();
+    }
   }
-  if (btnEl) {
-    console.log('[VR-TRIGGER] Executing click on element:', btnEl.id);
-    btnEl.emit('click');
-    return true;
+
+  // Derive action from ID if not explicit
+  if (!act) {
+    if (id === 'vr-btn-focus-screen' || id === 'screen-board' || id.includes('focus-screen')) act = 'focus-screen';
+    else if (id === 'vr-btn-focus-board' || id === 'wb-plane' || id.includes('focus-board')) act = 'focus-board';
+    else if (id === 'vr-btn-mic' || id.includes('btn-mic')) act = 'mic';
+    else if (id === 'vr-btn-hand' || id.includes('btn-hand')) act = 'hand';
+    else if (id === 'vr-btn-screen' || id.includes('btn-screen')) act = 'screen';
+    else if (id === 'vr-btn-leave' || id.includes('btn-leave')) act = 'leave';
+    else if (id === 'focus-exit-btn' || id.includes('exit')) act = 'exit-focus';
   }
-  return false;
+
+  if (!act) return false;
+
+  console.log('[VR-TRIGGER] Executing click on element:', id || act, 'Action:', act);
+
+  // Visual feedback: brief scale pulse
+  try {
+    btnEl.setAttribute('scale', '0.88 0.88 0.88');
+    setTimeout(function() { btnEl.setAttribute('scale', '1 1 1'); }, 150);
+  } catch(e){}
+
+  // Directly invoke the corresponding function for reliable activation
+  if (act === 'focus-screen') {
+    toggleFocus('screen');
+  } else if (act === 'focus-board') {
+    toggleFocus('board');
+  } else if (act === 'mic') {
+    toggleMute();
+  } else if (act === 'hand') {
+    toggleHand();
+  } else if (act === 'screen') {
+    fixScreen();
+  } else if (act === 'leave') {
+    endClass();
+  } else if (act === 'exit-focus') {
+    exitFocusView();
+  }
+
+  // Also fire emit + native click for any additional listeners
+  try { btnEl.emit('click'); } catch(e){}
+  try { if (typeof btnEl.click === 'function') btnEl.click(); } catch(e){}
+
+  return true;
 }
 
 window.triggerVRClick = function() {
@@ -2229,20 +2294,81 @@ window.showInputHUD = function(msg) {
   window._inputHudTimer = setTimeout(function(){ el.textContent = ''; }, 4000);
 };
 
-// Touch / Cardboard screen tap trigger (ignoring 2D HUD touches)
-window.addEventListener('touchstart', function(e) {
-  if (e.target && e.target.closest && e.target.closest('#hud-controls, #startup-overlay, #fs-focus-overlay')) {
-    return;
-  }
-  window.triggerVRClick();
-}, { passive: true });
+// Screen Touch Raycast: allows direct finger tapping on 3D VR buttons & boards
+// In stereo/Cardboard mode, NDC is normalized per-eye half of the screen
+function getRaycastIntersectsAtScreenPoint(clientX, clientY) {
+  var scene = document.querySelector('a-scene');
+  if (!scene || !scene.camera) return [];
+  var THREE = AFRAME.THREE || window.THREE;
+  if (!THREE) return [];
 
-window.addEventListener('click', function(e) {
+  var w = window.innerWidth;
+  var h = window.innerHeight;
+  if (!w || !h) return [];
+
+  var ndcX = 0, ndcY = 0;
+  // Handle Cardboard stereoscopic split-screen mode vs mono mode
+  if (isStereoMode || (scene.is && scene.is('vr-mode'))) {
+    if (clientX < w / 2) {
+      ndcX = (clientX / (w / 2)) * 2 - 1;
+    } else {
+      ndcX = ((clientX - w / 2) / (w / 2)) * 2 - 1;
+    }
+  } else {
+    ndcX = (clientX / w) * 2 - 1;
+  }
+  ndcY = -(clientY / h) * 2 + 1;
+
+  var raycaster = new THREE.Raycaster();
+  raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), scene.camera);
+
+  var targets = [];
+  var clickableEls = scene.querySelectorAll('.clickable, [vr-btn-click], #screen-board, #wb-plane, #focus-exit-btn, .vr-ctrl-btn, #vr-hud-console a-plane');
+  clickableEls.forEach(function(el) {
+    if (el.object3D && el.getAttribute('visible') !== false) {
+      targets.push(el.object3D);
+    }
+  });
+
+  return raycaster.intersectObjects(targets, true);
+}
+
+function onScreenTap(e) {
   if (e.target && e.target.closest && e.target.closest('#hud-controls, #startup-overlay, #fs-focus-overlay')) {
     return;
   }
+
+  var touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e;
+  var clientX = touch.clientX;
+  var clientY = touch.clientY;
+
+  if (clientX !== undefined && clientY !== undefined) {
+    var hits = getRaycastIntersectsAtScreenPoint(clientX, clientY);
+    if (hits && hits.length > 0) {
+      for (var i = 0; i < hits.length; i++) {
+        var obj = hits[i].object;
+        var el = obj.el;
+        // Walk up Three.js hierarchy to find the A-Frame entity
+        while (!el && obj.parent) {
+          obj = obj.parent;
+          el = obj.el;
+        }
+        if (el) {
+          if (executeVRClickOnElement(el)) {
+            console.log('[TOUCH-HIT] Directly activated 3D element from screen touch:', el.id);
+            return;
+          }
+        }
+      }
+    }
+  }
+
+  // Fallback: Trigger center reticle gaze target
   window.triggerVRClick();
-});
+}
+
+window.addEventListener('touchstart', onScreenTap, { passive: true });
+window.addEventListener('click', onScreenTap);
 
 // Calibration debug flag
 window.DEBUG_CALIBRATION = false;
@@ -2498,6 +2624,7 @@ function syncFocusTexture() {
       }
     }
   }
+  if (fMesh.material.map) fMesh.material.map.needsUpdate = true;
   fMesh.material.needsUpdate = true;
 }
 window.syncFocusTexture = syncFocusTexture;
