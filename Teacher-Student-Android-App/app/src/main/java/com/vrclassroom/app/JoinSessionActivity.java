@@ -128,6 +128,10 @@ public class JoinSessionActivity extends AppCompatActivity {
                         participantData.put("raisedHand", false);
                         participantData.put("lastSeenAt", System.currentTimeMillis());
                         participantData.put("joinedAt", System.currentTimeMillis());
+                        participantData.put("status", "active");
+                        participantData.put("leftAt", null);
+                        participantData.put("lastSeen", com.google.firebase.database.ServerValue.TIMESTAMP);
+                        participantData.put("lastSeenAt", System.currentTimeMillis());
 
                         // Keep permanent attendance even when the active participant
                         // later leaves. Both records must succeed or fail together.
@@ -143,7 +147,11 @@ public class JoinSessionActivity extends AppCompatActivity {
                                                 .apply();
 
                                         sessionRef = mDatabase.child("sessions").child(code);
-                                        sessionRef.child("participants").child(uid).onDisconnect().removeValue();
+                                        Map<String, Object> disconnectUpdates = new HashMap<>();
+                                        disconnectUpdates.put("status", "left");
+                                        disconnectUpdates.put("leftAt", com.google.firebase.database.ServerValue.TIMESTAMP);
+                                        sessionRef.child("participants").child(uid).onDisconnect().updateChildren(disconnectUpdates);
+                                        mDatabase.child("attendance").child(code).child(uid).onDisconnect().updateChildren(disconnectUpdates);
                                         isMutedListener = new ValueEventListener() {
                                             @Override
                                             public void onDataChange(@NonNull DataSnapshot s) {

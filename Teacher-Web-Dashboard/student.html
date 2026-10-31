@@ -459,8 +459,87 @@
           
           setupWhiteboardSync(code);
           setupScreenShareListener(code);
+          initWebStudentPresence(code);
           connectJitsi(code);
       }
+      // --- Student Presence & 15s Heartbeat ---
+      let _stuPresenceHb = null;
+      let _stuStudentUid = null;
+
+      function initWebStudentPresence(code, uid) {
+          if (!code || !window.firebase || !window.db) return;
+          let targetUid = uid || _stuStudentUid || (window.firebase.auth && window.firebase.auth().currentUser ? window.firebase.auth().currentUser.uid : null);
+          if (!targetUid) {
+              try {
+                  targetUid = localStorage.getItem('web_student_uid');
+                  if (!targetUid) {
+                      targetUid = 'stu_' + Math.random().toString(36).substr(2, 9);
+                      localStorage.setItem('web_student_uid', targetUid);
+                  }
+              } catch(e) {
+                  targetUid = 'stu_' + Math.random().toString(36).substr(2, 9);
+              }
+          }
+          _stuStudentUid = targetUid;
+
+          const pRef = db.ref('sessions/' + code + '/participants/' + targetUid);
+          const aRef = db.ref('attendance/' + code + '/' + targetUid);
+
+          const joinData = {
+              status: 'active',
+              leftAt: null,
+              lastSeen: firebase.database.ServerValue.TIMESTAMP,
+              lastSeenAt: Date.now(),
+              displayName: "Web Student"
+          };
+          pRef.update(joinData);
+          aRef.update(joinData);
+
+          // Server-side onDisconnect sets left+leftAt (covers kill/network loss)
+          const disc = {
+              status: 'left',
+              leftAt: firebase.database.ServerValue.TIMESTAMP
+          };
+          pRef.onDisconnect().update(disc);
+          aRef.onDisconnect().update(disc);
+
+          if (_stuPresenceHb) clearInterval(_stuPresenceHb);
+          _stuPresenceHb = setInterval(() => {
+              const hb = {
+                  lastSeen: firebase.database.ServerValue.TIMESTAMP,
+                  lastSeenAt: Date.now()
+              };
+              pRef.update(hb);
+              aRef.update(hb);
+          }, 15000);
+      }
+
+      function handleWebExplicitLeave() {
+          if (_stuPresenceHb) {
+              clearInterval(_stuPresenceHb);
+              _stuPresenceHb = null;
+          }
+          if (currentRoomCode && _stuStudentUid && window.firebase && window.db) {
+              const leave = {
+                  status: 'left',
+                  leftAt: firebase.database.ServerValue.TIMESTAMP
+              };
+              db.ref('sessions/' + currentRoomCode + '/participants/' + _stuStudentUid).update(leave);
+              db.ref('attendance/' + currentRoomCode + '/' + _stuStudentUid).update(leave);
+          }
+      }
+
+      // Explicit leave paths
+      window.addEventListener('beforeunload', handleWebExplicitLeave);
+      window.addEventListener('unload', handleWebExplicitLeave);
+      document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'hidden') {
+              handleWebExplicitLeave();
+          } else if (document.visibilityState === 'visible' && currentRoomCode && _stuStudentUid) {
+              initWebStudentPresence(currentRoomCode, _stuStudentUid);
+          }
+      });
+
 
       function setupScreenShareListener(code) {
           if (!code) return;
@@ -544,6 +623,9 @@
               }).catch((e) => console.warn('[VR] Student mic init note:', e));
           });
 
+          jitsiRoom.on(JitsiMeetJS.events.conference.CONFERENCE_LEFT, () => {
+              handleWebExplicitLeave();
+          });
           jitsiRoom.on(JitsiMeetJS.events.conference.TRACK_ADDED, handleRemoteTrack);
           jitsiRoom.on(JitsiMeetJS.events.conference.TRACK_REMOVED, handleRemoteTrackRemoved);
           jitsiRoom.on(JitsiMeetJS.events.conference.USER_JOINED, () => updateParticipantCount(jitsiRoom.getParticipantCount() + 1));
@@ -779,7 +861,9 @@
       }
 
       function endClass() {
+          handleWebExplicitLeave();
           if (confirm("Are you sure you want to leave the classroom?")) {
+              handleWebExplicitLeave();
               if (window.AndroidBridge && window.AndroidBridge.endClass) {
                   window.AndroidBridge.endClass();
               }

@@ -26,6 +26,9 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
+import com.google.firebase.database.ServerValue;
+import android.os.Handler;
+import android.os.Looper;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -40,6 +43,63 @@ public class StudentSessionActivity extends AppCompatActivity {
     private boolean isHandRaised = false;
     private volatile boolean isFocusActive = false;
 
+    private final Handler heartbeatHandler = new Handler(Looper.getMainLooper());
+    private final Runnable heartbeatRunnable = new Runnable() {
+        @Override
+        public void run() {
+            FirebaseUser user = mAuth.getCurrentUser();
+            if (user != null && roomCode != null) {
+                Map<String, Object> hb = new HashMap<>();
+                hb.put("lastSeen", ServerValue.TIMESTAMP);
+                hb.put("lastSeenAt", System.currentTimeMillis());
+                mDatabase.child("sessions").child(roomCode).child("participants")
+                        .child(user.getUid()).updateChildren(hb);
+                mDatabase.child("attendance").child(roomCode)
+                        .child(user.getUid()).updateChildren(hb);
+            }
+            heartbeatHandler.postDelayed(this, 15000);
+        }
+    };
+
+    private void attachPresence() {
+        FirebaseUser user = mAuth.getCurrentUser();
+        if (user != null && roomCode != null) {
+            DatabaseReference participantRef = mDatabase.child("sessions").child(roomCode).child("participants").child(user.getUid());
+            DatabaseReference attendanceRef = mDatabase.child("attendance").child(roomCode).child(user.getUid());
+
+            Map<String, Object> joinUpdates = new HashMap<>();
+            joinUpdates.put("status", "active");
+            joinUpdates.put("leftAt", null);
+            joinUpdates.put("lastSeen", ServerValue.TIMESTAMP);
+            joinUpdates.put("lastSeenAt", System.currentTimeMillis());
+            participantRef.updateChildren(joinUpdates);
+            attendanceRef.updateChildren(joinUpdates);
+
+            Map<String, Object> disconnectUpdates = new HashMap<>();
+            disconnectUpdates.put("status", "left");
+            disconnectUpdates.put("leftAt", ServerValue.TIMESTAMP);
+            participantRef.onDisconnect().updateChildren(disconnectUpdates);
+            attendanceRef.onDisconnect().updateChildren(disconnectUpdates);
+
+            heartbeatHandler.removeCallbacks(heartbeatRunnable);
+            heartbeatHandler.postDelayed(heartbeatRunnable, 15000);
+        }
+    }
+
+    private void markStudentLeft() {
+        heartbeatHandler.removeCallbacks(heartbeatRunnable);
+        FirebaseUser user = mAuth.getCurrentUser();
+        if (user != null && roomCode != null) {
+            Map<String, Object> leaveUpdate = new HashMap<>();
+            leaveUpdate.put("status", "left");
+            leaveUpdate.put("leftAt", ServerValue.TIMESTAMP);
+            mDatabase.child("sessions").child(roomCode).child("participants")
+                    .child(user.getUid()).updateChildren(leaveUpdate);
+            mDatabase.child("attendance").child(roomCode)
+                    .child(user.getUid()).updateChildren(leaveUpdate);
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -52,6 +112,7 @@ public class StudentSessionActivity extends AppCompatActivity {
         mDatabase = FirebaseDatabase.getInstance().getReference();
         
         roomCode = getIntent().getStringExtra("roomCode");
+        attachPresence();
         
         // Explicitly check and request OS-level RECORD_AUDIO permission before entering VR activity
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -74,6 +135,7 @@ public class StudentSessionActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        markStudentLeft();
         super.onDestroy();
         android.media.AudioManager audioManager = (android.media.AudioManager) getSystemService(android.content.Context.AUDIO_SERVICE);
         if (audioManager != null) {
@@ -255,13 +317,7 @@ public class StudentSessionActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void endClass() {
-            FirebaseUser user = mAuth.getCurrentUser();
-            if (user != null && roomCode != null) {
-                Map<String, Object> leaveUpdate = new HashMap<>();
-                leaveUpdate.put("leftAt", System.currentTimeMillis());
-                mDatabase.child("sessions").child(roomCode).child("participants")
-                        .child(user.getUid()).updateChildren(leaveUpdate);
-            }
+            markStudentLeft();
             runOnUiThread(() -> finish());
         }
     }
@@ -333,7 +389,14 @@ public class StudentSessionActivity extends AppCompatActivity {
             webView.evaluateJavascript("if(window.exitFocusView) window.exitFocusView();", null);
             return;
         }
+        markStudentLeft();
         super.onBackPressed();
+    }
+
+    @Override
+    public void finish() {
+        markStudentLeft();
+        super.finish();
     }
 
     @Override

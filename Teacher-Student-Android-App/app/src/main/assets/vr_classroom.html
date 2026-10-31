@@ -1014,9 +1014,93 @@ function updateRoomCode(code) {
   setupWhiteboard(code);
   setupScreenShareListener(code);
 
+  // Setup presence & 15s heartbeat
+  initVRStudentPresence(code);
+
   // Auto-join immediately so student is connected without waiting for extra tap
   onJoinTap();
 }
+// ── Presence & Heartbeat Management ──────────────────────────────
+var _vrPresenceHb = null;
+window._vrRoomCode = null;
+window._vrStudentUid = null;
+
+function initVRStudentPresence(code, uid, name) {
+  if (!code || !window.firebase || !window.db) return;
+  var targetUid = uid || window._vrStudentUid || (window.firebase.auth && window.firebase.auth().currentUser ? window.firebase.auth().currentUser.uid : null);
+  if (!targetUid) {
+    try {
+      targetUid = localStorage.getItem('vr_student_uid');
+      if (!targetUid) {
+        targetUid = 'stu_' + Math.random().toString(36).substr(2, 9);
+        localStorage.setItem('vr_student_uid', targetUid);
+      }
+    } catch(e) {
+      targetUid = 'stu_' + Math.random().toString(36).substr(2, 9);
+    }
+  }
+  window._vrStudentUid = targetUid;
+  window._vrRoomCode = code;
+
+  var pRef = db.ref('sessions/' + code + '/participants/' + targetUid);
+  var aRef = db.ref('attendance/' + code + '/' + targetUid);
+
+  var joinData = {
+    status: 'active',
+    leftAt: null,
+    lastSeen: firebase.database.ServerValue.TIMESTAMP,
+    lastSeenAt: Date.now()
+  };
+  if (name) joinData.displayName = name;
+  pRef.update(joinData);
+  aRef.update(joinData);
+
+  // Server-side onDisconnect sets left+leftAt (covers kill/network loss)
+  var disc = {
+    status: 'left',
+    leftAt: firebase.database.ServerValue.TIMESTAMP
+  };
+  pRef.onDisconnect().update(disc);
+  aRef.onDisconnect().update(disc);
+
+  // Heartbeat every 15s
+  if (_vrPresenceHb) clearInterval(_vrPresenceHb);
+  _vrPresenceHb = setInterval(function() {
+    var hb = {
+      lastSeen: firebase.database.ServerValue.TIMESTAMP,
+      lastSeenAt: Date.now()
+    };
+    pRef.update(hb);
+    aRef.update(hb);
+  }, 15000);
+}
+
+function handleVRExplicitLeave() {
+  if (_vrPresenceHb) {
+    clearInterval(_vrPresenceHb);
+    _vrPresenceHb = null;
+  }
+  if (window._vrRoomCode && window._vrStudentUid && window.firebase && window.db) {
+    var leave = {
+      status: 'left',
+      leftAt: firebase.database.ServerValue.TIMESTAMP
+    };
+    db.ref('sessions/' + window._vrRoomCode + '/participants/' + window._vrStudentUid).update(leave);
+    db.ref('attendance/' + window._vrRoomCode + '/' + window._vrStudentUid).update(leave);
+  }
+}
+
+// All explicit leave paths (web unload/visibilitychange, Android onDestroy/finish, conference "left" event) set status=left
+window.addEventListener('beforeunload', handleVRExplicitLeave);
+window.addEventListener('unload', handleVRExplicitLeave);
+document.addEventListener('visibilitychange', function() {
+  if (document.visibilityState === 'hidden') {
+    handleVRExplicitLeave();
+  } else if (document.visibilityState === 'visible' && window._vrRoomCode && window._vrStudentUid) {
+    initVRStudentPresence(window._vrRoomCode, window._vrStudentUid);
+  }
+});
+
 
 var userHasInteracted = true;
 var localAudioPending = false;
@@ -1139,6 +1223,10 @@ function joinRoom(roomName){
     console.log('[VR-JOIN] CONFERENCE_JOINED, participant count:', jitsiRoom.getParticipantCount() + 1);
     console.log('[VR-AUDIO] Initializing local audio track...');
     initLocalAudio(!isMuted);
+    initVRStudentPresence(pendingCode || roomName);
+  });
+  jitsiRoom.on(JitsiMeetJS.events.conference.CONFERENCE_LEFT, function(){
+    handleVRExplicitLeave();
   });
 
   jitsiRoom.on(JitsiMeetJS.events.conference.CONFERENCE_FAILED, function(err){
@@ -1803,11 +1891,13 @@ function disableStereoscopicView(scene){
 }
 
 function endClass(){
+  handleVRExplicitLeave();
   if (window.AndroidBridge && window.AndroidBridge.endClass) {
     window.AndroidBridge.endClass();
     return;
   }
   if (confirm('Leave classroom?')) {
+    handleVRExplicitLeave();
     if (jitsiRoom) jitsiRoom.leave();
     if (jitsiConn) jitsiConn.disconnect();
     window.location.href = 'about:blank';

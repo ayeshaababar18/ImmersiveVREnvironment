@@ -392,6 +392,9 @@ public class StudentHomeActivity extends AppCompatActivity {
                 participantData.put("raisedHand", false);
                 participantData.put("lastSeenAt", System.currentTimeMillis());
                 participantData.put("joinedAt", System.currentTimeMillis());
+                participantData.put("status", "active");
+                participantData.put("leftAt", null);
+                participantData.put("lastSeen", com.google.firebase.database.ServerValue.TIMESTAMP);
 
                 // Record the active participant and permanent attendance in one
                 // atomic write. Leaving only changes the active participant node.
@@ -403,7 +406,11 @@ public class StudentHomeActivity extends AppCompatActivity {
                                     mDatabase.child("sessions").child(roomCode).child("participantHistory").child(currentUser.getUid()).setValue(participantData);
                                     mDatabase.child("attendance").child(roomCode).child(currentUser.getUid()).setValue(participantData);
                                 hasJoinedSession = true;
-                                mDatabase.child("sessions").child(roomCode).child("participants").child(currentUser.getUid()).onDisconnect().removeValue();
+                                Map<String, Object> disconnectUpdates = new HashMap<>();
+                                disconnectUpdates.put("status", "left");
+                                disconnectUpdates.put("leftAt", com.google.firebase.database.ServerValue.TIMESTAMP);
+                                mDatabase.child("sessions").child(roomCode).child("participants").child(currentUser.getUid()).onDisconnect().updateChildren(disconnectUpdates);
+                                mDatabase.child("attendance").child(roomCode).child(currentUser.getUid()).onDisconnect().updateChildren(disconnectUpdates);
                                 Intent intent = new Intent(StudentHomeActivity.this, StudentSessionActivity.class);
                                 intent.putExtra("roomCode", roomCode);
                                 intent.putExtra("teacherName", currentTeacherName);
@@ -471,7 +478,11 @@ public class StudentHomeActivity extends AppCompatActivity {
                                         mDatabase.child("sessions").child(currentRoomCode).child("participantHistory").child(currentUser.getUid()).setValue(participantData);
                                         mDatabase.child("attendance").child(currentRoomCode).child(currentUser.getUid()).setValue(participantData);
                                     hasJoinedSession = true;
-                                    mDatabase.child("sessions").child(currentRoomCode).child("participants").child(currentUser.getUid()).onDisconnect().removeValue();
+                                    Map<String, Object> disconnectUpdates2 = new HashMap<>();
+                                    disconnectUpdates2.put("status", "left");
+                                    disconnectUpdates2.put("leftAt", com.google.firebase.database.ServerValue.TIMESTAMP);
+                                    mDatabase.child("sessions").child(currentRoomCode).child("participants").child(currentUser.getUid()).onDisconnect().updateChildren(disconnectUpdates2);
+                                    mDatabase.child("attendance").child(currentRoomCode).child(currentUser.getUid()).onDisconnect().updateChildren(disconnectUpdates2);
                                     btnRaiseHand.setEnabled(true);
                                     launchUnity(currentUser);
                                 } else {
@@ -674,8 +685,11 @@ public class StudentHomeActivity extends AppCompatActivity {
         if (currentUser != null && !TextUtils.isEmpty(currentRoomCode)) {
             // Mark as left instead of removing, so history is preserved
             Map<String, Object> leaveUpdate = new HashMap<>();
+            leaveUpdate.put("status", "left");
             leaveUpdate.put("leftAt", System.currentTimeMillis());
             mDatabase.child("sessions").child(currentRoomCode).child("participants")
+                    .child(currentUser.getUid()).updateChildren(leaveUpdate);
+            mDatabase.child("attendance").child(currentRoomCode)
                     .child(currentUser.getUid()).updateChildren(leaveUpdate);
         }
         hasJoinedSession = false;
