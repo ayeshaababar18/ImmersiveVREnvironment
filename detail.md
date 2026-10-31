@@ -1,0 +1,176 @@
+# Immersive VR Classroom — Project Master Detail & Execution Guide
+
+> **MANDATORY INSTRUCTION FOR ALL AI AGENTS & SESSIONS:**
+> 1. **EVERY NEW CHAT OR PROMPT**: Always read and review this `detail.md` file before starting any investigation or implementation.
+> 2. **EVERY PROMPT EXECUTION**: Update this `detail.md` file to reflect any code changes, architectural decisions, completed tasks, or status changes.
+> 3. **EVERY PROMPT COMPLETION**: Commit and push all work to GitHub (`git add .`, `git commit -m "..."`, `git push origin <active-branch>`) on every prompt turn.
+
+---
+
+## 1. Project Overview & Objectives
+
+**Project Title**: Immersive VR Environment (Virtual Classroom)  
+**Repository**: `https://github.com/ayeshaababar18/ImmersiveVREnvironment.git`  
+**Active Development Branch**: `feature/vr-classroom-updates`  
+**Core Purpose**: A hybrid educational platform enabling teachers to host interactive classes from a 2D web/Android console, while students participate either via a standard 2D view or within an immersive, stereoscopic WebVR classroom using mobile VR headsets (Google Cardboard / phone VR viewers) or WebXR-compatible hardware.
+
+---
+
+## 2. System Architecture & Components
+
+```
++-----------------------------------------------------------------------------------+
+|                                 FIREBASE BACKEND                                  |
+|   +---------------------+   +-----------------------+   +---------------------+   |
+|   | Firebase Auth       |   | Realtime Database     |   | Storage             |   |
+|   | (Teacher & Student) |   | (Classes, Sessions,   |   | (Pano 360, Assets)  |   |
+|   |                     |   |  Roster, Whiteboard)  |   |                     |   |
+|   +---------------------+   +-----------------------+   +---------------------+   |
++------------------------------------------^----------------------------------------+
+                                           |
+         +---------------------------------+---------------------------------+
+         |                                                                   |
++--------v-----------------------------------+             +-----------------v------------------+
+|      TEACHER CONSOLE / DASHBOARD           |             |       STUDENT VR CLIENT            |
+| - Android App: TeacherDashboardActivity    |             | - Android App: StudentSessionAct.  |
+| - Web: Teacher-Web-Dashboard (HTML5/JS)    |             | - WebViewAssetLoader: WebVR        |
+| - Features:                                |             | - A-Frame (v1.4.x / Three.js)      |
+|   * Screen Sharing capture (WebRTC)        |  WebRTC     | - WebXR Polyfill (Cardboard Gyro)  |
+|   * Interactive Whiteboard Canvas          |===========> | - Projection Boards:               |
+|   * Student Roster & Moderation            | (meet.jit.si|   * Left: Realtime Whiteboard      |
+|     (Mute all, Kick, Hand raises)          |  / Jitsi)   |   * Right: Screen Share Stream     |
+|   * Session & Class Lifecycle              |             | - Stereo 360 Classroom Sky Dome   |
++--------------------------------------------+             +------------------------------------+
+```
+
+### A. Teacher-Student Android Application (`/Teacher-Student-Android-App`)
+- **Technology Stack**: Native Android (Java), AndroidX, Material Components, Firebase Android SDK (Auth, Realtime Database), WebKit (`WebViewAssetLoader`), WebRTC.
+- **Key Modules & Activities**:
+  - `LoginActivity.java` & `RegisterActivity.java`: Role-based authentication (Teacher / Student) with email validation.
+  - `TeacherDashboardActivity.java`: Persistent class management, enrollment roster, session initiation, schedule publication, announcements.
+  - `StudentHomeActivity.java`: Shows enrolled classes, teacher details, schedule, session entry with room code validation.
+  - `TeacherSessionActivity.java`: Embedded WebView hosting `teacher_dashboard.html`, handles screen capture permissions and audio communication.
+  - `StudentSessionActivity.java`: Embedded WebView hosting `vr_classroom.html`, configures full-screen immersive sticky mode, audio communication routing (`AudioManager.MODE_IN_COMMUNICATION`), and forwards hardware/Bluetooth controller inputs into the VR scene.
+  - `MobileWhiteboardActivity.java` & `DrawingView.java`: Native touch whiteboard drawing tool.
+  - `AttendanceReportActivity.java`: Session attendance logs and history.
+  - `VrScaniverseActivity.java`: Native OpenGL ES 2.0 360 panorama viewer.
+
+### B. WebVR Immersive Classroom (`/Teacher-Student-Android-App/app/src/main/assets/vr_classroom.html`)
+- **Frameworks**: A-Frame, Three.js, WebXR Polyfill (`webxr-polyfill.min.js`), Jitsi Meet External API (`meet.jit.si`).
+- **Core Visual & Interactive Elements**:
+  - **360° Stereoscopic Environment**: High-resolution equirectangular background (`360view.jpg` / `PXL_20261012_075532543.PANO.jpg`) mapped as a sky cylinder/sphere for realistic classroom presence.
+  - **Dual Presentation Wall (Front Wall)**:
+    - **Left Board (Whiteboard)**: Synchronized drawing plane updating live from Firebase Realtime Database path `whiteboards/{roomCode}` or direct data stream.
+    - **Right Board (Screen Share)**: Video texture plane subscribing to the teacher's WebRTC video track (desktop screen capture).
+  - **Camera Rig & Controls**:
+    - Dual stereoscopic rendering in VR mode.
+    - Gyroscope head tracking via WebXR Polyfill.
+    - Interactive Gaze Cursor (`<a-cursor>`) with fuse-trigger.
+    - Laser Pointer VR Controller entities for WebXR motion controllers and Bluetooth gamepads.
+
+### C. Teacher Web Dashboard (`/Teacher-Web-Dashboard` & `teacher_dashboard.html`)
+- Standalone HTML5/JS dashboard (`index.html`, `dashboard.html`).
+- **Whiteboard Engine**: High-performance canvas drawing with pen, highlighter, eraser, shapes, color pickers, and undo/clear commands that broadcast stroke events to Firebase.
+- **Screen Sharing**: Broadcasts via `navigator.mediaDevices.getDisplayMedia` into the shared Jitsi Meet room.
+- **Moderation Panel**: Realtime participant list, individual mute, mute all, kick student, hand raise indicator counter.
+
+### D. Unity VR Project (`/VR-Classroom-Unity-App` & `/ScaniversePhoneVR`)
+- Historical / alternative implementation: Unity IL2CPP ARM64 VR classroom.
+- Uses Photon Fusion for multiplayer player movement, Agora RTC for spatial voice audio, and Cardboard SDK.
+
+---
+
+## 3. Firebase Realtime Database Schema
+
+```json
+{
+  "users": {
+    "$uid": {
+      "name": "Full Name",
+      "email": "user@example.com",
+      "role": "teacher | student",
+      "avatarId": 1
+    }
+  },
+  "classes": {
+    "$classId": {
+      "teacherId": "$uid",
+      "subject": "Mathematics",
+      "section": "CS-A",
+      "status": "idle | live",
+      "activeSessionCode": "123456",
+      "announcement": "Exam tomorrow",
+      "schedule": "Mon 10:00 AM"
+    }
+  },
+  "enrollments": {
+    "$classId": {
+      "$studentUid": true
+    }
+  },
+  "sessions": {
+    "$roomCode": {
+      "classId": "$classId",
+      "teacherId": "$teacherUid",
+      "status": "open | closed",
+      "createdAt": 1730355000000,
+      "participants": {
+        "$participantUid": {
+          "name": "Student Name",
+          "isMuted": false,
+          "handRaised": false,
+          "joinedAt": 1730355050000
+        }
+      },
+      "whiteboard": {
+        "strokes": "..."
+      }
+    }
+  }
+}
+```
+
+---
+
+## 4. Recent Development Progress & Commit Log
+
+| Commit | Summary | Key Files Modified |
+|---|---|---|
+| `2ccb75e` | Fix screen sharing and whiteboard synchronization in VR classroom and dashboards | `vr_classroom.html`, `teacher_dashboard.html`, `dashboard.html` |
+| `bef8dc9` | Add sky background for full 360° stereoscopic view | `vr_classroom.html` |
+| `0b67ed9` | Fix: align VR boards to front wall, fix panel clipping, add controller input | `vr_classroom.html`, `StudentSessionActivity.java` |
+| `ca53f69` | Fix: switch Jitsi domain to `meet.jit.si` and fix screen share track detection | `vr_classroom.html`, `teacher_dashboard.html` |
+| `08c97e8` | Fix: perfect board dimension sizing and enable interactive VR controller & gaze clicking | `vr_classroom.html` |
+| `cc45b6b` | Feat: real classroom panorama cylinder with front wall board placement | `vr_classroom.html` |
+
+---
+
+## 5. Ongoing Tasks, Current Priorities & Roadmap
+
+- [x] Integrate stereoscopic WebVR classroom with WebXR polyfill.
+- [x] Configure Jitsi Meet on `meet.jit.si` for low-latency screen sharing and audio.
+- [x] Establish bidirectional Firebase sync for the whiteboard between teacher canvas and VR board.
+- [x] Synchronize teacher dashboard and Android assets (`teacher_dashboard.html` <-> `Teacher-Web-Dashboard/dashboard.html`).
+- [ ] Implement focus-zoom mode: allow students in VR to gaze/click a button to bring either the whiteboard or screen share into full-view focus.
+- [ ] Add network status and reconnect indicators inside the VR HUD.
+- [ ] Validate audio speakerphone routing and microphone permission handling across Android 12, 13, and 14+.
+- [ ] Finalize end-to-end integration tests between teacher web console and mobile student headset.
+
+---
+
+## 6. Continuous Workflow Protocol for AI Prompts
+
+Whenever an AI assistant receives a prompt in this workspace:
+1. **Pre-execution Review**: Inspect `detail.md` to load the current system state, architecture, and backlog.
+2. **Implementation**: Make minimal, robust, and well-tested changes following established project patterns.
+3. **Documentation Update**: Update `detail.md` with:
+   - Newly added or modified features.
+   - Any bug fixes and root-cause notes.
+   - Updated checklist items in the roadmap.
+4. **Git Push**: Execute:
+   ```bash
+   git add .
+   git commit -m "<concise descriptive message>"
+   git push origin feature/vr-classroom-updates
+   ```
+   Confirm that the push succeeds.
