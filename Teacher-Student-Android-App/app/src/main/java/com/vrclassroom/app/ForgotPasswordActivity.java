@@ -10,6 +10,8 @@ package com.vrclassroom.app;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.text.TextUtils;
 import android.util.Patterns;
 import android.view.View;
@@ -95,12 +97,14 @@ public class ForgotPasswordActivity extends AppCompatActivity {
 
         if (TextUtils.isEmpty(email)) {
             tilEmail.setError(getString(R.string.error_empty_email));
+            Toast.makeText(this, R.string.error_empty_email, Toast.LENGTH_SHORT).show();
             etEmail.requestFocus();
             return;
         }
 
         if (!EmailValidator.isValidEmail(email)) {
             tilEmail.setError(getString(R.string.error_invalid_email));
+            Toast.makeText(this, R.string.error_invalid_email, Toast.LENGTH_SHORT).show();
             etEmail.requestFocus();
             return;
         }
@@ -118,6 +122,7 @@ public class ForgotPasswordActivity extends AppCompatActivity {
                         if (!snapshot.exists()) {
                             showLoading(false);
                             tilEmail.setError(getString(R.string.error_reset_email_not_found));
+                            Toast.makeText(ForgotPasswordActivity.this, R.string.error_reset_email_not_found, Toast.LENGTH_SHORT).show();
                             etEmail.requestFocus();
                             return;
                         }
@@ -145,12 +150,8 @@ public class ForgotPasswordActivity extends AppCompatActivity {
                     startActivity(new Intent(ForgotPasswordActivity.this, LoginActivity.class));
                     finish();
                 } else {
-                    String errorMsg = task.getException() != null
-                            ? task.getException().getMessage()
-                            : "Unknown error";
-                    Toast.makeText(this,
-                            getString(R.string.reset_link_failed, errorMsg),
-                            Toast.LENGTH_LONG).show();
+                    String friendlyMsg = FirebaseErrorParser.getFriendlyErrorMessage(task.getException(), this);
+                    Toast.makeText(this, friendlyMsg, Toast.LENGTH_LONG).show();
                 }
             });
     }

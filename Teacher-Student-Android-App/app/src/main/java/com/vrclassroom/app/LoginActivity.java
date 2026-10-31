@@ -14,6 +14,8 @@ package com.vrclassroom.app;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.text.TextUtils;
 import android.util.Patterns;
 import android.view.View;
@@ -172,6 +174,7 @@ public class LoginActivity extends AppCompatActivity {
         // Check: Email must not be empty
         if (TextUtils.isEmpty(email)) {
             tilEmail.setError(getString(R.string.error_empty_email));
+            Toast.makeText(this, R.string.error_empty_email, Toast.LENGTH_SHORT).show();
             etEmail.requestFocus();
             return;
         }
@@ -179,6 +182,7 @@ public class LoginActivity extends AppCompatActivity {
         // Check: Email must be a valid format (strict validation)
         if (!EmailValidator.isValidEmail(email)) {
             tilEmail.setError(getString(R.string.error_invalid_email));
+            Toast.makeText(this, R.string.error_invalid_email, Toast.LENGTH_SHORT).show();
             etEmail.requestFocus();
             return;
         }
@@ -186,6 +190,7 @@ public class LoginActivity extends AppCompatActivity {
         // Check: Password must not be empty
         if (TextUtils.isEmpty(password)) {
             tilPassword.setError(getString(R.string.error_empty_password));
+            Toast.makeText(this, R.string.error_empty_password, Toast.LENGTH_SHORT).show();
             etPassword.requestFocus();
             return;
         }
@@ -213,17 +218,12 @@ public class LoginActivity extends AppCompatActivity {
                         });
                     }
                 } else {
-                    // Sign-in failed — show inline error under password field + Toast
+                    // Sign-in failed — show inline error under password field + friendly Toast
                     showLoading(false);
-                    String errorMsg = task.getException() != null
-                            ? task.getException().getMessage()
-                            : "Unknown error";
-                    // Inline error under password field (matches email field error styling)
+                    String friendlyMsg = FirebaseErrorParser.getFriendlyErrorMessage(task.getException(), this);
                     tilPassword.setError(getString(R.string.error_login_failed_password));
                     etPassword.requestFocus();
-                    Toast.makeText(this,
-                            getString(R.string.login_failed, errorMsg),
-                            Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, friendlyMsg, Toast.LENGTH_LONG).show();
                 }
             });
     }

@@ -246,6 +246,10 @@ Please verify your email via the link sent to your inbox before logging in.</str
     <!-- ============== Inline Password Errors (Login / Register) ============== -->
     <string name="error_login_failed_password">Incorrect email or password. Please try again.</string>
     <string name="error_register_failed_password">Could not create account. Please check your password and try again.</string>
+    <string name="error_unknown_generic">An unexpected error occurred. Please try again.</string>
+    <string name="error_user_not_found">No account found with this email. Please check your email or register.</string>
+    <string name="error_email_already_registered">An account with this email address already exists. Please login.</string>
+    <string name="error_too_many_attempts">Too many failed attempts. Please wait a few moments and try again.</string>
 
     <!-- ============== Teacher 2D Console / Student VR Scope ============== -->
     <string name="teacher_console_title">Teacher Control Console</string>

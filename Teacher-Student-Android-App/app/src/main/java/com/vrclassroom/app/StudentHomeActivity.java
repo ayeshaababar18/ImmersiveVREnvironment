@@ -265,6 +265,7 @@ public class StudentHomeActivity extends AppCompatActivity {
 
         if (TextUtils.isEmpty(roomCode) || roomCode.length() != 6) {
             tilRoomCode.setError(getString(R.string.error_invalid_room_code));
+            Toast.makeText(this, R.string.error_invalid_room_code, Toast.LENGTH_SHORT).show();
             etRoomCode.requestFocus();
             return;
         }

@@ -19,6 +19,8 @@ package com.vrclassroom.app;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.text.TextUtils;
 import android.util.Patterns;
 import android.view.View;
@@ -157,6 +159,7 @@ public class RegisterActivity extends AppCompatActivity {
         // 1. Full name must not be empty
         if (TextUtils.isEmpty(fullName)) {
             tilFullName.setError(getString(R.string.error_empty_full_name));
+            Toast.makeText(this, R.string.error_empty_full_name, Toast.LENGTH_SHORT).show();
             etFullName.requestFocus();
             return;
         }
@@ -164,12 +167,14 @@ public class RegisterActivity extends AppCompatActivity {
         // 1.5. Full name must only contain alphabets and spaces
         if (!fullName.matches("^[a-zA-Z\\s]+$")) {
             tilFullName.setError(getString(R.string.error_name_letters_only));
+            Toast.makeText(this, R.string.error_name_letters_only, Toast.LENGTH_SHORT).show();
             etFullName.requestFocus();
             return;
         }
 
         if (fullName.length() > MAX_NAME_LENGTH) {
             tilFullName.setError(getString(R.string.error_name_too_long));
+            Toast.makeText(this, R.string.error_name_too_long, Toast.LENGTH_SHORT).show();
             etFullName.requestFocus();
             return;
         }
@@ -177,6 +182,7 @@ public class RegisterActivity extends AppCompatActivity {
         // 2. Email must not be empty
         if (TextUtils.isEmpty(email)) {
             tilEmail.setError(getString(R.string.error_empty_email));
+            Toast.makeText(this, R.string.error_empty_email, Toast.LENGTH_SHORT).show();
             etEmail.requestFocus();
             return;
         }
@@ -184,6 +190,7 @@ public class RegisterActivity extends AppCompatActivity {
         // 3. Email must be a valid format
         if (!EmailValidator.isValidEmailFormat(email)) {
             tilEmail.setError(getString(R.string.error_invalid_email));
+            Toast.makeText(this, R.string.error_invalid_email, Toast.LENGTH_SHORT).show();
             etEmail.requestFocus();
             return;
         }
@@ -191,6 +198,7 @@ public class RegisterActivity extends AppCompatActivity {
         // 3.5. Email must be from an allowed provider or educational institution
         if (!EmailValidator.isAllowedDomain(email)) {
             tilEmail.setError(getString(R.string.error_unsupported_domain));
+            Toast.makeText(this, R.string.error_unsupported_domain, Toast.LENGTH_SHORT).show();
             etEmail.requestFocus();
             return;
         }
@@ -198,6 +206,7 @@ public class RegisterActivity extends AppCompatActivity {
         // 4. Password must not be empty
         if (TextUtils.isEmpty(password)) {
             tilPassword.setError(getString(R.string.error_empty_password));
+            Toast.makeText(this, R.string.error_empty_password, Toast.LENGTH_SHORT).show();
             etPassword.requestFocus();
             return;
         }
@@ -205,12 +214,14 @@ public class RegisterActivity extends AppCompatActivity {
         // 5. Password must be at least 6 characters (Firebase minimum)
         if (password.length() < 6) {
             tilPassword.setError(getString(R.string.error_password_short));
+            Toast.makeText(this, R.string.error_password_short, Toast.LENGTH_SHORT).show();
             etPassword.requestFocus();
             return;
         }
 
         if (!password.matches(".*[A-Za-z].*") || !password.matches(".*\\d.*")) {
             tilPassword.setError(getString(R.string.error_password_alpha_number));
+            Toast.makeText(this, R.string.error_password_alpha_number, Toast.LENGTH_SHORT).show();
             etPassword.requestFocus();
             return;
         }
@@ -218,6 +229,7 @@ public class RegisterActivity extends AppCompatActivity {
         // 6. Confirm password must match
         if (!password.equals(confirmPassword)) {
             tilConfirmPassword.setError(getString(R.string.error_password_mismatch));
+            Toast.makeText(this, R.string.error_password_mismatch, Toast.LENGTH_SHORT).show();
             etConfirmPassword.requestFocus();
             return;
         }
@@ -256,22 +268,17 @@ public class RegisterActivity extends AppCompatActivity {
                             });
                     }
                 } else {
-                    // Registration failed — show inline field error + Toast
+                    // Registration failed — show inline field error + friendly Toast
                     showLoading(false);
-                    String errorMsg = task.getException() != null
-                            ? task.getException().getMessage()
-                            : "Unknown error";
-                    // Show inline error on the relevant field (mirrors email/password validation styling)
-                    if (errorMsg != null && errorMsg.toLowerCase().contains("email")) {
-                        tilEmail.setError(errorMsg);
+                    String friendlyMsg = FirebaseErrorParser.getFriendlyErrorMessage(task.getException(), this);
+                    if (friendlyMsg.toLowerCase().contains("email")) {
+                        tilEmail.setError(friendlyMsg);
                         etEmail.requestFocus();
                     } else {
                         tilPassword.setError(getString(R.string.error_register_failed_password));
                         etPassword.requestFocus();
                     }
-                    Toast.makeText(this,
-                            getString(R.string.register_failed, errorMsg),
-                            Toast.LENGTH_LONG).show();
+                    Toast.makeText(this, friendlyMsg, Toast.LENGTH_LONG).show();
                 }
             });
     }

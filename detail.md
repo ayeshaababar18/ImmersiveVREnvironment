@@ -145,7 +145,8 @@
 
 | Commit / Change | Summary | Key Files Modified |
 |---|---|---|
-| `Current` | Strict teacher role restriction on Web Dashboard login and session restore: non-teacher/student accounts are blocked with prominent "Access Denied" and immediately signed out | `dashboard.html`, `index.html`, `teacher_dashboard.html` |
+| `Current` | Polished error presentation across Web Dashboard and Android apps: parse Firebase Auth raw JSON/codes into friendly messages, suppress default error signs, add real-time input error clearing, and display clean toasts and alerts | `FirebaseErrorParser.java`, `LoginActivity.java`, `RegisterActivity.java`, `ForgotPasswordActivity.java`, `ProfileEditActivity.java`, `StudentHomeActivity.java`, `JoinSessionActivity.java`, `strings.xml`, `styles_neon.xml`, `dashboard.html`, `index.html`, `teacher_dashboard.html`, `classroom.html` |
+| `53c475f` | Strict teacher role restriction on Web Dashboard login and session restore: non-teacher/student accounts are blocked with prominent "Access Denied" and immediately signed out | `dashboard.html`, `index.html`, `teacher_dashboard.html` |
 | `619da83` | Fix teacher mobile session WebView sidebar drawer and separate enrolled classes into Teams/Zoom style section in student app | `item_enrolled_class.xml`, `item_teacher_class.xml`, `StudentHomeActivity.java`, `TeacherDashboardActivity.java`, `index.html`, `dashboard.html`, `teacher_dashboard.html`, `bg_announcement_box.xml`, `bg_schedule_box.xml` |
 | `26da0f9` | Strict email validation, trusted provider restrictions (@gmail, @outlook, @hotmail, @yahoo, @icloud, .edu), mandatory email verification link confirmation before dashboard access | `EmailValidator.java`, `RegisterActivity.java`, `LoginActivity.java`, `AuthManager.cs`, `index.html`, `dashboard.html`, `teacher_dashboard.html`, `classroom.html`, `strings.xml` |
 | `1fb2317` | Enforce strict email regex validation across registration, login, and enrollment for both teachers and students | `EmailValidator.java`, `RegisterActivity.java`, `LoginActivity.java`, `TeacherDashboardActivity.java`, `AuthManager.cs` |
@@ -186,6 +187,7 @@
 - [x] Implement collapsible mobile sidebar drawer with hamburger toggle for teacher session WebView so live session content is not blocked.
 - [x] Separate enrolled classes into dedicated section in Student App (Teams/Zoom style) with top segment controls and bottom navigation tabs.
 - [x] Enforce strict teacher role verification on Web Dashboard login and session restore (blocks student accounts from logging into Teacher Portal).
+- [x] Polish error presentation across Web Dashboard and Android apps (eliminate raw JSON/codes, remove default error signs, show clean user-facing toasts and alerts with live dismissal on typing).
 - [ ] Add network status and reconnect indicators inside the VR HUD.
 - [ ] Validate audio speakerphone routing and microphone permission handling across Android 12, 13, and 14+.
 - [ ] Finalize end-to-end integration tests between teacher web console and mobile student headset.

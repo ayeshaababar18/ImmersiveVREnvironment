@@ -852,23 +852,7 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                 })
                 .catch((error) => {
                     btn.innerText = "Login & Launch Dashboard";
-                    let errMsg = error.message;
-                    
-                    // Parse raw JSON errors if Firebase sends them
-                    try {
-                        if (errMsg.startsWith('{')) {
-                            const obj = JSON.parse(errMsg);
-                            if (obj.error && obj.error.message) errMsg = obj.error.message.replace(/_/g, ' ');
-                        }
-                    } catch(e) {}
-                    
-                    // Friendly messages
-                    if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
-                        errMsg = "Invalid email or password. Please try again.";
-                    } else if (error.code === 'auth/invalid-email') {
-                        errMsg = "Please enter a valid email format.";
-                    }
-                    
+                    const errMsg = formatFirebaseError(error);
                     document.getElementById('login-error').innerText = errMsg;
                     showToast(errMsg, 'error');
                 });

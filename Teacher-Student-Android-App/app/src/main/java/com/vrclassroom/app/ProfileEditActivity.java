@@ -187,36 +187,42 @@ public class ProfileEditActivity extends AppCompatActivity {
 
         if (TextUtils.isEmpty(fullName)) {
             tilFullName.setError(getString(R.string.error_empty_display_name));
+            Toast.makeText(this, R.string.error_empty_display_name, Toast.LENGTH_SHORT).show();
             etFullName.requestFocus();
             return;
         }
 
         if (fullName.length() > MAX_DISPLAY_NAME_LENGTH) {
             tilFullName.setError(getString(R.string.error_name_too_long));
+            Toast.makeText(this, R.string.error_name_too_long, Toast.LENGTH_SHORT).show();
             etFullName.requestFocus();
             return;
         }
 
         if (!fullName.matches("^[a-zA-Z\\s]+$")) {
             tilFullName.setError(getString(R.string.error_name_letters_only));
+            Toast.makeText(this, R.string.error_name_letters_only, Toast.LENGTH_SHORT).show();
             etFullName.requestFocus();
             return;
         }
 
         if (TextUtils.isEmpty(registrationId)) {
             tilRegistrationId.setError(getString(R.string.error_empty_registration_id));
+            Toast.makeText(this, R.string.error_empty_registration_id, Toast.LENGTH_SHORT).show();
             etRegistrationId.requestFocus();
             return;
         }
 
         if (TextUtils.isEmpty(department) || DEFAULT_DEPARTMENT.equals(department)) {
             tilDepartment.setError(getString(R.string.error_empty_department));
+            Toast.makeText(this, R.string.error_empty_department, Toast.LENGTH_SHORT).show();
             actDepartment.requestFocus();
             return;
         }
 
         if (!isTeacherProfile && (TextUtils.isEmpty(avatarId) || DEFAULT_AVATAR.equals(avatarId))) {
             tilAvatar.setError(getString(R.string.error_empty_avatar));
+            Toast.makeText(this, R.string.error_empty_avatar, Toast.LENGTH_SHORT).show();
             actAvatar.requestFocus();
             return;
         }

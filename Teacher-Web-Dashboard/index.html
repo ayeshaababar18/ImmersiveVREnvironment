@@ -1324,7 +1324,7 @@
                 <p>Immersive Virtual Reality Classroom</p>
             </div>
             <div id="login-error" class="error-banner"></div>
-            <form id="login-form" onsubmit="handleTeacherLogin(event)" style="display:flex; flex-direction:column; gap:16px;">
+            <form id="login-form" novalidate onsubmit="handleTeacherLogin(event)" style="display:flex; flex-direction:column; gap:16px;">
                 <div class="form-group">
                     <label>Educator Email</label>
                     <input type="email" id="login-email" class="form-control" placeholder="teacher@school.edu" required autocomplete="email">
@@ -2242,22 +2242,123 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             }
         }
 
+        // ── FORMAT FIREBASE AUTH ERRORS ──
+        function formatFirebaseError(err) {
+            if (!err) return "Incorrect email or password. Please verify your credentials and try again.";
+
+            let raw = "";
+            if (typeof err === "string") {
+                raw = err;
+            } else if (err.message) {
+                raw = err.message;
+            } else {
+                try { raw = JSON.stringify(err); } catch (_) { raw = String(err); }
+            }
+
+            // Extract nested JSON error if Firebase/Identity Toolkit returned raw JSON string
+            try {
+                const jsonMatch = raw.match(/\{[\s\S]*\}/);
+                if (jsonMatch) {
+                    const parsed = JSON.parse(jsonMatch[0]);
+                    if (parsed && parsed.error && parsed.error.message) {
+                        raw = parsed.error.message;
+                    }
+                }
+            } catch (_) {}
+
+            const code = ((err && err.code) || "").toLowerCase();
+            const upper = raw.toUpperCase();
+
+            if (code === "auth/invalid-credential" ||
+                code === "auth/invalid-login-credentials" ||
+                code === "auth/wrong-password" ||
+                code === "auth/user-not-found" ||
+                upper.includes("INVALID_LOGIN_CREDENTIALS") ||
+                upper.includes("WRONG_PASSWORD") ||
+                upper.includes("USER_NOT_FOUND") ||
+                upper.includes("INVALID_PASSWORD") ||
+                upper.includes("INVALID_CREDENTIAL")) {
+                return "Incorrect email or password. Please check your credentials and try again.";
+            }
+
+            if (code === "auth/user-disabled" || upper.includes("USER_DISABLED")) {
+                return "This educator account has been deactivated. Please contact your administrator.";
+            }
+
+            if (code === "auth/too-many-requests" || upper.includes("TOO_MANY_ATTEMPTS") || upper.includes("TOO_MANY_REQUESTS")) {
+                return "Too many failed sign-in attempts. Access is temporarily locked for your security. Please wait a few moments and try again.";
+            }
+
+            if (code === "auth/invalid-email" || upper.includes("INVALID_EMAIL")) {
+                return "Please enter a valid email address (e.g. educator@school.edu).";
+            }
+
+            if (code === "auth/network-request-failed" || upper.includes("NETWORK")) {
+                return "Network connection issue. Please check your internet connection.";
+            }
+
+            if (code === "auth/email-already-in-use" || upper.includes("EMAIL_EXISTS")) {
+                return "An account with this email address already exists.";
+            }
+
+            if (code === "auth/weak-password" || upper.includes("WEAK_PASSWORD")) {
+                return "Password is too weak. Please use at least 6 characters.";
+            }
+
+            // Clean up any remaining SDK markers like "Firebase: " or "(auth/...)"
+            let clean = raw.replace(/^Firebase:\s*/i, '').replace(/\s*\([a-z0-9\/\-_]+\)\.?$/i, '').trim();
+            if (clean.startsWith('{') && clean.endsWith('}')) {
+                return "Incorrect email or password. Please verify your credentials and try again.";
+            }
+
+            return clean || "Incorrect email or password. Please try again.";
+        }
+
         function handleTeacherLogin(e) {
             e.preventDefault();
-            const email = document.getElementById('login-email').value.trim();
-            const password = document.getElementById('login-password').value;
+            const emailInput = document.getElementById('login-email');
+            const passInput = document.getElementById('login-password');
+            const email = emailInput ? emailInput.value.trim() : '';
+            const password = passInput ? passInput.value : '';
             const btn = document.getElementById('btn-login');
             const errBanner = document.getElementById('login-error');
 
+            if (!email) {
+                const msg = "Please enter your educator email address.";
+                if (errBanner) {
+                    errBanner.style.display = 'block';
+                    errBanner.innerHTML = `<div style="display:flex; align-items:center; gap:8px;"><span>⚠️</span><span>${msg}</span></div>`;
+                }
+                showToast(msg, 'warning');
+                if (emailInput) emailInput.focus();
+                return;
+            }
+
             if (!isValidEmail(email)) {
-                errBanner.style.display = 'block';
-                errBanner.innerText = 'Please enter a valid email address (e.g. name@domain.com)';
+                const msg = "Please enter a valid email address (e.g. educator@school.edu).";
+                if (errBanner) {
+                    errBanner.style.display = 'block';
+                    errBanner.innerHTML = `<div style="display:flex; align-items:center; gap:8px;"><span>⚠️</span><span>${msg}</span></div>`;
+                }
+                showToast(msg, 'warning');
+                if (emailInput) emailInput.focus();
+                return;
+            }
+
+            if (!password) {
+                const msg = "Please enter your password.";
+                if (errBanner) {
+                    errBanner.style.display = 'block';
+                    errBanner.innerHTML = `<div style="display:flex; align-items:center; gap:8px;"><span>⚠️</span><span>${msg}</span></div>`;
+                }
+                showToast(msg, 'warning');
+                if (passInput) passInput.focus();
                 return;
             }
 
             btn.disabled = true;
             btn.innerText = 'Signing In...';
-            errBanner.style.display = 'none';
+            if (errBanner) errBanner.style.display = 'none';
 
             auth.signInWithEmailAndPassword(email, password)
                 .then(cred => {
@@ -2265,8 +2366,11 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                     if (user && !user.emailVerified) {
                         btn.disabled = false;
                         btn.innerText = 'Sign In to Portal';
-                        errBanner.style.display = 'block';
-                        errBanner.innerHTML = 'Your email address is not verified yet. Please check your inbox and verify your email before signing in. <br><button type="button" class="btn btn-outline" style="margin-top:8px; padding:6px 12px; font-size:12px; cursor:pointer;" onclick="resendWebVerification()">Resend Verification Link</button>';
+                        if (errBanner) {
+                            errBanner.style.display = 'block';
+                            errBanner.innerHTML = '<div style="display:flex; align-items:flex-start; gap:8px;"><span>📧</span><div><strong>Email Verification Required</strong><br>Your email address is not verified yet. Please check your inbox and verify your email before signing in.<br><button type="button" class="btn btn-outline" style="margin-top:8px; padding:6px 12px; font-size:12px; cursor:pointer;" onclick="resendWebVerification()">Resend Verification Link</button></div></div>';
+                        }
+                        showToast('Please verify your email before signing in.', 'warning');
                         window.pendingUnverifiedUser = user;
                         auth.signOut();
                         return;
@@ -2282,11 +2386,13 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                             currentAuthUser = null;
                             btn.disabled = false;
                             btn.innerText = 'Sign In to Portal';
-                            errBanner.style.display = 'block';
-                            errBanner.innerHTML = '<strong>⛔ Access Denied: Teacher Role Required</strong><br>' +
-                                'Only educator accounts are permitted to log in to this web dashboard.<br>' +
-                                'Account <strong>' + escapeHtml(user.email) + '</strong> is registered with role <em>"' + (role ? escapeHtml(role) : 'student') + '"</em>.<br>' +
-                                '<span style="font-size:12px; margin-top:6px; display:inline-block; opacity:0.85;">Please use the VR Classroom Student App to join and participate in classes.</span>';
+                            if (errBanner) {
+                                errBanner.style.display = 'block';
+                                errBanner.innerHTML = '<strong>⛔ Access Denied: Teacher Role Required</strong><br>' +
+                                    'Only educator accounts are permitted to log in to this web dashboard.<br>' +
+                                    'Account <strong>' + escapeHtml(user.email) + '</strong> is registered with role <em>"' + (role ? escapeHtml(role) : 'student') + '"</em>.<br>' +
+                                    '<span style="font-size:12px; margin-top:6px; display:inline-block; opacity:0.85;">Please use the VR Classroom Student App to join and participate in classes.</span>';
+                            }
                             showToast('Access Denied: Teacher account required', 'error');
                             return;
                         }
@@ -2307,8 +2413,12 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                 .catch(err => {
                     btn.disabled = false;
                     btn.innerText = 'Sign In to Portal';
-                    errBanner.style.display = 'block';
-                    errBanner.innerText = err.message || 'Login failed. Please check credentials.';
+                    const friendlyMsg = formatFirebaseError(err);
+                    if (errBanner) {
+                        errBanner.style.display = 'block';
+                        errBanner.innerHTML = `<div style="display:flex; align-items:center; gap:8px;"><span>⚠️</span><span>${escapeHtml(friendlyMsg)}</span></div>`;
+                    }
+                    showToast(friendlyMsg, 'error');
                 });
         }
 

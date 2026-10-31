@@ -16,6 +16,7 @@
         <item name="boxStrokeWidthFocused">2dp</item>
         <item name="boxBackgroundColor">@color/surface</item>
         <item name="android:textColorHint">@color/text_hint</item>
+        <item name="errorIconDrawable">@null</item>
         <item name="hintTextColor">@color/primary</item>
         <item name="boxCornerRadiusTopStart">12dp</item>
         <item name="boxCornerRadiusTopEnd">12dp</item>

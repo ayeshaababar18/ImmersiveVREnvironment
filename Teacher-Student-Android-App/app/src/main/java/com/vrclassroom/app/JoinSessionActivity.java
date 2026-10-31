@@ -54,6 +54,8 @@ public class JoinSessionActivity extends AppCompatActivity {
 
         if (TextUtils.isEmpty(code) || code.length() != 6) {
             etRoomCode.setError(getString(R.string.error_invalid_room_code));
+            Toast.makeText(this, R.string.error_invalid_room_code, Toast.LENGTH_SHORT).show();
+            etRoomCode.requestFocus();
             return;
         }
 
