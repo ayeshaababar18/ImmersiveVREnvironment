@@ -462,6 +462,23 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                         String subject = snap.child("subject").getValue(String.class);
                         String nextSession = snap.child("nextSession").getValue(String.class);
                         String announcement = snap.child("announcement").getValue(String.class);
+                        if (TextUtils.isEmpty(announcement) && snap.hasChild("announcements")) {
+                            long latestTime = 0;
+                            for (DataSnapshot c : snap.child("announcements").getChildren()) {
+                                String txt = c.child("text").getValue(String.class);
+                                if (TextUtils.isEmpty(txt)) txt = c.child("message").getValue(String.class);
+                                Long t = c.child("timestamp").getValue(Long.class);
+                                if (t == null) t = c.child("createdAt").getValue(Long.class);
+                                if (!TextUtils.isEmpty(txt)) {
+                                    if (t != null && t >= latestTime) {
+                                        latestTime = t;
+                                        announcement = txt;
+                                    } else if (announcement == null) {
+                                        announcement = txt;
+                                    }
+                                }
+                            }
+                        }
                         String classRoomCode = snap.child("roomCode").getValue(String.class);
                         
                         tvSubject.setText(TextUtils.isEmpty(subject) ? "General class" : subject);
@@ -533,6 +550,10 @@ public class TeacherDashboardActivity extends AppCompatActivity {
 
                         btnEnroll.setOnClickListener(v -> showEnrollStudentDialog(classId));
                         btnAnnouncement.setOnClickListener(v -> showAnnouncementDialog(classId));
+                        View btnQuickPost = card.findViewById(R.id.btnQuickPostAnnouncement);
+                        if (btnQuickPost != null) {
+                            btnQuickPost.setOnClickListener(v -> showAnnouncementDialog(classId));
+                        }
                         btnSchedule.setOnClickListener(v -> showScheduleDialog(classId));
                         rosterToggle.setOnClickListener(v -> {
                             boolean expanding = rosterList.getVisibility() != View.VISIBLE;
@@ -646,11 +667,15 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                     long now = System.currentTimeMillis();
                     Map<String, Object> historyEntry = new HashMap<>();
                     historyEntry.put("message", message);
+                    historyEntry.put("text", message);
                     historyEntry.put("createdAt", now);
+                    historyEntry.put("timestamp", now);
                     historyEntry.put("authorId", teacher != null ? teacher.getUid() : "");
+                    historyEntry.put("teacherName", teacher != null && teacher.getDisplayName() != null ? teacher.getDisplayName() : "Educator");
                     Map<String, Object> updates = new HashMap<>();
                     updates.put("classes/" + classId + "/announcement", message);
                     updates.put("classes/" + classId + "/announcementAt", now);
+                    updates.put("classes/" + classId + "/lastAnnouncement", message);
                     updates.put("classes/" + classId + "/announcements/"
                             + announcementId, historyEntry);
                     mDatabase.updateChildren(updates)

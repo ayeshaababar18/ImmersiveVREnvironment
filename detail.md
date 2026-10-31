@@ -144,7 +144,8 @@
 
 | Commit / Change | Summary | Key Files Modified |
 |---|---|---|
-| `Current` | Strict email validation, trusted provider restrictions (@gmail, @outlook, @hotmail, @yahoo, @icloud, .edu), mandatory email verification link confirmation before dashboard access | `EmailValidator.java`, `RegisterActivity.java`, `LoginActivity.java`, `AuthManager.cs`, `index.html`, `dashboard.html`, `teacher_dashboard.html`, `classroom.html`, `strings.xml` |
+| `Current` | Professional theme polish, fix class announcement cross-platform sync (Web <-> Android), prominent dedicated announcement area in Student & Teacher apps with left-accent LMS card styling | `item_enrolled_class.xml`, `item_teacher_class.xml`, `StudentHomeActivity.java`, `TeacherDashboardActivity.java`, `index.html`, `dashboard.html`, `teacher_dashboard.html`, `bg_announcement_box.xml`, `bg_schedule_box.xml` |
+| `26da0f9` | Strict email validation, trusted provider restrictions (@gmail, @outlook, @hotmail, @yahoo, @icloud, .edu), mandatory email verification link confirmation before dashboard access | `EmailValidator.java`, `RegisterActivity.java`, `LoginActivity.java`, `AuthManager.cs`, `index.html`, `dashboard.html`, `teacher_dashboard.html`, `classroom.html`, `strings.xml` |
 | `1fb2317` | Enforce strict email regex validation across registration, login, and enrollment for both teachers and students | `EmailValidator.java`, `RegisterActivity.java`, `LoginActivity.java`, `TeacherDashboardActivity.java`, `AuthManager.cs` |
 | `2229ab8` | Resolve student presence disconnect lifecycle (heartbeat, onDisconnect, 45s threshold) and update control icons to 24px outline SVGs with distinct active/off states | `StudentSessionActivity.java`, `JoinSessionActivity.java`, `StudentHomeActivity.java`, `dashboard.html`, `index.html`, `vr_classroom.html`, `teacher_dashboard.html` |
 | `1e5a722` | Fix teacher screen sharing display, realign VR HUD console, enable full VR controller/gaze interaction, and add 2D expansion options | `vr_classroom.html`, `StudentSessionActivity.java`, `teacher_dashboard.html`, `Teacher-Web-Dashboard/dashboard.html`, `Teacher-Web-Dashboard/index.html` |
@@ -175,6 +176,8 @@
 - [x] Resolve student presence disconnect lifecycle and replace control icons with 24px SVGs.
 - [x] Enforce strict email validation and trusted provider restrictions (Gmail, Outlook, Hotmail, Yahoo, iCloud, .edu).
 - [x] Enforce email verification link confirmation before granting dashboard/session access.
+- [x] Fix cross-platform class announcement sync between Web Dashboard and Android Student/Teacher apps.
+- [x] Create prominent dedicated Announcement and Schedule areas in Student & Teacher class cards with LMS styling.
 - [ ] Add network status and reconnect indicators inside the VR HUD.
 - [ ] Validate audio speakerphone routing and microphone permission handling across Android 12, 13, and 14+.
 - [ ] Finalize end-to-end integration tests between teacher web console and mobile student headset.

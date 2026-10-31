@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- item_enrolled_class.xml — Student's enrolled class card with depth -->
+<!-- item_enrolled_class.xml — Student's enrolled class card with dedicated announcement area -->
 <com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -8,86 +8,88 @@
     android:layout_marginVertical="8dp"
     style="@style/Widget.VRClassroom.NeonCard">
 
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:orientation="vertical"
         android:padding="16dp">
 
-        <!-- Header (class name) -->
-        <TextView
-            android:id="@+id/tvClassName"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:textColor="@color/on_background"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            android:drawablePadding="8dp"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/tvClassStatusBadge"
-            android:layout_marginEnd="8dp" />
+        <!-- Header: Class name + Status Badge -->
+        <RelativeLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
 
-        <!-- Status badge -->
-        <TextView
-            android:id="@+id/tvClassStatusBadge"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_neon_status_badge"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
-            android:textColor="@color/secondary"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:text="@string/status_idle"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+            <TextView
+                android:id="@+id/tvClassName"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentStart="true"
+                android:layout_toStartOf="@id/tvClassStatusBadge"
+                android:textColor="@color/on_background"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:layout_marginEnd="8dp" />
 
-        <!-- Collapsible details container -->
+            <!-- Status badge -->
+            <TextView
+                android:id="@+id/tvClassStatusBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentEnd="true"
+                android:layout_centerVertical="true"
+                android:background="@drawable/bg_neon_status_badge"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:textColor="@color/secondary"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:text="@string/status_idle" />
+        </RelativeLayout>
+
+        <!-- Subtitle: Subject & Teacher -->
         <LinearLayout
-            android:id="@+id/llClassDetails"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone"
-            app:layout_constraintTop_toBottomOf="@id/tvClassName"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            android:layout_marginTop="12dp">
+            android:orientation="horizontal"
+            android:layout_marginTop="4dp">
 
-            <!-- Glow divider under header -->
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:background="@drawable/bg_glow_divider"
-                android:layout_marginBottom="10dp" />
+            <TextView
+                android:id="@+id/tvClassSubject"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="@color/primary"
+                android:textStyle="bold"
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/tvTeacherName"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
                 android:textColor="@color/text_hint"
-                android:textSize="14sp"
-                android:text="Teacher: -" />
-
-            <TextView
-                android:id="@+id/tvClassSubject"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textColor="@color/on_surface_variant"
-                android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/tvNextSchedule"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="@string/no_schedule"
-                android:textColor="@color/secondary"
                 android:textSize="13sp"
+                android:text="Teacher: -" />
+        </LinearLayout>
+
+        <!-- Dedicated Announcement Box (Prominent & Always Visible) -->
+        <LinearLayout
+            android:id="@+id/containerAnnouncement"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/bg_announcement_box"
+            android:padding="12dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="📢  CLASS ANNOUNCEMENT"
+                android:textColor="@color/primary"
+                android:textSize="11sp"
+                android:letterSpacing="0.06"
                 android:textStyle="bold" />
 
             <TextView
@@ -95,26 +97,60 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:background="@drawable/bg_depth_inset"
-                android:maxLines="3"
-                android:padding="10dp"
                 android:text="@string/no_announcement"
                 android:textColor="@color/on_surface"
-                android:textSize="13sp" />
+                android:textSize="14sp"
+                android:lineSpacingExtra="3dp" />
+        </LinearLayout>
 
-            <!-- Enrolled Students Section — inset depth container -->
+        <!-- Next Schedule Box -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_schedule_box"
+            android:padding="10dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="🗓️"
+                android:textSize="13sp"
+                android:layout_marginEnd="8dp" />
+
+            <TextView
+                android:id="@+id/tvNextSchedule"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/no_schedule"
+                android:textColor="@color/secondary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Collapsible Classmates Section -->
+        <LinearLayout
+            android:id="@+id/llClassDetails"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone"
+            android:layout_marginTop="10dp">
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:background="@drawable/bg_depth_inset"
-                android:padding="12dp"
-                android:layout_marginTop="10dp">
+                android:padding="12dp">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Enrolled Students"
+                    android:text="Enrolled Classmates"
                     android:textColor="@color/primary"
                     android:textSize="13sp"
                     android:textStyle="bold"
@@ -137,22 +173,31 @@
                     android:textSize="13sp"
                     android:visibility="gone" />
             </LinearLayout>
-
         </LinearLayout>
 
-        <!-- Join button (only shown when class is live) -->
+        <!-- Toggle View Classmates text -->
+        <TextView
+            android:id="@+id/tvToggleClassmates"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="👥 View Classmates ▼"
+            android:textColor="@color/link_text"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:padding="4dp" />
+
+        <!-- Join button (shown when class is live) -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnJoinClass"
             style="@style/Widget.VRClassroom.NeonButton"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_marginTop="12dp"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="10dp"
             android:text="@string/btn_join_class_now"
             android:textAllCaps="false"
-            android:textSize="12sp"
-            android:visibility="gone"
-            app:layout_constraintTop_toBottomOf="@id/llClassDetails"
-            app:layout_constraintEnd_toEndOf="parent" />
-    </androidx.constraintlayout.widget.ConstraintLayout>
-</com.google.android.material.card.MaterialCardView>
+            android:textSize="14sp"
+            android:visibility="gone" />
 
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

@@ -942,24 +942,54 @@ public class StudentHomeActivity extends AppCompatActivity {
                     loadEnrolledStudents(classId, card, rvStudentList, adapter);
                 }
 
+                TextView tvToggle = card.findViewById(R.id.tvToggleClassmates);
                 View.OnClickListener toggleListener = v -> {
                     boolean currentlyExpanded = classExpanded.getOrDefault(classId, false);
                     classExpanded.put(classId, !currentlyExpanded);
                     llClassDetails.setVisibility(!currentlyExpanded ? View.VISIBLE : View.GONE);
+                    if (tvToggle != null) {
+                        tvToggle.setText(!currentlyExpanded ? "👥 Hide Classmates ▲" : "👥 View Classmates ▼");
+                    }
                 };
                 tvName.setOnClickListener(toggleListener);
+                if (tvToggle != null) {
+                    tvToggle.setOnClickListener(toggleListener);
+                    tvToggle.setText(expanded ? "👥 Hide Classmates ▲" : "👥 View Classmates ▼");
+                }
 
                 tvName.setText(item.name);
                 String subject = snap.child("subject").getValue(String.class);
                 String schedule = snap.child("nextSession").getValue(String.class);
                 String announcement = snap.child("announcement").getValue(String.class);
+                if (TextUtils.isEmpty(announcement) && snap.hasChild("announcements")) {
+                    long latestTime = 0;
+                    for (DataSnapshot c : snap.child("announcements").getChildren()) {
+                        String txt = c.child("text").getValue(String.class);
+                        if (TextUtils.isEmpty(txt)) txt = c.child("message").getValue(String.class);
+                        Long t = c.child("timestamp").getValue(Long.class);
+                        if (t == null) t = c.child("createdAt").getValue(Long.class);
+                        if (!TextUtils.isEmpty(txt)) {
+                            if (t != null && t >= latestTime) {
+                                latestTime = t;
+                                announcement = txt;
+                            } else if (announcement == null) {
+                                announcement = txt;
+                            }
+                        }
+                    }
+                }
+
                 tvSubject.setText(!TextUtils.isEmpty(subject) ? subject : "General class");
                 tvSchedule.setText(!TextUtils.isEmpty(schedule)
                         ? getString(R.string.next_class_schedule, schedule)
                         : getString(R.string.no_schedule));
-                tvAnnouncement.setText(!TextUtils.isEmpty(announcement)
-                        ? getString(R.string.latest_announcement, announcement)
-                        : getString(R.string.no_announcement));
+                if (!TextUtils.isEmpty(announcement)) {
+                    tvAnnouncement.setText(announcement);
+                    tvAnnouncement.setTextColor(getResources().getColor(R.color.on_surface));
+                } else {
+                    tvAnnouncement.setText(R.string.no_announcement);
+                    tvAnnouncement.setTextColor(getResources().getColor(R.color.text_hint));
+                }
 
                 // Load teacher name
                 if (!TextUtils.isEmpty(teacherId)) {

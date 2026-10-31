@@ -3123,31 +3123,46 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             db.ref('classes/' + classId + '/announcements').on('value', snap => {
                 feed.innerHTML = '';
                 if (!snap.exists()) {
-                    feed.innerHTML = '<div class="table-empty">No announcements posted for this class yet.</div>';
+                    feed.innerHTML = '<div class="table-empty">No announcements posted for this class yet. Write a message above to broadcast to students!</div>';
                     return;
                 }
 
+                const items = [];
                 snap.forEach(child => {
-                    const annId = child.key;
-                    const a = child.val();
-                    const dateStr = a.timestamp ? new Date(a.timestamp).toLocaleString() : 'Recent';
+                    items.push({ key: child.key, val: child.val() });
+                });
+                // Sort descending (latest on top)
+                items.reverse();
+
+                items.forEach(item => {
+                    const annId = item.key;
+                    const a = item.val() || {};
+                    const ts = a.timestamp || a.createdAt;
+                    const dateStr = ts ? new Date(ts).toLocaleString() : 'Recent';
+                    const messageText = a.text || a.message || '';
+                    const author = a.teacherName || a.authorName || (currentUserProfile && currentUserProfile.displayName) || 'Educator';
 
                     const card = document.createElement('div');
                     card.className = 'announcement-card';
+                    card.style.borderLeft = '4px solid var(--primary, #3b82f6)';
+                    card.style.background = 'var(--bg-surface, #1e293b)';
                     card.innerHTML = `
-                        <div class="announcement-card-header">
-                            <div class="announcement-author">
-                                <span>📢</span>
-                                <span>${a.teacherName || 'Educator'}</span>
+                        <div class="announcement-card-header" style="display:flex; justify-content:space-between; align-items:center;">
+                            <div class="announcement-author" style="display:flex; align-items:center; gap:8px;">
+                                <span style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:50%; background:rgba(59,130,246,0.15); color:#60a5fa; font-size:14px;">📢</span>
+                                <div>
+                                    <strong style="color:var(--text-main, #f8fafc); font-size:14px;">${author}</strong>
+                                    <span style="display:inline-block; margin-left:8px; font-size:11px; padding:2px 8px; border-radius:12px; background:rgba(59,130,246,0.15); color:#93c5fd; font-weight:600;">Class Bulletin</span>
+                                </div>
                             </div>
                             <div style="display:flex; align-items:center; gap:12px;">
-                                <span class="announcement-date">${dateStr}</span>
-                                <button class="btn btn-secondary btn-sm btn-icon" onclick="deleteAnnouncement('${classId}', '${annId}')" style="color:#ef4444;" title="Delete Announcement">
+                                <span class="announcement-date" style="font-size:12px; color:var(--text-muted, #94a3b8);">${dateStr}</span>
+                                <button class="btn btn-secondary btn-sm btn-icon" onclick="deleteAnnouncement('${classId}', '${annId}')" style="color:#ef4444; border:1px solid rgba(239,68,68,0.2); background:transparent; border-radius:6px; padding:4px 8px; cursor:pointer;" title="Delete Announcement">
                                     🗑️
                                 </button>
                             </div>
                         </div>
-                        <div class="announcement-text">${a.text || ''}</div>
+                        <div class="announcement-text" style="font-size:14px; line-height:1.6; color:var(--text-main, #e2e8f0); margin-top:10px; white-space:pre-wrap;">${messageText}</div>
                     `;
                     feed.appendChild(card);
                 });
@@ -3159,7 +3174,7 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             const text = document.getElementById('announcement-input').value.trim();
 
             if (!classId) {
-                showToast('Please select a class first', 'error');
+                showToast('Please select a target class first', 'error');
                 return;
             }
             if (!text) {
@@ -3167,12 +3182,28 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                 return;
             }
 
-            const ref = db.ref('classes/' + classId + '/announcements').push();
-            ref.set({
+            const newAnnRef = db.ref('classes/' + classId + '/announcements').push();
+            const annKey = newAnnRef.key;
+            const now = firebase.database.ServerValue.TIMESTAMP;
+            const teacherName = (currentUserProfile && currentUserProfile.displayName) || (currentAuthUser && currentAuthUser.displayName) || 'Educator';
+
+            const annObj = {
                 text: text,
-                teacherName: currentUserProfile.displayName,
-                timestamp: firebase.database.ServerValue.TIMESTAMP
-            }).then(() => {
+                message: text,
+                teacherName: teacherName,
+                authorName: teacherName,
+                authorId: currentAuthUser ? currentAuthUser.uid : '',
+                timestamp: now,
+                createdAt: now
+            };
+
+            const updates = {};
+            updates[`classes/${classId}/announcements/${annKey}`] = annObj;
+            updates[`classes/${classId}/announcement`] = text;
+            updates[`classes/${classId}/announcementAt`] = now;
+            updates[`classes/${classId}/lastAnnouncement`] = text;
+
+            db.ref().update(updates).then(() => {
                 document.getElementById('announcement-input').value = '';
                 showToast('Announcement broadcasted to class students!', 'success');
             }).catch(err => showToast('Failed to post: ' + err.message, 'error'));
@@ -3181,7 +3212,25 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
         function deleteAnnouncement(classId, annId) {
             if (confirm("Delete this announcement?")) {
                 db.ref(`classes/${classId}/announcements/${annId}`).remove()
-                    .then(() => showToast('Announcement deleted', 'info'));
+                    .then(() => {
+                        // Resync latest announcement field for students
+                        db.ref(`classes/${classId}/announcements`).orderByChild('timestamp').limitToLast(1).once('value', snap => {
+                            let latestText = '';
+                            let latestAt = null;
+                            if (snap.exists()) {
+                                snap.forEach(c => {
+                                    const val = c.val() || {};
+                                    latestText = val.text || val.message || '';
+                                    latestAt = val.timestamp || val.createdAt || null;
+                                });
+                            }
+                            const updates = {};
+                            updates[`classes/${classId}/announcement`] = latestText || null;
+                            updates[`classes/${classId}/announcementAt`] = latestAt;
+                            db.ref().update(updates);
+                        });
+                        showToast('Announcement deleted', 'info');
+                    });
             }
         }
 
