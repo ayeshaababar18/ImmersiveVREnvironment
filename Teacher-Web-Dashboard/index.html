@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
     <!-- Jitsi Meet External API (meet.jit.si with fallback) -->
-    <script src="https://meet.jit.si/external_api.js" onerror="var s=document.createElement('script');s.src='https://alpha.jitsi.net/external_api.js';document.head.appendChild(s);"></script>
+    <script src="https://8x8.vc/external_api.js" onerror="var s=document.createElement('script');s.src='https://meet.jit.si/external_api.js';document.head.appendChild(s);"></script>
     <!-- Firebase SDK 8.10.1 (App, Database, Auth) -->
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
@@ -1962,7 +1962,7 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                     room: "*",
                     context: {
                         features: { livestreaming: true, recording: true },
-                        user: { moderator: true, name: (currentUserProfile && currentUserProfile.displayName) || "Teacher", email: currentAuthUser.email, id: currentAuthUser.uid }
+                        user: { moderator: "true", name: (currentUserProfile && currentUserProfile.displayName) || "Teacher", email: currentAuthUser.email, id: currentAuthUser.uid }
                     }
                 };
                 return KJUR.jws.JWS.sign("RS256", JSON.stringify(header), JSON.stringify(payload), jaasPrivateKey);
@@ -2650,16 +2650,18 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             const container = document.getElementById('jitsi-meet-frame');
             container.innerHTML = '';
 
-            const roomName = ('vrclassroom_' + code).toLowerCase();
+            const jaasAppId = jaasKid.split('/')[0];
+            const cleanRoomCode = (code || '').toLowerCase();
+            const fullRoomName = jaasAppId + '/vrclassroom_' + cleanRoomCode;
             const jwtToken = generateJaaSToken();
 
             const options = {
-                roomName: roomName,
+                roomName: fullRoomName,
                 width: '100%',
                 height: '100%',
                 parentNode: container,
-                // // jwt: jwtToken,
-                userInfo: { displayName: currentUserProfile.displayName || 'Teacher' },
+                jwt: jwtToken,
+                userInfo: { displayName: (currentUserProfile && currentUserProfile.displayName) || 'Teacher' },
                 configOverwrite: {
                     startWithAudioMuted: false,
                     startWithVideoMuted: false,
@@ -2689,7 +2691,7 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
 
             try {
                 if (typeof JitsiMeetExternalAPI !== 'undefined') {
-                    jitsiApiInstance = new JitsiMeetExternalAPI("meet.jit.si", options);
+                    jitsiApiInstance = new JitsiMeetExternalAPI("8x8.vc", options);
                     setTimeout(function() { setupJitsiScreenShareListener(); }, 2000);
                 } else {
                     console.warn("Jitsi Meet external API not available yet");
