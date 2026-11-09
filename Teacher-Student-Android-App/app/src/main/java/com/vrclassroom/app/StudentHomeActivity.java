@@ -429,6 +429,7 @@ public class StudentHomeActivity extends AppCompatActivity {
                 Map<String, Object> participantData = new HashMap<>();
                 participantData.put("displayName", name);
                 participantData.put("avatarId", userSnapshot.child("avatarId").getValue(String.class));
+                participantData.put("avatarUrl", userSnapshot.child("avatarUrl").getValue(String.class));
                 participantData.put("isMuted", false);
                 participantData.put("studentMuted", false);
                 participantData.put("mutedByTeacher", false);
@@ -507,6 +508,7 @@ public class StudentHomeActivity extends AppCompatActivity {
                     Map<String, Object> participantData = new HashMap<>();
                     participantData.put("displayName", name);
                     participantData.put("avatarId", userSnapshot.child("avatarId").getValue(String.class));
+                    participantData.put("avatarUrl", userSnapshot.child("avatarUrl").getValue(String.class));
                     participantData.put("isMuted", false);
                     participantData.put("studentMuted", false);
                     participantData.put("mutedByTeacher", false);

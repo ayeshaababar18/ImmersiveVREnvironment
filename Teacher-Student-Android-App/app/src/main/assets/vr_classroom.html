@@ -19,6 +19,8 @@
     }
   </script>
   <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+  <!-- aframe-extras: provides animation-mixer for Ready Player Me 3D GLB avatars -->
+  <script src="https://cdn.jsdelivr.net/gh/c-frame/aframe-extras@7.2.0/dist/aframe-extras.loaders.min.js"></script>
   <!-- lib-jitsi-meet: try meet.jit.si first (stable), fall back to alpha if needed -->
   <script src="https://meet.jit.si/libs/lib-jitsi-meet.min.js" onerror="var s=document.createElement('script');s.src='https://alpha.jitsi.net/libs/lib-jitsi-meet.min.js';document.head.appendChild(s);"></script>
   <script src="https://meet.jit.si/config.js" onerror="console.warn('config.js load failed, using defaults');"></script>
@@ -596,6 +598,9 @@
     </a-entity>
   </a-entity>
 
+  <!-- Container for Dynamic 3D Student Avatars in Classroom Seats -->
+  <a-entity id="avatars-container" position="0 0 0"></a-entity>
+
   <!-- Calibration Markers (tall red bar at px 331, thin bars at px 0, 644, 1288, 1932) -->
   <a-entity id="calibration-markers" visible="false">
     <a-plane id="marker-red-331" width="0.25" height="21" material="shader:flat; color:#ff0000; side:double"></a-plane>
@@ -1024,6 +1029,129 @@ function setupScreenShareListener(code) {
   });
 }
 
+// ── 3D Avatar Management in VR Environment ─────────────────────────
+// Pre-calibrated desk / seat positions in classroom coordinates
+// Arranged in an arc facing the teacher's board and screen
+var AVATAR_SEAT_POSITIONS = [
+  { pos: "-4.5 -1.25 -5.8", rot: "0 30 0" },
+  { pos: "-2.3 -1.25 -6.4", rot: "0 15 0" },
+  { pos: " 0.0 -1.25 -6.6", rot: "0 0 0"  },
+  { pos: " 2.3 -1.25 -6.4", rot: "0 -15 0"},
+  { pos: " 4.5 -1.25 -5.8", rot: "0 -30 0"},
+  { pos: "-5.2 -1.25 -8.2", rot: "0 25 0" },
+  { pos: "-2.6 -1.25 -8.8", rot: "0 12 0" },
+  { pos: " 0.0 -1.25 -9.0", rot: "0 0 0"  },
+  { pos: " 2.6 -1.25 -8.8", rot: "0 -12 0"},
+  { pos: " 5.2 -1.25 -8.2", rot: "0 -25 0"}
+];
+
+var renderedAvatars = {};
+
+function setupAvatarsListener(code) {
+  if (!code || !window.firebase || !window.db) return;
+  var container = document.getElementById('avatars-container');
+  if (!container) return;
+
+  var pRef = db.ref('sessions/' + code + '/participants');
+  pRef.on('value', function(snapshot) {
+    if (!snapshot.exists()) {
+      clearAllAvatars();
+      return;
+    }
+    var participants = snapshot.val();
+    var pKeys = Object.keys(participants).filter(function(uid) {
+      return participants[uid] && participants[uid].status !== 'left';
+    });
+
+    // Remove avatars that left
+    Object.keys(renderedAvatars).forEach(function(uid) {
+      if (!participants[uid] || participants[uid].status === 'left') {
+        var el = document.getElementById('avatar-student-' + uid);
+        if (el && el.parentNode) el.parentNode.removeChild(el);
+        delete renderedAvatars[uid];
+      }
+    });
+
+    // Render / update active participants with avatars
+    pKeys.forEach(function(uid, index) {
+      var pData = participants[uid];
+      var avatarUrl = pData.avatarUrl;
+      var displayName = pData.displayName || "Student";
+      var isRaised = !!pData.raisedHand;
+
+      if (!avatarUrl) {
+        // Fallback default avatar if student hasn't customized one yet
+        avatarUrl = "https://models.readyplayer.me/6831d102dc85e492c3d551e1.glb";
+      }
+
+      var seat = AVATAR_SEAT_POSITIONS[index % AVATAR_SEAT_POSITIONS.length];
+      renderOrUpdateAvatar(uid, avatarUrl, displayName, seat, isRaised);
+    });
+  });
+}
+
+function clearAllAvatars() {
+  var container = document.getElementById('avatars-container');
+  if (container) container.innerHTML = '';
+  renderedAvatars = {};
+}
+
+function renderOrUpdateAvatar(uid, avatarUrl, displayName, seat, isHandRaised) {
+  var container = document.getElementById('avatars-container');
+  if (!container) return;
+
+  var existing = document.getElementById('avatar-student-' + uid);
+  if (existing) {
+    // Update nameplate text if needed
+    var nameEl = existing.querySelector('.avatar-nameplate');
+    if (nameEl) nameEl.setAttribute('value', (isHandRaised ? "✋ " : "") + displayName);
+    // If avatar URL changed, re-bind model
+    if (renderedAvatars[uid] !== avatarUrl) {
+      var modelEl = existing.querySelector('.avatar-model');
+      if (modelEl) modelEl.setAttribute('gltf-model', avatarUrl);
+      renderedAvatars[uid] = avatarUrl;
+    }
+    return;
+  }
+
+  // Create new avatar entity bundle
+  var avatarEntity = document.createElement('a-entity');
+  avatarEntity.setAttribute('id', 'avatar-student-' + uid);
+  avatarEntity.setAttribute('position', seat.pos);
+  avatarEntity.setAttribute('rotation', seat.rot);
+
+  // 1. Soft ambient shadow disc under feet on the floor
+  var shadow = document.createElement('a-circle');
+  shadow.setAttribute('radius', '0.45');
+  shadow.setAttribute('rotation', '-90 0 0');
+  shadow.setAttribute('position', '0 0.02 0');
+  shadow.setAttribute('material', 'shader: flat; color: #050814; opacity: 0.55; transparent: true');
+  avatarEntity.appendChild(shadow);
+
+  // 2. 3D Skinned GLB model with automatic idle breathing animation
+  var model = document.createElement('a-entity');
+  model.setAttribute('class', 'avatar-model');
+  model.setAttribute('gltf-model', avatarUrl);
+  model.setAttribute('scale', '1.65 1.65 1.65');
+  model.setAttribute('position', '0 0 0');
+  model.setAttribute('animation-mixer', 'clip: *idle*; loop: repeat; crossFadeDuration: 0.4');
+  avatarEntity.appendChild(model);
+
+  // 3. Nameplate floating above the student's head
+  var nameplate = document.createElement('a-text');
+  nameplate.setAttribute('class', 'avatar-nameplate');
+  nameplate.setAttribute('value', (isHandRaised ? "✋ " : "") + displayName);
+  nameplate.setAttribute('align', 'center');
+  nameplate.setAttribute('position', '0 2.2 0');
+  nameplate.setAttribute('width', '4');
+  nameplate.setAttribute('color', isHandRaised ? '#fbbf24' : '#38bdf8');
+  nameplate.setAttribute('look-at', '#main-camera');
+  avatarEntity.appendChild(nameplate);
+
+  container.appendChild(avatarEntity);
+  renderedAvatars[uid] = avatarUrl;
+}
+
 // â”€â”€ Android calls this with the room code â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function updateRoomCode(code) {
   if (!code) return;
@@ -1035,6 +1163,9 @@ function updateRoomCode(code) {
   // Immediately setup real-time whiteboard & screen share listeners
   setupWhiteboard(code);
   setupScreenShareListener(code);
+
+  // Setup real-time student avatars in classroom seats
+  setupAvatarsListener(code);
 
   // Setup presence & 15s heartbeat
   initVRStudentPresence(code);

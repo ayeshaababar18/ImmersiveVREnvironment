@@ -119,7 +119,15 @@
             android:exported="false"
             android:theme="@style/Theme.VRClassroom" />
 
-
+        <!-- ============================================================= -->
+        <!-- AvatarCustomizationActivity — Ready Player Me avatar builder  -->
+        <!-- Students customise their 3-D avatar; result is saved to       -->
+        <!-- Firebase as users/{uid}/avatarUrl (a .glb URL).               -->
+        <!-- ============================================================= -->
+        <activity
+            android:name=".AvatarCustomizationActivity"
+            android:exported="false"
+            android:theme="@style/Theme.VRClassroom" />
 
     </application>
 

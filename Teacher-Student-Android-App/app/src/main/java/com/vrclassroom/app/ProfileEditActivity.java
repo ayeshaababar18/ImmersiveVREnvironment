@@ -1,5 +1,6 @@
 package com.vrclassroom.app;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
@@ -13,6 +14,8 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.textfield.TextInputEditText;
@@ -53,8 +56,10 @@ public class ProfileEditActivity extends AppCompatActivity {
     private AutoCompleteTextView actDepartment;
     private AutoCompleteTextView actAvatar;
     private MaterialButton btnSaveProfile;
+    private MaterialButton btnCustomizeAvatar;
     private ProgressBar progressBar;
     private boolean isTeacherProfile = false;
+    private String currentAvatarUrl = null; // holds the .glb URL from Firebase / RPM
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -79,6 +84,30 @@ public class ProfileEditActivity extends AppCompatActivity {
         loadProfileData();
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Refresh preview in case the student just returned from AvatarCustomizationActivity
+        if (currentUid != null && !isTeacherProfile) {
+            mDatabase.child("users").child(currentUid).child("avatarUrl")
+                     .addListenerForSingleValueEvent(new ValueEventListener() {
+                         @Override
+                         public void onDataChange(@NonNull DataSnapshot snapshot) {
+                             String url = snapshot.getValue(String.class);
+                             if (!TextUtils.isEmpty(url)) {
+                                 currentAvatarUrl = url;
+                                 updateAvatarPreviewFromUrl(url);
+                                 // Also update btn label to show avatar is set
+                                 if (btnCustomizeAvatar != null) {
+                                     btnCustomizeAvatar.setText("Change Avatar");
+                                 }
+                             }
+                         }
+                         @Override public void onCancelled(@NonNull DatabaseError error) {}
+                     });
+        }
+    }
+
     private void initViews() {
         android.widget.ImageButton btnBackProfileEdit = findViewById(R.id.btnBackProfileEdit);
         if (btnBackProfileEdit != null) {
@@ -98,6 +127,7 @@ public class ProfileEditActivity extends AppCompatActivity {
         actDepartment = findViewById(R.id.actDepartment);
         actAvatar = findViewById(R.id.actAvatar);
         btnSaveProfile = findViewById(R.id.btnSaveProfile);
+        btnCustomizeAvatar = findViewById(R.id.btnCustomizeAvatar);
         progressBar = findViewById(R.id.progressBar);
     }
 
@@ -119,8 +149,16 @@ public class ProfileEditActivity extends AppCompatActivity {
 
     private void setupClickListeners() {
         btnSaveProfile.setOnClickListener(v -> saveProfileData());
-        actAvatar.setOnItemClickListener((parent, view, position, id) ->
-                updateAvatarPreview(String.valueOf(parent.getItemAtPosition(position))));
+        // Open RPM avatar builder — no manual setup needed, runs in-browser
+        if (btnCustomizeAvatar != null) {
+            btnCustomizeAvatar.setOnClickListener(v ->
+                startActivity(new Intent(this, AvatarCustomizationActivity.class)));
+        }
+        // Keep the old dropdown listener so it doesn't crash if view still exists
+        if (actAvatar != null) {
+            actAvatar.setOnItemClickListener((parent, view, position, id) ->
+                    updateAvatarPreview(String.valueOf(parent.getItemAtPosition(position))));
+        }
     }
 
     private void loadProfileData() {
@@ -145,6 +183,8 @@ public class ProfileEditActivity extends AppCompatActivity {
                         String registrationId = snapshot.child("universityId").getValue(String.class);
                         String department = snapshot.child("department").getValue(String.class);
                         String avatarId = snapshot.child("avatarId").getValue(String.class);
+                        // Also read the new RPM-generated GLB URL (may be null for old profiles)
+                        String avatarUrl = snapshot.child("avatarUrl").getValue(String.class);
 
                         FirebaseUser user = mAuth.getCurrentUser();
                         if (TextUtils.isEmpty(fullName) && user != null) {
@@ -159,8 +199,15 @@ public class ProfileEditActivity extends AppCompatActivity {
                         etRegistrationId.setText(registrationId != null ? registrationId : "");
                         actDepartment.setText(!TextUtils.isEmpty(department) ? department : DEFAULT_DEPARTMENT, false);
                         if (!isTeacherProfile) {
-                            actAvatar.setText(!TextUtils.isEmpty(avatarId) ? avatarId : DEFAULT_AVATAR, false);
-                            updateAvatarPreview(!TextUtils.isEmpty(avatarId) ? avatarId : DEFAULT_AVATAR);
+                            // Show RPM avatar thumbnail if available, otherwise fall back to old icon
+                            if (!TextUtils.isEmpty(avatarUrl)) {
+                                currentAvatarUrl = avatarUrl;
+                                updateAvatarPreviewFromUrl(avatarUrl);
+                            } else {
+                                // Legacy: show icon for old-style avatarId string
+                                actAvatar.setText(!TextUtils.isEmpty(avatarId) ? avatarId : DEFAULT_AVATAR, false);
+                                updateAvatarPreview(!TextUtils.isEmpty(avatarId) ? avatarId : DEFAULT_AVATAR);
+                            }
                         }
                     }
 
@@ -183,7 +230,8 @@ public class ProfileEditActivity extends AppCompatActivity {
         String fullName = etFullName.getText() != null ? sanitizeDisplayName(etFullName.getText().toString()) : "";
         String registrationId = etRegistrationId.getText() != null ? etRegistrationId.getText().toString().trim() : "";
         String department = actDepartment.getText() != null ? actDepartment.getText().toString().trim() : "";
-        String avatarId = actAvatar.getText() != null ? actAvatar.getText().toString().trim() : "";
+        String avatarId = actAvatar != null && actAvatar.getText() != null
+                          ? actAvatar.getText().toString().trim() : "";
 
         if (TextUtils.isEmpty(fullName)) {
             tilFullName.setError(getString(R.string.error_empty_display_name));
@@ -220,10 +268,13 @@ public class ProfileEditActivity extends AppCompatActivity {
             return;
         }
 
-        if (!isTeacherProfile && (TextUtils.isEmpty(avatarId) || DEFAULT_AVATAR.equals(avatarId))) {
+        // Skip the old "select avatar" dropdown validation for students who have
+        // already saved a real RPM avatar URL — they don't need the legacy dropdown
+        if (!isTeacherProfile && TextUtils.isEmpty(currentAvatarUrl)
+                && (TextUtils.isEmpty(avatarId) || DEFAULT_AVATAR.equals(avatarId))) {
             tilAvatar.setError(getString(R.string.error_empty_avatar));
             Toast.makeText(this, R.string.error_empty_avatar, Toast.LENGTH_SHORT).show();
-            actAvatar.requestFocus();
+            if (actAvatar != null) actAvatar.requestFocus();
             return;
         }
 
@@ -249,6 +300,10 @@ public class ProfileEditActivity extends AppCompatActivity {
         updates.put("department", department);
         if (!isTeacherProfile) {
             updates.put("avatarId", avatarId);
+            // Also persist the RPM GLB URL if the student created one this session
+            if (!TextUtils.isEmpty(currentAvatarUrl)) {
+                updates.put("avatarUrl", currentAvatarUrl);
+            }
         }
 
         UserProfileChangeRequest profileUpdates = new UserProfileChangeRequest.Builder()
@@ -281,6 +336,7 @@ public class ProfileEditActivity extends AppCompatActivity {
         etRegistrationId.setEnabled(!isLoading);
         actDepartment.setEnabled(!isLoading);
         actAvatar.setEnabled(!isLoading);
+        if (btnCustomizeAvatar != null) btnCustomizeAvatar.setEnabled(!isLoading);
     }
 
     private void applyRoleUi() {
@@ -290,6 +346,9 @@ public class ProfileEditActivity extends AppCompatActivity {
         }
         if (tilAvatar != null) {
             tilAvatar.setVisibility(teacherAvatarVisibility);
+        }
+        if (btnCustomizeAvatar != null) {
+            btnCustomizeAvatar.setVisibility(teacherAvatarVisibility);
         }
     }
 
@@ -311,5 +370,31 @@ public class ProfileEditActivity extends AppCompatActivity {
             iconRes = android.R.drawable.ic_menu_manage;
         }
         ivProfileAvatarPlaceholder.setImageResource(iconRes);
+    }
+
+    /**
+     * Load a Ready Player Me avatar render thumbnail into the profile circle.
+     * RPM exposes a convenient PNG render endpoint at the same base URL with
+     * query params for size and scene. Falls back gracefully if loading fails.
+     */
+    private void updateAvatarPreviewFromUrl(String glbUrl) {
+        if (ivProfileAvatarPlaceholder == null || TextUtils.isEmpty(glbUrl)) return;
+
+        // Build the RPM thumbnail URL: replace .glb extension with .png and add params
+        // e.g. https://models.readyplayer.me/abc123.glb
+        //   -> https://models.readyplayer.me/abc123.png?scene=fullbody-portrait-v1&w=512&h=512
+        String thumbnailUrl = glbUrl.replace(".glb", ".png")
+                + "?scene=fullbody-portrait-v1&w=512&h=512";
+
+        // Remove the tint so the actual render colours show through
+        ivProfileAvatarPlaceholder.setColorFilter(null);
+        ivProfileAvatarPlaceholder.setPadding(0, 0, 0, 0);
+
+        Glide.with(this)
+             .load(thumbnailUrl)
+             .transition(DrawableTransitionOptions.withCrossFade())
+             .placeholder(android.R.drawable.sym_def_app_icon)
+             .error(android.R.drawable.ic_menu_gallery)
+             .into(ivProfileAvatarPlaceholder);
     }
 }
