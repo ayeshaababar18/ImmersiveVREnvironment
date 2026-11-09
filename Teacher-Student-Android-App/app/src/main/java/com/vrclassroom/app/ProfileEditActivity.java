@@ -377,16 +377,21 @@ public class ProfileEditActivity extends AppCompatActivity {
      * RPM exposes a convenient PNG render endpoint at the same base URL with
      * query params for size and scene. Falls back gracefully if loading fails.
      */
-    private void updateAvatarPreviewFromUrl(String glbUrl) {
-        if (ivProfileAvatarPlaceholder == null || TextUtils.isEmpty(glbUrl)) return;
+    private void updateAvatarPreviewFromUrl(String avatarPayload) {
+        if (ivProfileAvatarPlaceholder == null || TextUtils.isEmpty(avatarPayload)) return;
 
-        // Build the RPM thumbnail URL: replace .glb extension with .png and add params
-        // e.g. https://models.readyplayer.me/abc123.glb
-        //   -> https://models.readyplayer.me/abc123.png?scene=fullbody-portrait-v1&w=512&h=512
-        String thumbnailUrl = glbUrl.replace(".glb", ".png")
+        if (avatarPayload.startsWith("avatar_config:")) {
+            // Self-contained customized 3D avatar configuration
+            ivProfileAvatarPlaceholder.setColorFilter(null);
+            ivProfileAvatarPlaceholder.setPadding(20, 20, 20, 20);
+            ivProfileAvatarPlaceholder.setImageResource(android.R.drawable.ic_menu_myplaces);
+            return;
+        }
+
+        // Fallback for any HTTP/GLB preview URLs
+        String thumbnailUrl = avatarPayload.replace(".glb", ".png")
                 + "?scene=fullbody-portrait-v1&w=512&h=512";
 
-        // Remove the tint so the actual render colours show through
         ivProfileAvatarPlaceholder.setColorFilter(null);
         ivProfileAvatarPlaceholder.setPadding(0, 0, 0, 0);
 
@@ -394,7 +399,7 @@ public class ProfileEditActivity extends AppCompatActivity {
              .load(thumbnailUrl)
              .transition(DrawableTransitionOptions.withCrossFade())
              .placeholder(android.R.drawable.sym_def_app_icon)
-             .error(android.R.drawable.ic_menu_gallery)
+             .error(android.R.drawable.ic_menu_myplaces)
              .into(ivProfileAvatarPlaceholder);
     }
 }

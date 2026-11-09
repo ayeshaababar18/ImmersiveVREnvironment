@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Avatar Studio</title>
+  <script src="three.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      background: #0b1120;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #preview-container {
+      flex: 1;
+      width: 100%;
+      position: relative;
+      background: radial-gradient(circle at 50% 35%, #1e293b 0%, #0b1120 75%);
+    }
+
+    #preview-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .header-bar {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .header-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: #38bdf8;
+      letter-spacing: 0.5px;
+      text-shadow: 0 2px 10px rgba(56, 189, 248, 0.4);
+    }
+
+    .hint-chip {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    #ui-panel {
+      height: 52%;
+      min-height: 290px;
+      background: #0f172a;
+      border-top: 1px solid #1e293b;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    .tabs-nav {
+      display: flex;
+      overflow-x: auto;
+      background: #090d16;
+      border-bottom: 1px solid #1e293b;
+      scrollbar-width: none;
+    }
+
+    .tabs-nav::-webkit-scrollbar {
+      display: none;
+    }
+
+    .tab-btn {
+      padding: 12px 16px;
+      background: none;
+      border: none;
+      color: #64748b;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+    }
+
+    .tab-btn.active {
+      color: #38bdf8;
+      border-bottom-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.05);
+    }
+
+    .options-content {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    .section-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #64748b;
+      margin-bottom: 12px;
+      font-weight: 700;
+    }
+
+    .swatches-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .swatch-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+      transition: transform 0.15s, border-color 0.15s;
+    }
+
+    .swatch-circle.active {
+      border-color: #38bdf8;
+      transform: scale(1.12);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.6);
+    }
+
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .card-option {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 12px 6px;
+      text-align: center;
+      cursor: pointer;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+
+    .card-option.active {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: #38bdf8;
+      color: #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.3);
+    }
+
+    .footer-actions {
+      padding: 12px 16px;
+      background: #090d16;
+      border-top: 1px solid #1e293b;
+      display: flex;
+      gap: 12px;
+    }
+
+    .btn-action {
+      flex: 1;
+      height: 48px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    .btn-action:active {
+      transform: scale(0.98);
+    }
+
+    .btn-random {
+      background: #1e293b;
+      color: #94a3b8;
+      border: 1px solid #334155;
+      flex: 0 0 70px;
+    }
+
+    .btn-save {
+      background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.4);
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- 3D Live Interactive Viewport -->
+  <div id="preview-container">
+    <div class="header-bar">
+      <div class="header-title">Avatar Studio</div>
+      <div class="hint-chip">Drag to Rotate</div>
+    </div>
+    <canvas id="preview-canvas"></canvas>
+  </div>
+
+  <!-- Customization Panel -->
+  <div id="ui-panel">
+    <nav class="tabs-nav">
+      <button class="tab-btn active" onclick="switchTab('body')">Body</button>
+      <button class="tab-btn" onclick="switchTab('skin')">Skin</button>
+      <button class="tab-btn" onclick="switchTab('hair')">Hair</button>
+      <button class="tab-btn" onclick="switchTab('top')">Top/Shirt</button>
+      <button class="tab-btn" onclick="switchTab('bottom')">Pants</button>
+      <button class="tab-btn" onclick="switchTab('eyes')">Eyes</button>
+      <button class="tab-btn" onclick="switchTab('accessories')">Glasses</button>
+    </nav>
+
+    <div class="options-content" id="tab-content">
+      <!-- Injected dynamically via JS based on active tab -->
+    </div>
+
+    <div class="footer-actions">
+      <button class="btn-action btn-random" onclick="randomizeAvatar()" title="Randomize">🎲</button>
+      <button class="btn-action btn-save" onclick="saveAndExportAvatar()">
+        <span>Done &amp; Save</span> ✨
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // ── 1. Avatar Model State (7-8 Key Attributes) ─────────────────────
+    var avatar = {
+      bodyType: 'standard', // athletic, standard, slender
+      skinColor: '#f1c27d', // 6 presets
+      hairStyle: 'short',   // buzz, short, curly, long, ponytail, slick
+      hairColor: '#2b1b17', // black, brown, blonde, red, silver, blue
+      topStyle: 'tshirt',   // tshirt, hoodie, formal, jacket
+      topColor: '#0284c7',  // 8 colors
+      bottomStyle: 'jeans', // jeans, shorts, slacks
+      bottomColor: '#1e293b',
+      eyeColor: '#4a3728',  // brown, blue, green, amber, dark
+      glasses: 'none'       // none, modern, circular
+    };
+
+    // Palettes
+    var PALETTE_SKIN = ['#ffe0bd', '#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#523419'];
+    var PALETTE_HAIR = ['#111827', '#3b2219', '#78350f', '#d97706', '#f8fafc', '#2563eb'];
+    var PALETTE_CLOTHES = ['#0284c7', '#dc2626', '#16a34a', '#7c3aed', '#d97706', '#475569', '#0f172a', '#ffffff'];
+    var PALETTE_EYES = ['#451a03', '#1e3a8a', '#14532d', '#78350f', '#09090b'];
+
+    // ── 2. Three.js Scene Setup ────────────────────────────────────────
+    var scene, camera, renderer, avatarGroup;
+    var meshes = {};
+    var isDragging = false, prevX = 0;
+
+    function init3D() {
+      var container = document.getElementById('preview-container');
+      var canvas = document.getElementById('preview-canvas');
+
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(38, container.clientWidth / container.clientHeight, 0.1, 100);
+      camera.position.set(0, 1.4, 3.4);
+      camera.lookAt(0, 1.15, 0);
+
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.outputEncoding = THREE.sRGBEncoding;
+
+      // Studio Lighting
+      var ambLight = new THREE.AmbientLight(0xffffff, 0.7);
+      scene.add(ambLight);
+
+      var dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+      dirLight.position.set(2, 4, 3);
+      scene.add(dirLight);
+
+      var rimLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+      rimLight.position.set(-2, 2.5, -2);
+      scene.add(rimLight);
+
+      // Floor Shadow
+      var shadowGeo = new THREE.CircleGeometry(0.55, 32);
+      var shadowMat = new THREE.MeshBasicMaterial({ color: 0x050814, transparent: true, opacity: 0.6 });
+      var shadow = new THREE.Mesh(shadowGeo, shadowMat);
+      shadow.rotation.x = -Math.PI / 2;
+      shadow.position.y = 0.01;
+      scene.add(shadow);
+
+      avatarGroup = new THREE.Group();
+      scene.add(avatarGroup);
+
+      // Touch / Mouse Rotation
+      container.addEventListener('pointerdown', function (e) { isDragging = true; prevX = e.clientX; });
+      window.addEventListener('pointermove', function (e) {
+        if (!isDragging) return;
+        var delta = e.clientX - prevX;
+        avatarGroup.rotation.y += delta * 0.008;
+        prevX = e.clientX;
+      });
+      window.addEventListener('pointerup', function () { isDragging = false; });
+
+      window.addEventListener('resize', onWindowResize);
+
+      buildAvatarModel();
+      animate();
+    }
+
+    function onWindowResize() {
+      var container = document.getElementById('preview-container');
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    }
+
+    // ── 3. Procedural Character Builder ───────────────────────────────
+    function buildAvatarModel() {
+      // Clear existing
+      while (avatarGroup.children.length > 0) {
+        avatarGroup.remove(avatarGroup.children[0]);
+      }
+      meshes = {};
+
+      var skinMat = new THREE.MeshStandardMaterial({ color: avatar.skinColor, roughness: 0.55 });
+      var hairMat = new THREE.MeshStandardMaterial({ color: avatar.hairColor, roughness: 0.7 });
+      var topMat = new THREE.MeshStandardMaterial({ color: avatar.topColor, roughness: 0.65 });
+      var botMat = new THREE.MeshStandardMaterial({ color: avatar.bottomColor, roughness: 0.8 });
+      var eyeMat = new THREE.MeshStandardMaterial({ color: avatar.eyeColor, roughness: 0.2 });
+
+      // Head
+      var headGeo = new THREE.SphereGeometry(0.24, 32, 24);
+      headGeo.scale(1, 1.15, 1);
+      var head = new THREE.Mesh(headGeo, skinMat);
+      head.position.y = 1.70;
+      avatarGroup.add(head);
+      meshes.head = head;
+
+      // Neck
+      var neckGeo = new THREE.CylinderGeometry(0.08, 0.09, 0.12, 16);
+      var neck = new THREE.Mesh(neckGeo, skinMat);
+      neck.position.y = 1.48;
+      avatarGroup.add(neck);
+
+      // Eyes
+      var eyeGeo = new THREE.SphereGeometry(0.032, 16, 16);
+      var eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+      eyeL.position.set(-0.075, 1.72, 0.21);
+      var eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+      eyeR.position.set(0.075, 1.72, 0.21);
+      avatarGroup.add(eyeL);
+      avatarGroup.add(eyeR);
+      meshes.eyes = [eyeL, eyeR];
+
+      // Hair
+      var hairGroup = new THREE.Group();
+      hairGroup.position.set(0, 1.74, 0);
+      buildHair(hairGroup, hairMat);
+      avatarGroup.add(hairGroup);
+      meshes.hair = hairGroup;
+
+      // Torso / Shirt
+      var torsoGeo;
+      if (avatar.topStyle === 'hoodie') {
+        torsoGeo = new THREE.CylinderGeometry(0.24, 0.22, 0.52, 20);
+      } else if (avatar.topStyle === 'formal') {
+        torsoGeo = new THREE.BoxGeometry(0.42, 0.52, 0.26);
+      } else {
+        torsoGeo = new THREE.CylinderGeometry(0.21, 0.19, 0.48, 20);
+      }
+      var torso = new THREE.Mesh(torsoGeo, topMat);
+      torso.position.y = 1.18;
+      avatarGroup.add(torso);
+      meshes.torso = torso;
+
+      // Arms
+      var armGeo = new THREE.CylinderGeometry(0.065, 0.055, 0.48, 16);
+      var armL = new THREE.Mesh(armGeo, topMat);
+      armL.position.set(-0.29, 1.16, 0);
+      armL.rotation.z = THREE.MathUtils.degToRad(10);
+      var armR = new THREE.Mesh(armGeo, topMat);
+      armR.position.set(0.29, 1.16, 0);
+      armR.rotation.z = THREE.MathUtils.degToRad(-10);
+      avatarGroup.add(armL);
+      avatarGroup.add(armR);
+
+      // Hands
+      var handGeo = new THREE.SphereGeometry(0.055, 16, 16);
+      var handL = new THREE.Mesh(handGeo, skinMat);
+      handL.position.set(-0.33, 0.88, 0);
+      var handR = new THREE.Mesh(handGeo, skinMat);
+      handR.position.set(0.33, 0.88, 0);
+      avatarGroup.add(handL);
+      avatarGroup.add(handR);
+
+      // Legs / Pants
+      var legGeo = new THREE.CylinderGeometry(0.08, 0.07, 0.68, 16);
+      var legL = new THREE.Mesh(legGeo, botMat);
+      legL.position.set(-0.11, 0.58, 0);
+      var legR = new THREE.Mesh(legGeo, botMat);
+      legR.position.set(0.11, 0.58, 0);
+      avatarGroup.add(legL);
+      avatarGroup.add(legR);
+      meshes.legs = [legL, legR];
+
+      // Shoes
+      var shoeMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 });
+      var shoeGeo = new THREE.BoxGeometry(0.12, 0.08, 0.22);
+      var shoeL = new THREE.Mesh(shoeGeo, shoeMat);
+      shoeL.position.set(-0.11, 0.24, 0.04);
+      var shoeR = new THREE.Mesh(shoeGeo, shoeMat);
+      shoeR.position.set(0.11, 0.24, 0.04);
+      avatarGroup.add(shoeL);
+      avatarGroup.add(shoeR);
+
+      // Glasses
+      if (avatar.glasses !== 'none') {
+        buildGlasses(avatarGroup);
+      }
+    }
+
+    function buildHair(parent, mat) {
+      if (avatar.hairStyle === 'buzz') {
+        var buzz = new THREE.Mesh(new THREE.SphereGeometry(0.25, 24, 20), mat);
+        buzz.position.y = 0.02;
+        parent.add(buzz);
+      } else if (avatar.hairStyle === 'curly') {
+        for (var i = 0; i < 9; i++) {
+          var puff = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 12), mat);
+          var ang = (i / 9) * Math.PI * 2;
+          puff.position.set(Math.cos(ang) * 0.17, 0.08, Math.sin(ang) * 0.17);
+          parent.add(puff);
+        }
+        parent.add(new THREE.Mesh(new THREE.SphereGeometry(0.25, 18, 18), mat));
+      } else if (avatar.hairStyle === 'long') {
+        var cap = new THREE.Mesh(new THREE.SphereGeometry(0.255, 24, 20), mat);
+        parent.add(cap);
+        var strandL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.42, 12), mat);
+        strandL.position.set(-0.19, -0.15, 0.04);
+        var strandR = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.42, 12), mat);
+        strandR.position.set(0.19, -0.15, 0.04);
+        parent.add(strandL);
+        parent.add(strandR);
+      } else if (avatar.hairStyle === 'ponytail') {
+        parent.add(new THREE.Mesh(new THREE.SphereGeometry(0.25, 24, 20), mat));
+        var tail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.03, 0.32, 12), mat);
+        tail.position.set(0, -0.05, -0.26);
+        tail.rotation.x = -Math.PI / 4;
+        parent.add(tail);
+      } else {
+        // Standard short
+        var cap = new THREE.Mesh(new THREE.SphereGeometry(0.255, 24, 20), mat);
+        cap.position.y = 0.03;
+        parent.add(cap);
+        var bang = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.08), mat);
+        bang.position.set(0, 0.10, 0.22);
+        parent.add(bang);
+      }
+    }
+
+    function buildGlasses(parent) {
+      var frameMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.2 });
+      var glassGroup = new THREE.Group();
+      glassGroup.position.set(0, 1.72, 0.23);
+
+      var rimGeo = (avatar.glasses === 'circular')
+        ? new THREE.TorusGeometry(0.045, 0.007, 8, 20)
+        : new THREE.BoxGeometry(0.09, 0.065, 0.01);
+
+      var leftRim = new THREE.Mesh(rimGeo, frameMat);
+      leftRim.position.x = -0.075;
+      var rightRim = new THREE.Mesh(rimGeo, frameMat);
+      rightRim.position.x = 0.075;
+
+      var bridge = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.008, 0.01), frameMat);
+
+      glassGroup.add(leftRim);
+      glassGroup.add(rightRim);
+      glassGroup.add(bridge);
+      parent.add(glassGroup);
+    }
+
+    var clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      var t = clock.getElapsedTime();
+      // Gentle idle breathing sway
+      if (avatarGroup) {
+        avatarGroup.position.y = Math.sin(t * 1.8) * 0.015;
+      }
+      renderer.render(scene, camera);
+    }
+
+    // ── 4. UI Tabs Controller ─────────────────────────────────────────
+    var currentTab = 'skin';
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(function (b) {
+        b.classList.toggle('active', b.innerText.toLowerCase().includes(tab.toLowerCase()));
+      });
+      renderTabContent();
+    }
+
+    function renderTabContent() {
+      var content = document.getElementById('tab-content');
+      var html = '';
+
+      if (currentTab === 'body') {
+        html += '<div class="section-label">Body Build</div>';
+        html += '<div class="cards-grid">';
+        ['Standard', 'Athletic', 'Slender'].forEach(function (type) {
+          var val = type.toLowerCase();
+          html += '<div class="card-option ' + (avatar.bodyType === val ? 'active' : '') + '" onclick="setOption(\'bodyType\',\'' + val + '\')">' + type + '</div>';
+        });
+        html += '</div>';
+      } else if (currentTab === 'skin') {
+        html += '<div class="section-label">Skin Tone</div><div class="swatches-grid">';
+        PALETTE_SKIN.forEach(function (color) {
+          html += '<div class="swatch-circle ' + (avatar.skinColor === color ? 'active' : '') + '" style="background:' + color + '" onclick="setOption(\'skinColor\',\'' + color + '\')"></div>';
+        });
+        html += '</div>';
+      } else if (currentTab === 'hair') {
+        html += '<div class="section-label">Hair Style</div><div class="cards-grid">';
+        ['Short', 'Buzz', 'Curly', 'Long', 'Ponytail'].forEach(function (st) {
+          var val = st.toLowerCase();
+          html += '<div class="card-option ' + (avatar.hairStyle === val ? 'active' : '') + '" onclick="setOption(\'hairStyle\',\'' + val + '\')">' + st + '</div>';
+        });
+        html += '</div>';
+        html += '<div class="section-label">Hair Color</div><div class="swatches-grid">';
+        PALETTE_HAIR.forEach(function (color) {
+          html += '<div class="swatch-circle ' + (avatar.hairColor === color ? 'active' : '') + '" style="background:' + color + '" onclick="setOption(\'hairColor\',\'' + color + '\')"></div>';
+        });
+        html += '</div>';
+      } else if (currentTab === 'top') {
+        html += '<div class="section-label">Shirt Style</div><div class="cards-grid">';
+        ['TShirt', 'Hoodie', 'Formal'].forEach(function (top) {
+          var val = top.toLowerCase();
+          html += '<div class="card-option ' + (avatar.topStyle === val ? 'active' : '') + '" onclick="setOption(\'topStyle\',\'' + val + '\')">' + top + '</div>';
+        });
+        html += '</div>';
+        html += '<div class="section-label">Top Color</div><div class="swatches-grid">';
+        PALETTE_CLOTHES.forEach(function (color) {
+          html += '<div class="swatch-circle ' + (avatar.topColor === color ? 'active' : '') + '" style="background:' + color + '" onclick="setOption(\'topColor\',\'' + color + '\')"></div>';
+        });
+        html += '</div>';
+      } else if (currentTab === 'bottom') {
+        html += '<div class="section-label">Pants Color</div><div class="swatches-grid">';
+        PALETTE_CLOTHES.forEach(function (color) {
+          html += '<div class="swatch-circle ' + (avatar.bottomColor === color ? 'active' : '') + '" style="background:' + color + '" onclick="setOption(\'bottomColor\',\'' + color + '\')"></div>';
+        });
+        html += '</div>';
+      } else if (currentTab === 'eyes') {
+        html += '<div class="section-label">Eye Color</div><div class="swatches-grid">';
+        PALETTE_EYES.forEach(function (color) {
+          html += '<div class="swatch-circle ' + (avatar.eyeColor === color ? 'active' : '') + '" style="background:' + color + '" onclick="setOption(\'eyeColor\',\'' + color + '\')"></div>';
+        });
+        html += '</div>';
+      } else if (currentTab === 'accessories') {
+        html += '<div class="section-label">Eyewear</div><div class="cards-grid">';
+        ['None', 'Modern', 'Circular'].forEach(function (opt) {
+          var val = opt.toLowerCase();
+          html += '<div class="card-option ' + (avatar.glasses === val ? 'active' : '') + '" onclick="setOption(\'glasses\',\'' + val + '\')">' + opt + '</div>';
+        });
+        html += '</div>';
+      }
+
+      content.innerHTML = html;
+    }
+
+    function setOption(key, val) {
+      avatar[key] = val;
+      buildAvatarModel();
+      renderTabContent();
+    }
+
+    function randomizeAvatar() {
+      avatar.skinColor = PALETTE_SKIN[Math.floor(Math.random() * PALETTE_SKIN.length)];
+      avatar.hairStyle = ['short', 'buzz', 'curly', 'long', 'ponytail'][Math.floor(Math.random() * 5)];
+      avatar.hairColor = PALETTE_HAIR[Math.floor(Math.random() * PALETTE_HAIR.length)];
+      avatar.topStyle = ['tshirt', 'hoodie', 'formal'][Math.floor(Math.random() * 3)];
+      avatar.topColor = PALETTE_CLOTHES[Math.floor(Math.random() * PALETTE_CLOTHES.length)];
+      avatar.bottomColor = PALETTE_CLOTHES[Math.floor(Math.random() * PALETTE_CLOTHES.length)];
+      avatar.eyeColor = PALETTE_EYES[Math.floor(Math.random() * PALETTE_EYES.length)];
+      avatar.glasses = ['none', 'modern', 'circular'][Math.floor(Math.random() * 3)];
+
+      buildAvatarModel();
+      renderTabContent();
+    }
+
+    // ── 5. Save & Export to Android & Firebase ────────────────────────
+    function saveAndExportAvatar() {
+      var jsonPayload = JSON.stringify(avatar);
+      console.log('[AVATAR-STUDIO] Exporting configuration:', jsonPayload);
+
+      // Call Android JavascriptInterface bridge if available
+      if (window.RpmBridge && window.RpmBridge.onAvatarExported) {
+        window.RpmBridge.onAvatarExported("avatar_config:" + jsonPayload);
+      } else {
+        alert("Avatar saved locally! Configuration:\n" + jsonPayload);
+      }
+    }
+
+    // Init
+    window.addEventListener('DOMContentLoaded', function () {
+      init3D();
+      renderTabContent();
+    });
+  </script>
+</body>
+
+</html>
