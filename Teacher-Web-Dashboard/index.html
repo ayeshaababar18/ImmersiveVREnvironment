@@ -2040,6 +2040,43 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
         let sessionStartTimestamp = null;
         let liveParticipantsMap = {};
 
+        // <session-liveness>
+        // Keep in sync with SessionLiveness.java (Android). A session is "stale" when its teacher
+        // client has not written a heartbeat (lastActiveAt) for longer than STALE_MS.
+        const SESSION_LIVENESS = { HEARTBEAT_MS: 30000, STALE_MS: 180000, SWEEP_MS: 60000 };
+
+        function isLiveStatus(status) {
+            const s = String(status || '').trim().toLowerCase();
+            return s === 'live' || s === 'in_session' || s === 'active';
+        }
+
+        function isSessionRunning(session) {
+            const s = String((session && session.status) || '').trim().toLowerCase();
+            return s === 'active' || s === 'waiting' || s === 'live' || s === 'in_session';
+        }
+
+        function sessionLastActive(session) {
+            if (!session) return 0;
+            return Math.max(0,
+                Number(session.lastActiveAt) || 0,
+                Number(session.updatedAt) || 0,
+                Number(session.startedAt) || 0,
+                Number(session.createdAt) || 0);
+        }
+
+        function isSessionStale(session, now) {
+            const last = sessionLastActive(session);
+            return last > 0 && (now - last) > SESSION_LIVENESS.STALE_MS;
+        }
+        // </session-liveness>
+
+        let classesQueryRef = null;
+        let classesQueryHandler = null;
+        let staleSweepTimer = null;
+        let sessionHeartbeatTimer = null;
+        let sessionHeartbeatCode = null;
+        const endingStale = {};
+
         // Toast Notifications
         function showToast(message, type = 'info') {
             const container = document.getElementById('toast-container');
@@ -2500,8 +2537,11 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
 
         function loadTeacherClasses() {
             if (!currentAuthUser) return;
-            db.ref('classes').orderByChild('teacherId').equalTo(currentAuthUser.uid)
-                .on('value', snap => {
+            // Re-registering (Refresh button, re-login) must not stack listeners.
+            if (classesQueryRef && classesQueryHandler) classesQueryRef.off('value', classesQueryHandler);
+            classesQueryRef = db.ref('classes').orderByChild('teacherId').equalTo(currentAuthUser.uid);
+            classesQueryRef
+                .on('value', classesQueryHandler = snap => {
                     teacherClasses = {};
                     let totalStudentsCount = 0;
                     let activeCount = 0;
@@ -2525,7 +2565,7 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                         const data = child.val();
                         teacherClasses[classId] = data;
 
-                        const isLive = data.status === 'live';
+                        const isLive = isLiveStatus(data.status);
                         if (isLive) activeCount++;
 
                         const students = data.enrolledStudents || {};
@@ -2584,7 +2624,92 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                     populateRosterClassDropdown();
                     populateAnnouncementClassDropdown();
                     populateLiveClassDropdown();
+                    sweepStaleSessions();
                 });
+            if (!staleSweepTimer) {
+                staleSweepTimer = setInterval(sweepStaleSessions, SESSION_LIVENESS.SWEEP_MS);
+            }
+        }
+
+        // Closes live classes whose session is missing, already ended, or has no recent heartbeat,
+        // so a class that was never ended does not stay "LIVE" forever.
+        function sweepStaleSessions() {
+            if (!currentAuthUser) return;
+            Object.keys(teacherClasses).forEach(classId => {
+                const c = teacherClasses[classId];
+                if (!c || !isLiveStatus(c.status) || classId === activeLiveClassId) return;
+                const code = c.activeSessionCode;
+                if (!code) {
+                    endStaleSession(classId, null, false);
+                    return;
+                }
+                db.ref('sessions/' + code).once('value').then(snap => {
+                    const session = snap.val();
+                    if (!session || !isSessionRunning(session) || isSessionStale(session, Date.now())) {
+                        endStaleSession(classId, code, !!session);
+                    }
+                }).catch(err => console.warn('Stale session check failed:', err));
+            });
+        }
+
+        function endStaleSession(classId, code, sessionExists) {
+            const key = (classId || '') + '|' + (code || '');
+            if (endingStale[key]) return;
+            endingStale[key] = true;
+
+            const classPaths = {};
+            if (classId) {
+                classPaths[`classes/${classId}/status`] = 'idle';
+                classPaths[`classes/${classId}/activeSessionCode`] = null;
+            }
+            const updates = Object.assign({}, classPaths);
+            // Session paths only when the session exists: writing under a missing session is
+            // rejected by the rules and would reject the whole update.
+            if (sessionExists && code) {
+                updates[`sessions/${code}/status`] = 'closed';
+                updates[`sessions/${code}/closedAt`] = Date.now();
+                updates[`sessions/${code}/updatedAt`] = Date.now();
+                updates[`sessions/${code}/endReason`] = 'stale_timeout';
+            }
+            if (!Object.keys(updates).length) {
+                delete endingStale[key];
+                return;
+            }
+            db.ref().update(updates)
+                .catch(err => {
+                    if (!sessionExists || !Object.keys(classPaths).length) throw err;
+                    return db.ref().update(classPaths); // free the class even if the session write fails
+                })
+                .catch(err => console.warn('Could not close stale session:', err))
+                .then(() => { delete endingStale[key]; });
+        }
+
+        // Teacher heartbeat: keeps sessions/{code}/lastActiveAt fresh while this page runs the class.
+        function startSessionHeartbeat(code) {
+            stopSessionHeartbeat();
+            if (!code) return;
+            sessionHeartbeatCode = code;
+            const sessionRef = db.ref('sessions/' + code);
+            const beat = () => sessionRef.update({
+                lastActiveAt: firebase.database.ServerValue.TIMESTAMP,
+                teacherDisconnectedAt: null
+            }).catch(err => console.warn('Heartbeat failed:', err));
+            // Records an abrupt connection loss for diagnostics only; the staleness timeout ends the class.
+            sessionRef.child('teacherDisconnectedAt').onDisconnect().set(firebase.database.ServerValue.TIMESTAMP);
+            beat();
+            sessionHeartbeatTimer = setInterval(beat, SESSION_LIVENESS.HEARTBEAT_MS);
+        }
+
+        function stopSessionHeartbeat(code) {
+            if (code && sessionHeartbeatCode && code !== sessionHeartbeatCode) return;
+            if (sessionHeartbeatTimer) {
+                clearInterval(sessionHeartbeatTimer);
+                sessionHeartbeatTimer = null;
+            }
+            if (sessionHeartbeatCode) {
+                try { db.ref('sessions/' + sessionHeartbeatCode + '/teacherDisconnectedAt').onDisconnect().cancel(); } catch (e) {}
+                sessionHeartbeatCode = null;
+            }
         }
 
         function openCreateClassModal() {
@@ -2612,12 +2737,24 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                 createdAt: firebase.database.ServerValue.TIMESTAMP
             };
 
-            classRef.set(classData)
+            const updates = {};
+            updates['classes/' + classId] = classData;
+            updates['users/' + currentAuthUser.uid + '/classes/' + classId] = true;
+
+            db.ref().update(updates)
                 .then(() => {
                     closeModal('modal-create-class');
                     showToast(`Class "${name}" created with Room Code: ${roomCode}`, 'success');
                 })
-                .catch(err => showToast('Failed to create class: ' + err.message, 'error'));
+                .catch(err => {
+                    console.error("Multi-path update error, falling back to classRef.set:", err);
+                    return classRef.set(classData)
+                        .then(() => {
+                            closeModal('modal-create-class');
+                            showToast(`Class "${name}" created with Room Code: ${roomCode}`, 'success');
+                        })
+                        .catch(fallbackErr => showToast('Failed to create class: ' + fallbackErr.message, 'error'));
+                });
         }
 
         function openEditClassModal(classId) {
@@ -2669,9 +2806,26 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             if (currentVal && teacherClasses[currentVal]) select.value = currentVal;
         }
 
+        // Roster listeners and render token: every (re)selection tears down the previous listeners so
+        // rows are not multiplied, and a stale async profile lookup can never append to a newer render.
+        let rosterListeners = [];
+        let rosterRenderToken = 0;
+
+        function clearRosterListeners() {
+            rosterListeners.forEach(l => l.ref.off('value', l.handler));
+            rosterListeners = [];
+        }
+
+        function listenRoster(ref, handler) {
+            rosterListeners.push({ ref: ref, handler: handler });
+            ref.on('value', handler);
+        }
+
         function onRosterClassChanged() {
             const classId = document.getElementById('roster-class-selector').value;
             const tbody = document.getElementById('roster-table-body');
+            clearRosterListeners();
+            rosterRenderToken++;
             tbody.innerHTML = '';
 
             if (!classId) {
@@ -2679,80 +2833,117 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                 return;
             }
 
-            db.ref('classes/' + classId).on('value', classSnap => {
-                const classData = classSnap.val() || {};
-                const enrolledSnap = classSnap.child('enrolledStudents');
-                const activeSessionCode = classData.activeSessionCode || (teacherClasses[classId] && teacherClasses[classId].activeSessionCode);
+            let enrolledSnap = null;
+            let sessionParticipants = {};
+            let attendanceRecords = {};
+            let rosterSessionCode = null;
 
-                tbody.innerHTML = '';
-                if (!enrolledSnap.exists()) {
+            function renderRosterRows() {
+                const token = ++rosterRenderToken;
+                if (!enrolledSnap || !enrolledSnap.exists()) {
                     tbody.innerHTML = '<tr><td colspan="4" class="table-empty">No students enrolled yet in this class. Click "+ Enroll Student by Email" to add one!</td></tr>';
                     return;
                 }
 
-                let sessionParticipants = {};
-                let attendanceRecords = {};
+                // One entry per student uid, however many times the render is triggered.
+                const students = new Map();
+                enrolledSnap.forEach(child => {
+                    if (!students.has(child.key)) {
+                        const v = child.val();
+                        students.set(child.key, (v && typeof v === 'object') ? v : {});
+                    }
+                });
+                const uids = Array.from(students.keys());
 
-                function renderRosterRows() {
-                    tbody.innerHTML = '';
+                Promise.all(uids.map(uid => db.ref('users/' + uid).once('value'))).then(userSnaps => {
+                    if (token !== rosterRenderToken) return; // a newer render started; drop this one
                     const now = Date.now();
-                    enrolledSnap.forEach(child => {
-                        const studentUid = child.key;
-                        db.ref('users/' + studentUid).once('value', userSnap => {
-                            const userData = userSnap.val() || {};
-                            const name = userData.fullName || userData.displayName || child.val().name || "Enrolled Student";
-                            const email = userData.email || child.val().email || "N/A";
+                    const seenEmails = new Set();
+                    tbody.innerHTML = '';
+                    userSnaps.forEach((userSnap, i) => {
+                        const studentUid = uids[i];
+                        const enrolled = students.get(studentUid);
+                        const userData = userSnap.val() || {};
+                        const name = userData.fullName || userData.displayName || enrolled.name || "Enrolled Student";
+                        const email = userData.email || enrolled.email || "N/A";
 
-                            // Determine presence status: Active / Left + time
-                            let statusBadge = '';
-                            const p = sessionParticipants[studentUid] || attendanceRecords[studentUid];
+                        // Display-only dedupe: never list the same email twice (nothing is deleted).
+                        if (email !== "N/A") {
+                            const emailKey = String(email).trim().toLowerCase();
+                            if (seenEmails.has(emailKey)) return;
+                            seenEmails.add(emailKey);
+                        }
 
-                            if (p) {
-                                const lastSeen = p.lastSeen || p.lastSeenAt || p.joinedAt || 0;
-                                const isActive = (p.status === 'active' && !p.leftAt && (now - lastSeen < 45000));
-                                if (isActive) {
-                                    statusBadge = `<span class="status-badge" style="background:var(--success-light); color:#34d399; font-weight:600;">Active</span>`;
-                                } else {
-                                    const leftTime = p.leftAt ? new Date(p.leftAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
-                                    statusBadge = `<span class="status-badge" style="background:rgba(239, 68, 68, 0.15); color:#fca5a5; font-weight:600;">Left ${leftTime}</span>`;
-                                }
+                        // Determine presence status: Active / Left + time
+                        let statusBadge = '';
+                        const p = sessionParticipants[studentUid] || attendanceRecords[studentUid];
+
+                        if (p) {
+                            const lastSeen = p.lastSeen || p.lastSeenAt || p.joinedAt || 0;
+                            const isActive = (p.status === 'active' && !p.leftAt && (now - lastSeen < 45000));
+                            if (isActive) {
+                                statusBadge = `<span class="status-badge" style="background:var(--success-light); color:#34d399; font-weight:600;">Active</span>`;
                             } else {
-                                statusBadge = `<span class="status-badge" style="background:rgba(255, 255, 255, 0.08); color:var(--text-muted);">Left (Offline)</span>`;
+                                const leftTime = p.leftAt ? new Date(p.leftAt).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '';
+                                statusBadge = `<span class="status-badge" style="background:rgba(239, 68, 68, 0.15); color:#fca5a5; font-weight:600;">Left ${leftTime}</span>`;
                             }
+                        } else {
+                            statusBadge = `<span class="status-badge" style="background:rgba(255, 255, 255, 0.08); color:var(--text-muted);">Left (Offline)</span>`;
+                        }
 
-                            const row = document.createElement('tr');
-                            row.innerHTML = `
-                                <td>
-                                    <div style="display:flex; align-items:center; gap:10px;">
-                                        <div class="stu-avatar">${name.charAt(0).toUpperCase()}</div>
-                                        <strong style="font-size:14px;">${name}</strong>
-                                    </div>
-                                </td>
-                                <td style="color:var(--text-secondary);">${email}</td>
-                                <td>${statusBadge}</td>
-                                <td>
-                                    <button class="btn btn-danger btn-sm" onclick="removeStudentFromRoster('${classId}', '${studentUid}', '${name}')">
-                                        Remove
-                                    </button>
-                                </td>
-                            `;
-                            tbody.appendChild(row);
-                        });
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td>
+                                <div style="display:flex; align-items:center; gap:10px;">
+                                    <div class="stu-avatar">${escapeHtml(name).charAt(0).toUpperCase()}</div>
+                                    <strong style="font-size:14px;">${escapeHtml(name)}</strong>
+                                </div>
+                            </td>
+                            <td style="color:var(--text-secondary);">${escapeHtml(email)}</td>
+                            <td>${statusBadge}</td>
+                            <td>
+                                <button class="btn btn-danger btn-sm" onclick="removeStudentFromRoster('${classId}', '${studentUid}', '${name}')">
+                                    Remove
+                                </button>
+                            </td>
+                        `;
+                        tbody.appendChild(row);
                     });
-                }
+                }).catch(err => console.error('Roster render failed:', err));
+            }
 
-                if (activeSessionCode) {
-                    db.ref('sessions/' + activeSessionCode + '/participants').on('value', pSnap => {
-                        sessionParticipants = pSnap.val() || {};
-                        renderRosterRows();
+            listenRoster(db.ref('classes/' + classId), classSnap => {
+                const classData = classSnap.val() || {};
+                enrolledSnap = classSnap.child('enrolledStudents');
+                const activeSessionCode = classData.activeSessionCode || (teacherClasses[classId] && teacherClasses[classId].activeSessionCode) || null;
+
+                // Only (re)attach the session listeners when the active session actually changed.
+                if (activeSessionCode !== rosterSessionCode) {
+                    rosterListeners = rosterListeners.filter(l => {
+                        if (l.session) { l.ref.off('value', l.handler); return false; }
+                        return true;
                     });
-                    db.ref('attendance/' + activeSessionCode).on('value', aSnap => {
-                        attendanceRecords = aSnap.val() || {};
-                        renderRosterRows();
-                    });
-                } else {
-                    renderRosterRows();
+                    rosterSessionCode = activeSessionCode;
+                    sessionParticipants = {};
+                    attendanceRecords = {};
+                    if (activeSessionCode) {
+                        const pRef = db.ref('sessions/' + activeSessionCode + '/participants');
+                        const pHandler = pSnap => {
+                            sessionParticipants = pSnap.val() || {};
+                            renderRosterRows();
+                        };
+                        listenRoster(pRef, pHandler);
+                        rosterListeners[rosterListeners.length - 1].session = true;
+                        const aRef = db.ref('attendance/' + activeSessionCode);
+                        const aHandler = aSnap => {
+                            attendanceRecords = aSnap.val() || {};
+                            renderRosterRows();
+                        };
+                        listenRoster(aRef, aHandler);
+                        rosterListeners[rosterListeners.length - 1].session = true;
+                    }
                 }
+                renderRosterRows();
             });
         }
 
@@ -2772,8 +2963,11 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             openModal('modal-enroll-student');
         }
 
+        let enrollInFlight = false;
+
         function submitEnrollStudent(e) {
             e.preventDefault();
+            if (enrollInFlight) return;
             const classId = document.getElementById('enroll-modal-class-select').value;
             const email = document.getElementById('enroll-student-email').value.trim();
 
@@ -2787,34 +2981,64 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                 return;
             }
 
-            db.ref('users').orderByChild('email').equalTo(email).once('value', snap => {
+            // Disable the submit button while the request runs so a double click cannot enroll twice.
+            const submitBtn = e.target && e.target.querySelector ? e.target.querySelector('button[type="submit"]') : null;
+            const submitLabel = submitBtn ? submitBtn.textContent : '';
+            enrollInFlight = true;
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Enrolling...';
+            }
+            const finish = () => {
+                enrollInFlight = false;
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = submitLabel;
+                }
+            };
+
+            db.ref('users').orderByChild('email').equalTo(email).once('value').then(snap => {
                 if (!snap.exists()) {
                     showToast(`No student account found with email "${email}"`, 'error');
                     return;
                 }
 
+                // Deterministic choice: the first matching account whose role is student.
                 let studentUid = null;
                 let studentData = null;
                 snap.forEach(c => {
-                    studentUid = c.key;
-                    studentData = c.val();
+                    const v = c.val() || {};
+                    if (!studentUid && String(v.role || '').trim().toLowerCase() === 'student') {
+                        studentUid = c.key;
+                        studentData = v;
+                    }
                 });
+                if (!studentUid) {
+                    showToast('This user is not a student', 'error');
+                    return;
+                }
 
-                const updates = {};
-                updates[`classes/${classId}/enrolledStudents/${studentUid}`] = {
-                    email: email,
-                    name: studentData.fullName || studentData.displayName || "Student",
-                    enrolledAt: firebase.database.ServerValue.TIMESTAMP
-                };
-                updates[`enrollments/${studentUid}/${classId}`] = true;
-
-                db.ref().update(updates)
-                    .then(() => {
-                        closeModal('modal-enroll-student');
-                        showToast(`Enrolled "${studentData.displayName || email}" to class!`, 'success');
+                // The record key is the student uid and the transaction only creates it when absent,
+                // so repeated or concurrent enrollments leave exactly one record (original enrolledAt kept).
+                const studentName = studentData.fullName || studentData.displayName || "Student";
+                return db.ref(`classes/${classId}/enrolledStudents/${studentUid}`)
+                    .transaction(current => current ? undefined : {
+                        email: email,
+                        name: studentName,
+                        enrolledAt: Date.now()
                     })
-                    .catch(err => showToast('Enrollment failed: ' + err.message, 'error'));
-            });
+                    .then(result => {
+                        // Always (re)write the student's own index so a missing entry heals itself.
+                        return db.ref(`enrollments/${studentUid}/${classId}`).set(true).then(() => {
+                            closeModal('modal-enroll-student');
+                            if (result.committed) {
+                                showToast(`Enrolled "${studentData.displayName || email}" to class!`, 'success');
+                            } else {
+                                showToast(`"${studentData.displayName || email}" is already enrolled in this class`, 'info');
+                            }
+                        });
+                    });
+            }).catch(err => showToast('Enrollment failed: ' + err.message, 'error')).then(finish);
         }
 
         function removeStudentFromRoster(classId, studentUid, studentName) {
@@ -2886,6 +3110,14 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             updates[`sessions/${roomCode}/teacherName`] = currentUserProfile.displayName;
             updates[`sessions/${roomCode}/status`] = 'active';
             updates[`sessions/${roomCode}/startedAt`] = firebase.database.ServerValue.TIMESTAMP;
+            // The rules and issueAgoraToken identify the session owner by teacherId.
+            updates[`sessions/${roomCode}/teacherId`] = currentAuthUser.uid;
+            updates[`sessions/${roomCode}/lastActiveAt`] = firebase.database.ServerValue.TIMESTAMP;
+            updates[`sessions/${roomCode}/updatedAt`] = firebase.database.ServerValue.TIMESTAMP;
+            // The room code is reused across sessions of a class; clear the previous end markers.
+            updates[`sessions/${roomCode}/endReason`] = null;
+            updates[`sessions/${roomCode}/closedAt`] = null;
+            updates[`sessions/${roomCode}/endedAt`] = null;
 
             db.ref().update(updates)
                 .then(() => {
@@ -2930,6 +3162,9 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
 
             // Init Whiteboard
             initWhiteboard(roomCode);
+
+            // The Android app writes the heartbeat natively; only the browser does it here.
+            if (!window.AndroidBridge) startSessionHeartbeat(roomCode);
         }
 
         function initJitsiMeetScreen(code) {
@@ -3226,6 +3461,7 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                         clearInterval(liveParticipantsPollInterval);
                         liveParticipantsPollInterval = null;
                     }
+                    stopSessionHeartbeat(roomCode);
 
                     activeLiveClassId = null;
                     activeLiveRoomCode = null;
@@ -3654,7 +3890,7 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
         function listenForActiveSessions() {
             db.ref('classes').orderByChild('teacherId').equalTo(currentAuthUser.uid).on('child_changed', snap => {
                 const data = snap.val();
-                if (data && data.status === 'live' && !activeLiveRoomCode) {
+                if (data && isLiveStatus(data.status) && !activeLiveRoomCode) {
                     document.getElementById('nav-live-badge').style.display = 'inline-block';
                 }
             });

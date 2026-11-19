@@ -85,7 +85,8 @@ public class JoinSessionActivity extends AppCompatActivity {
                 }
 
                 String status = snapshot.child("status").getValue(String.class);
-                if (!isSessionActive(status)) {
+                if (!isSessionActive(status)
+                        || SessionLiveness.isStale(snapshot, System.currentTimeMillis())) {
                     Toast.makeText(JoinSessionActivity.this, R.string.error_room_expired, Toast.LENGTH_SHORT).show();
                     return;
                 }

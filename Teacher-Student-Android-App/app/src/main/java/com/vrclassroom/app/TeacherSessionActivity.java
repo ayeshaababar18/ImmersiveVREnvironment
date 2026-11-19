@@ -2,6 +2,8 @@ package com.vrclassroom.app;
 
 import android.annotation.SuppressLint;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
@@ -26,6 +28,7 @@ import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
 import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
+import com.google.firebase.database.ServerValue;
 import com.google.firebase.database.ValueEventListener;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -38,6 +41,21 @@ public class TeacherSessionActivity extends AppCompatActivity {
     private String roomCode;
     private FirebaseAuth mAuth;
     private DatabaseReference mDatabase;
+
+    // Heartbeat: while this screen is open the teacher client keeps sessions/{roomCode}/lastActiveAt
+    // fresh. Students and other teacher clients treat a session without a recent heartbeat as stale.
+    private final Handler heartbeatHandler = new Handler(Looper.getMainLooper());
+    private final Runnable heartbeatRunnable = new Runnable() {
+        @Override
+        public void run() {
+            sendHeartbeat();
+            heartbeatHandler.postDelayed(this, SessionLiveness.HEARTBEAT_INTERVAL_MS);
+        }
+    };
+    private DatabaseReference statusRef;
+    private ValueEventListener statusListener;
+    private boolean heartbeatRunning = false;
+    private boolean staleToastShown = false;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -55,8 +73,80 @@ public class TeacherSessionActivity extends AppCompatActivity {
         } else {
             setupWebView();
         }
+        watchSessionStatus();
     }
-    
+
+    /**
+     * Starts the heartbeat while the session is active and stops it as soon as the session is
+     * closed (by this screen, the web console, or the stale-session cleanup), so a closed session
+     * is never written to again.
+     */
+    private void watchSessionStatus() {
+        if (roomCode == null || roomCode.isEmpty()) return;
+        statusRef = mDatabase.child("sessions").child(roomCode);
+        statusListener = new ValueEventListener() {
+            @Override
+            public void onDataChange(DataSnapshot snapshot) {
+                String status = snapshot.child("status").getValue(String.class);
+                if (SessionLiveness.isActiveStatus(status)) {
+                    startSessionHeartbeat();
+                    return;
+                }
+                stopSessionHeartbeat();
+                String reason = snapshot.child("endReason").getValue(String.class);
+                if (SessionLiveness.END_REASON_STALE.equals(reason) && !staleToastShown) {
+                    staleToastShown = true;
+                    Toast.makeText(TeacherSessionActivity.this,
+                            R.string.session_closed_inactivity, Toast.LENGTH_LONG).show();
+                }
+            }
+
+            @Override
+            public void onCancelled(DatabaseError error) {}
+        };
+        statusRef.addValueEventListener(statusListener);
+    }
+
+    private void startSessionHeartbeat() {
+        if (heartbeatRunning) return;
+        heartbeatRunning = true;
+        heartbeatHandler.removeCallbacks(heartbeatRunnable);
+        heartbeatHandler.post(heartbeatRunnable); // beats now, then every HEARTBEAT_INTERVAL_MS
+    }
+
+    private void stopSessionHeartbeat() {
+        heartbeatRunning = false;
+        heartbeatHandler.removeCallbacks(heartbeatRunnable);
+    }
+
+    private void sendHeartbeat() {
+        if (roomCode == null || roomCode.isEmpty()) return;
+        DatabaseReference sessionRef = mDatabase.child("sessions").child(roomCode);
+        Map<String, Object> beat = new HashMap<>();
+        beat.put(SessionLiveness.FIELD_LAST_ACTIVE, ServerValue.TIMESTAMP);
+        beat.put(SessionLiveness.FIELD_TEACHER_DISCONNECTED, null);
+        sessionRef.updateChildren(beat);
+        // Records an abrupt connection loss for diagnostics only. It does not end the class, so a
+        // short network drop cannot end a lesson; the staleness timeout decides that.
+        sessionRef.child(SessionLiveness.FIELD_TEACHER_DISCONNECTED).onDisconnect().setValue(ServerValue.TIMESTAMP);
+    }
+
+    @Override
+    protected void onDestroy() {
+        // The heartbeat intentionally keeps running while the screen is only stopped (teacher
+        // switches apps or shares the screen); it ends when the screen is destroyed.
+        stopSessionHeartbeat();
+        if (statusRef != null) {
+            // Do not leave a pending write behind that could stamp a later session with the same code.
+            statusRef.child(SessionLiveness.FIELD_TEACHER_DISCONNECTED).onDisconnect().cancel();
+        }
+        if (statusRef != null && statusListener != null) {
+            statusRef.removeEventListener(statusListener);
+        }
+        statusListener = null;
+        super.onDestroy();
+    }
+
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);

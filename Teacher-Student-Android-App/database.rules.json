@@ -33,7 +33,7 @@
     },
     "classes": {
       ".read": "auth != null",
-      ".indexOn": ["roomCode"],
+      ".indexOn": ["roomCode", "teacherId"],
       "$classId": {
         ".write": "auth != null && ((!data.exists() && newData.child('teacherId').val() === auth.uid) || (data.exists() && data.child('teacherId').val() === auth.uid))"
       }

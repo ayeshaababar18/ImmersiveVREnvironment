@@ -205,6 +205,9 @@ Please verify your email via the link sent to your inbox before logging in.</str
     <string name="error_already_enrolled">Student is already enrolled in this class</string>
     <string name="class_created_success">Class created successfully</string>
     <string name="student_enrolled_success">Student enrolled successfully</string>
+    <string name="enroll_in_progress">Enrolling...</string>
+    <string name="live_classes_running">%1$d live class(es) running</string>
+    <string name="session_closed_inactivity">Session was closed after inactivity</string>
     <string name="notification_class_started_title">Class Started!</string>
     <string name="notification_class_started_message">%1$s is now in session. Tap to join.</string>
     <string name="btn_join_class_now">Join Now</string>

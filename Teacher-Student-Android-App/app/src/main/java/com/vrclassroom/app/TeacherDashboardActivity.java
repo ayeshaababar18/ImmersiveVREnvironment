@@ -2,6 +2,8 @@ package com.vrclassroom.app;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.EditText;
@@ -23,12 +25,18 @@ import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
+import com.google.firebase.database.MutableData;
+import com.google.firebase.database.Query;
+import com.google.firebase.database.ServerValue;
+import com.google.firebase.database.Transaction;
 import com.google.firebase.database.ValueEventListener;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
@@ -62,9 +70,22 @@ public class TeacherDashboardActivity extends AppCompatActivity {
     private LinearLayout llClassesList;
     private TextView tvNoClasses;
     private ValueEventListener classesListener;
-    private DatabaseReference classesRef;
-    private int classLoadGeneration = 0;
-    private final Set<String> renderedClassIds = new HashSet<>();
+    private Query classesRef;
+    private DataSnapshot lastClassesSnapshot;
+    // Classes whose roster is expanded; the realtime listener re-renders cards, so the state is kept here.
+    private final Set<String> expandedRosterClassIds = new HashSet<>();
+    // Classes currently being auto-ended, so one stale class is not ended twice at once.
+    private final Set<String> endingClassIds = new HashSet<>();
+    // Enrollments being written (classId|email), so a double tap cannot start two writes.
+    private final Set<String> enrollInFlight = new HashSet<>();
+    private final Handler sweepHandler = new Handler(Looper.getMainLooper());
+    private final Runnable sweepRunnable = new Runnable() {
+        @Override
+        public void run() {
+            verifyLiveSessions(lastClassesSnapshot);
+            sweepHandler.postDelayed(this, SessionLiveness.SWEEP_INTERVAL_MS);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -171,17 +192,24 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                 .addListenerForSingleValueEvent(new ValueEventListener() {
                     @Override
                     public void onDataChange(@NonNull DataSnapshot snapshot) {
-                        if (snapshot.exists() && "active".equals(snapshot.child("status").getValue(String.class))) {
+                        if (SessionLiveness.isLive(snapshot, System.currentTimeMillis())) {
                             String classId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString("last_class_id", null);
                             Intent intent = new Intent(TeacherDashboardActivity.this, TeacherSessionActivity.class);
                             intent.putExtra("roomCode", roomCode);
                             intent.putExtra("classId", classId);
                             startActivity(intent);
                         } else {
+                            String staleClassId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString("last_class_id", null);
                             getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
                                     .remove(PREF_ROOM_CODE)
                                     .remove("last_class_id")
                                     .apply();
+                            // A session that is still marked active but has stopped sending heartbeats
+                            // would otherwise stay "running" forever; close it now.
+                            if (snapshot.exists()
+                                    && SessionLiveness.isActiveStatus(snapshot.child("status").getValue(String.class))) {
+                                endStaleClass(staleClassId, roomCode, true);
+                            }
                         }
                     }
 
@@ -273,6 +301,7 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         sessionData.put("createdAt", sessionStartAt);
         sessionData.put("startedAt", sessionStartAt);
         sessionData.put("updatedAt", sessionStartAt);
+        sessionData.put(SessionLiveness.FIELD_LAST_ACTIVE, ServerValue.TIMESTAMP);
         Map<String, Object> broadcastState = new HashMap<>();
         broadcastState.put("online", false);
         broadcastState.put("micMuted", false);
@@ -396,182 +425,268 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         FirebaseUser user = mAuth.getCurrentUser();
         if (user == null) return;
 
-        // This method can be called after enrollment/deletion. Keep exactly one
-        // live listener so old callbacks cannot append a second copy of a card.
-        if (classesRef != null && classesListener != null) {
-            classesRef.removeEventListener(classesListener);
-        }
-        classesRef = mDatabase.child("users").child(user.getUid()).child("classes");
+        // Keep exactly one live listener so old callbacks cannot append a second copy of a card.
+        // The query is the same one the web dashboard uses (classes owned by this teacher), so a
+        // class created on any client shows up here without needing the users/{uid}/classes index.
+        if (classesRef != null && classesListener != null) return;
+        classesRef = mDatabase.child("classes").orderByChild("teacherId").equalTo(user.getUid());
         classesListener = new ValueEventListener() {
             @Override
             public void onDataChange(@NonNull DataSnapshot snapshot) {
-                int generation = ++classLoadGeneration;
-                renderedClassIds.clear();
+                lastClassesSnapshot = snapshot;
                 llClassesList.removeAllViews();
                 if (!snapshot.exists() || !snapshot.hasChildren()) {
                     tvNoClasses.setVisibility(View.VISIBLE);
+                    updateLiveHeader(0);
                     return;
                 }
                 tvNoClasses.setVisibility(View.GONE);
+
+                // Live classes first, then by name.
+                List<DataSnapshot> classes = new ArrayList<>();
                 for (DataSnapshot entry : snapshot.getChildren()) {
-                    String classId = entry.getKey();
-                    if (!TextUtils.isEmpty(classId)) {
-                        loadClassCard(classId, generation);
-                    }
+                    if (!TextUtils.isEmpty(entry.getKey())) classes.add(entry);
                 }
+                Collections.sort(classes, (a, b) -> {
+                    boolean liveA = isLiveClassStatus(a.child("status").getValue(String.class));
+                    boolean liveB = isLiveClassStatus(b.child("status").getValue(String.class));
+                    if (liveA != liveB) return liveA ? -1 : 1;
+                    return classDisplayName(a).compareToIgnoreCase(classDisplayName(b));
+                });
+
+                int liveCount = 0;
+                for (DataSnapshot classSnap : classes) {
+                    if (isLiveClassStatus(classSnap.child("status").getValue(String.class))) liveCount++;
+                    renderClassCard(classSnap);
+                }
+                updateLiveHeader(liveCount);
+                verifyLiveSessions(snapshot);
             }
             @Override
-            public void onCancelled(@NonNull DatabaseError error) {}
+            public void onCancelled(@NonNull DatabaseError error) {
+                android.util.Log.e("TeacherDashboard", "Class list failed: " + error.getMessage());
+                Toast.makeText(TeacherDashboardActivity.this, R.string.error_db, Toast.LENGTH_SHORT).show();
+            }
         };
         classesRef.addValueEventListener(classesListener);
     }
 
-    private void loadClassCard(String classId, int generation) {
-        mDatabase.child("classes").child(classId)
-                .addListenerForSingleValueEvent(new ValueEventListener() {
-                    @Override
-                    public void onDataChange(@NonNull DataSnapshot snap) {
-                        if (!snap.exists() || generation != classLoadGeneration
-                                || !renderedClassIds.add(classId)) {
-                            return;
-                        }
-                        String name = snap.child("name").exists() ? snap.child("name").getValue(String.class) : snap.child("title").getValue(String.class);
-                        String status = snap.child("status").getValue(String.class);
-                        long enrolled = snap.child("enrolledStudents").getChildrenCount();
+    private String classDisplayName(DataSnapshot classSnap) {
+        String name = classSnap.child("name").getValue(String.class);
+        if (TextUtils.isEmpty(name)) name = classSnap.child("title").getValue(String.class);
+        return TextUtils.isEmpty(name) ? String.valueOf(classSnap.getKey()) : name;
+    }
 
-                        View card = getLayoutInflater().inflate(R.layout.item_teacher_class, llClassesList, false);
-                        TextView tvName = card.findViewById(R.id.tvClassName);
-                        TextView tvCount = card.findViewById(R.id.tvEnrolledCount);
-                        TextView tvBadge = card.findViewById(R.id.tvClassStatusBadge);
-                        TextView tvSubject = card.findViewById(R.id.tvClassSubject);
-                        TextView tvSchedule = card.findViewById(R.id.tvNextSchedule);
-                        TextView tvAnnouncement = card.findViewById(R.id.tvLatestAnnouncement);
-                        MaterialButton btnEnroll = card.findViewById(R.id.btnEnrollStudent);
-                        MaterialButton btnAnnouncement = card.findViewById(R.id.btnAnnouncement);
-                        MaterialButton btnSchedule = card.findViewById(R.id.btnScheduleClass);
-                        MaterialButton btnStart = card.findViewById(R.id.btnStartSession);
-                        MaterialButton btnEnd = card.findViewById(R.id.btnEndClassSession);
-                        MaterialButton btnDelete = card.findViewById(R.id.btnDeleteClass);
-                        android.widget.ImageButton btnEdit = card.findViewById(R.id.btnEditClass);
-                        View rosterToggle = card.findViewById(R.id.llStudentRosterToggle);
-                        LinearLayout rosterList = card.findViewById(R.id.llStudentRosterList);
-                        android.widget.ImageView expandArrow = card.findViewById(R.id.ivExpandArrow);
+    private void updateLiveHeader(int liveCount) {
+        View header = llClassesContainer.findViewWithTag("liveSessionHeader");
+        if (header == null) return;
+        if (liveCount > 0 && header instanceof LinearLayout
+                && ((LinearLayout) header).getChildAt(0) instanceof TextView) {
+            ((TextView) ((LinearLayout) header).getChildAt(0))
+                    .setText(getString(R.string.live_classes_running, liveCount));
+            header.setVisibility(View.VISIBLE);
+        } else {
+            header.setVisibility(View.GONE);
+        }
+    }
 
-                        tvName.setText(name != null ? name : classId);
-                        tvCount.setText(getString(R.string.label_students_enrolled, (int) enrolled));
-                        String subject = snap.child("subject").getValue(String.class);
-                        String nextSession = snap.child("nextSession").getValue(String.class);
-                        String announcement = snap.child("announcement").getValue(String.class);
-                        if (TextUtils.isEmpty(announcement) && snap.hasChild("announcements")) {
-                            long latestTime = 0;
-                            for (DataSnapshot c : snap.child("announcements").getChildren()) {
-                                String txt = c.child("text").getValue(String.class);
-                                if (TextUtils.isEmpty(txt)) txt = c.child("message").getValue(String.class);
-                                Long t = c.child("timestamp").getValue(Long.class);
-                                if (t == null) t = c.child("createdAt").getValue(Long.class);
-                                if (!TextUtils.isEmpty(txt)) {
-                                    if (t != null && t >= latestTime) {
-                                        latestTime = t;
-                                        announcement = txt;
-                                    } else if (announcement == null) {
-                                        announcement = txt;
-                                    }
-                                }
-                            }
-                        }
-                        String classRoomCode = snap.child("roomCode").getValue(String.class);
-                        
-                        tvSubject.setText(TextUtils.isEmpty(subject) ? "General class" : subject);
-                        
-                        if (classRoomCode != null) {
-                            tvSubject.setText(tvSubject.getText().toString() + " | Code: " + classRoomCode);
-                        }
-                        
-                        tvSchedule.setText(TextUtils.isEmpty(nextSession)
-                                ? getString(R.string.no_schedule)
-                                : getString(R.string.next_class_schedule, nextSession));
-                        tvAnnouncement.setText(TextUtils.isEmpty(announcement)
-                                ? getString(R.string.no_announcement)
-                                : getString(R.string.latest_announcement, announcement));
+    /**
+     * Checks every class marked live against its session. A class whose session is missing,
+     * closed or has stopped sending heartbeats is closed so it does not stay "live" forever.
+     */
+    private void verifyLiveSessions(DataSnapshot classesSnap) {
+        if (classesSnap == null) return;
+        for (DataSnapshot classSnap : classesSnap.getChildren()) {
+            String classId = classSnap.getKey();
+            if (TextUtils.isEmpty(classId)
+                    || !isLiveClassStatus(classSnap.child("status").getValue(String.class))) {
+                continue;
+            }
+            String code = classSnap.child("activeSessionCode").getValue(String.class);
+            if (TextUtils.isEmpty(code)) {
+                endStaleClass(classId, null, false);
+                continue;
+            }
+            mDatabase.child("sessions").child(code).get().addOnSuccessListener(sessionSnap -> {
+                if (!SessionLiveness.isLive(sessionSnap, System.currentTimeMillis())) {
+                    endStaleClass(classId, code, sessionSnap.exists());
+                }
+            });
+        }
+    }
 
-                        boolean isLive = isLiveClassStatus(status);
-                        card.setTag(classId);
-                        card.setClickable(true);
-                        card.setFocusable(true);
-                        card.setOnClickListener(v -> {
-                            if (isLive) btnStart.performClick();
-                            else showEditClassDialog(classId, name);
-                        });
-                        tvBadge.setText(isLive ? R.string.status_in_session : R.string.status_idle);
-                        tvBadge.setTextColor(getResources().getColor(isLive ? R.color.color_live : R.color.color_idle));
+    private void endStaleClass(String classId, String roomCode, boolean sessionExists) {
+        String guardKey = (classId != null ? classId : "") + "|" + (roomCode != null ? roomCode : "");
+        if (!endingClassIds.add(guardKey)) return;
+        long now = System.currentTimeMillis();
+        Map<String, Object> updates = SessionLiveness.buildEndUpdates(
+                classId, roomCode, SessionLiveness.END_REASON_STALE, now, sessionExists);
+        if (updates.isEmpty()) {
+            endingClassIds.remove(guardKey);
+            return;
+        }
+        mDatabase.updateChildren(updates).addOnCompleteListener(task -> {
+            if (task.isSuccessful() || !sessionExists) {
+                endingClassIds.remove(guardKey);
+                return;
+            }
+            // The session part may have been rejected; free the class on its own so it is not stuck live.
+            Map<String, Object> classOnly = SessionLiveness.buildEndUpdates(
+                    classId, roomCode, SessionLiveness.END_REASON_STALE, now, false);
+            if (classOnly.isEmpty()) {
+                endingClassIds.remove(guardKey);
+                return;
+            }
+            mDatabase.updateChildren(classOnly)
+                    .addOnCompleteListener(retry -> endingClassIds.remove(guardKey));
+        });
+    }
 
-                        // Show/hide Start vs End buttons based on live status
-                        if (isLive) {
-                            btnStart.setVisibility(View.VISIBLE);
-                            btnStart.setText(getString(R.string.btn_join_class_now));
-                            btnEnd.setVisibility(View.VISIBLE);
-                        } else {
-                            btnStart.setVisibility(View.VISIBLE);
-                            btnStart.setText(getString(R.string.btn_start_class_session));
-                            btnEnd.setVisibility(View.GONE);
-                        }
+    private void renderClassCard(DataSnapshot snap) {
+        String classId = snap.getKey();
+        String name = snap.child("name").exists() ? snap.child("name").getValue(String.class) : snap.child("title").getValue(String.class);
+        String status = snap.child("status").getValue(String.class);
+        long enrolled = snap.child("enrolledStudents").getChildrenCount();
 
-                        // Start / Join session — fetch fresh session code at click-time
-                        btnStart.setOnClickListener(v -> {
-                            if (isLive) {
-                                // Fetch the latest activeSessionCode directly from DB (avoids stale snapshot)
-                                mDatabase.child("classes").child(classId).child("activeSessionCode")
-                                        .get()
-                                        .addOnSuccessListener(codeSnap -> {
-                                            String sessionCode = codeSnap.getValue(String.class);
-                                            if (sessionCode != null) {
-                                                Intent intent = new Intent(TeacherDashboardActivity.this, TeacherSessionActivity.class);
-                                                intent.putExtra("roomCode", sessionCode);
-                                                intent.putExtra("classId", classId);
-                                                startActivity(intent);
-                                            } else {
-                                                Toast.makeText(TeacherDashboardActivity.this,
-                                                        "Session code not found. Please refresh.", Toast.LENGTH_SHORT).show();
-                                            }
-                                        })
-                                        .addOnFailureListener(e ->
-                                                Toast.makeText(TeacherDashboardActivity.this,
-                                                        "Failed to open session: " + e.getMessage(), Toast.LENGTH_SHORT).show());
-                            } else {
-                                startClassSession(classId);
-                            }
-                        });
+        View card = getLayoutInflater().inflate(R.layout.item_teacher_class, llClassesList, false);
+        TextView tvName = card.findViewById(R.id.tvClassName);
+        TextView tvCount = card.findViewById(R.id.tvEnrolledCount);
+        TextView tvBadge = card.findViewById(R.id.tvClassStatusBadge);
+        TextView tvSubject = card.findViewById(R.id.tvClassSubject);
+        TextView tvSchedule = card.findViewById(R.id.tvNextSchedule);
+        TextView tvAnnouncement = card.findViewById(R.id.tvLatestAnnouncement);
+        MaterialButton btnEnroll = card.findViewById(R.id.btnEnrollStudent);
+        MaterialButton btnAnnouncement = card.findViewById(R.id.btnAnnouncement);
+        MaterialButton btnSchedule = card.findViewById(R.id.btnScheduleClass);
+        MaterialButton btnStart = card.findViewById(R.id.btnStartSession);
+        MaterialButton btnEnd = card.findViewById(R.id.btnEndClassSession);
+        MaterialButton btnDelete = card.findViewById(R.id.btnDeleteClass);
+        android.widget.ImageButton btnEdit = card.findViewById(R.id.btnEditClass);
+        View rosterToggle = card.findViewById(R.id.llStudentRosterToggle);
+        LinearLayout rosterList = card.findViewById(R.id.llStudentRosterList);
+        android.widget.ImageView expandArrow = card.findViewById(R.id.ivExpandArrow);
 
-                        // End session — closes it in Firebase and returns to dashboard
-                        btnEnd.setOnClickListener(v -> confirmEndClassSession(classId));
-
-                        // Edit class name
-                        btnEdit.setOnClickListener(v -> showEditClassDialog(classId, name));
-
-                        btnEnroll.setOnClickListener(v -> showEnrollStudentDialog(classId));
-                        btnAnnouncement.setOnClickListener(v -> showAnnouncementDialog(classId));
-                        View btnQuickPost = card.findViewById(R.id.btnQuickPostAnnouncement);
-                        if (btnQuickPost != null) {
-                            btnQuickPost.setOnClickListener(v -> showAnnouncementDialog(classId));
-                        }
-                        btnSchedule.setOnClickListener(v -> showScheduleDialog(classId));
-                        rosterToggle.setOnClickListener(v -> {
-                            boolean expanding = rosterList.getVisibility() != View.VISIBLE;
-                            rosterList.setVisibility(expanding ? View.VISIBLE : View.GONE);
-                            expandArrow.setRotation(expanding ? 180f : 0f);
-                            if (expanding) {
-                                loadEnrolledStudentRoster(classId,
-                                        snap.child("enrolledStudents"), rosterList);
-                            }
-                        });
-
-                        btnDelete.setOnClickListener(v -> confirmDeleteClass(classId, name != null ? name : classId));
-
-                        llClassesList.addView(card);
+        tvName.setText(name != null ? name : classId);
+        tvCount.setText(getString(R.string.label_students_enrolled, (int) enrolled));
+        String subject = snap.child("subject").getValue(String.class);
+        String nextSession = snap.child("nextSession").getValue(String.class);
+        String announcement = snap.child("announcement").getValue(String.class);
+        if (TextUtils.isEmpty(announcement) && snap.hasChild("announcements")) {
+            long latestTime = 0;
+            for (DataSnapshot c : snap.child("announcements").getChildren()) {
+                String txt = c.child("text").getValue(String.class);
+                if (TextUtils.isEmpty(txt)) txt = c.child("message").getValue(String.class);
+                Long t = c.child("timestamp").getValue(Long.class);
+                if (t == null) t = c.child("createdAt").getValue(Long.class);
+                if (!TextUtils.isEmpty(txt)) {
+                    if (t != null && t >= latestTime) {
+                        latestTime = t;
+                        announcement = txt;
+                    } else if (announcement == null) {
+                        announcement = txt;
                     }
-                    @Override
-                    public void onCancelled(@NonNull DatabaseError error) {}
-                });
+                }
+            }
+        }
+        String classRoomCode = snap.child("roomCode").getValue(String.class);
+        
+        tvSubject.setText(TextUtils.isEmpty(subject) ? "General class" : subject);
+        
+        if (classRoomCode != null) {
+            tvSubject.setText(tvSubject.getText().toString() + " | Code: " + classRoomCode);
+        }
+        
+        tvSchedule.setText(TextUtils.isEmpty(nextSession)
+                ? getString(R.string.no_schedule)
+                : getString(R.string.next_class_schedule, nextSession));
+        tvAnnouncement.setText(TextUtils.isEmpty(announcement)
+                ? getString(R.string.no_announcement)
+                : getString(R.string.latest_announcement, announcement));
+
+        boolean isLive = isLiveClassStatus(status);
+        card.setTag(classId);
+        card.setClickable(true);
+        card.setFocusable(true);
+        card.setOnClickListener(v -> {
+            if (isLive) btnStart.performClick();
+            else showEditClassDialog(classId, name);
+        });
+        tvBadge.setText(isLive ? R.string.status_in_session : R.string.status_idle);
+        tvBadge.setTextColor(getResources().getColor(isLive ? R.color.color_live : R.color.color_idle));
+
+        // Show/hide Start vs End buttons based on live status
+        if (isLive) {
+            btnStart.setVisibility(View.VISIBLE);
+            btnStart.setText(getString(R.string.btn_join_class_now));
+            btnEnd.setVisibility(View.VISIBLE);
+        } else {
+            btnStart.setVisibility(View.VISIBLE);
+            btnStart.setText(getString(R.string.btn_start_class_session));
+            btnEnd.setVisibility(View.GONE);
+        }
+
+        // Start / Join session — fetch fresh session code at click-time
+        btnStart.setOnClickListener(v -> {
+            if (isLive) {
+                // Fetch the latest activeSessionCode directly from DB (avoids stale snapshot)
+                mDatabase.child("classes").child(classId).child("activeSessionCode")
+                        .get()
+                        .addOnSuccessListener(codeSnap -> {
+                            String sessionCode = codeSnap.getValue(String.class);
+                            if (sessionCode != null) {
+                                Intent intent = new Intent(TeacherDashboardActivity.this, TeacherSessionActivity.class);
+                                intent.putExtra("roomCode", sessionCode);
+                                intent.putExtra("classId", classId);
+                                startActivity(intent);
+                            } else {
+                                Toast.makeText(TeacherDashboardActivity.this,
+                                        "Session code not found. Please refresh.", Toast.LENGTH_SHORT).show();
+                            }
+                        })
+                        .addOnFailureListener(e ->
+                                Toast.makeText(TeacherDashboardActivity.this,
+                                        "Failed to open session: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+            } else {
+                startClassSession(classId);
+            }
+        });
+
+        // End session — closes it in Firebase and returns to dashboard
+        btnEnd.setOnClickListener(v -> confirmEndClassSession(classId));
+
+        // Edit class name
+        btnEdit.setOnClickListener(v -> showEditClassDialog(classId, name));
+
+        btnEnroll.setOnClickListener(v -> showEnrollStudentDialog(classId));
+        btnAnnouncement.setOnClickListener(v -> showAnnouncementDialog(classId));
+        View btnQuickPost = card.findViewById(R.id.btnQuickPostAnnouncement);
+        if (btnQuickPost != null) {
+            btnQuickPost.setOnClickListener(v -> showAnnouncementDialog(classId));
+        }
+        btnSchedule.setOnClickListener(v -> showScheduleDialog(classId));
+        rosterToggle.setOnClickListener(v -> {
+            boolean expanding = rosterList.getVisibility() != View.VISIBLE;
+            rosterList.setVisibility(expanding ? View.VISIBLE : View.GONE);
+            expandArrow.setRotation(expanding ? 180f : 0f);
+            if (expanding) {
+                expandedRosterClassIds.add(classId);
+                loadEnrolledStudentRoster(classId,
+                        snap.child("enrolledStudents"), rosterList);
+            } else {
+                expandedRosterClassIds.remove(classId);
+            }
+        });
+        // The class list is a realtime listener, so cards are rebuilt on any change.
+        // Restore the expanded roster so the teacher's view does not collapse.
+        if (expandedRosterClassIds.contains(classId)) {
+            rosterList.setVisibility(View.VISIBLE);
+            expandArrow.setRotation(180f);
+            loadEnrolledStudentRoster(classId, snap.child("enrolledStudents"), rosterList);
+        }
+
+        btnDelete.setOnClickListener(v -> confirmDeleteClass(classId, name != null ? name : classId));
+
+        llClassesList.addView(card);
     }
 
     private void confirmEndClassSession(String classId) {
@@ -745,6 +860,9 @@ public class TeacherDashboardActivity extends AppCompatActivity {
 
         Tasks.whenAllComplete(studentTasks).addOnCompleteListener(unused -> {
             rosterList.removeAllViews();
+            // Display-only dedupe: the same student must never be listed twice, even if two
+            // enrollment records point at accounts with the same email. Nothing is deleted.
+            Set<String> shownEmails = new HashSet<>();
             for (int i = 0; i < studentTasks.size(); i++) {
                 Task<DataSnapshot> task = studentTasks.get(i);
                 String studentLabel = studentIds.get(i);
@@ -753,6 +871,10 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                     String fullName = student.child("fullName").getValue(String.class);
                     String displayName = student.child("displayName").getValue(String.class);
                     String email = student.child("email").getValue(String.class);
+                    if (!TextUtils.isEmpty(email)
+                            && !shownEmails.add(email.trim().toLowerCase(Locale.US))) {
+                        continue;
+                    }
                     if (!TextUtils.isEmpty(fullName)) {
                         studentLabel = fullName;
                     } else if (!TextUtils.isEmpty(displayName)) {
@@ -861,78 +983,134 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         input.setHint(R.string.dialog_enroll_student_hint);
         input.setPadding(48, 32, 48, 16);
         input.setInputType(android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        new AlertDialog.Builder(this)
+        AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(R.string.dialog_enroll_student_title)
                 .setView(input)
-                .setPositiveButton(R.string.btn_enroll_student, (dialog, which) -> {
-                    String email = input.getText().toString().trim();
-                    if (TextUtils.isEmpty(email)) {
-                        Toast.makeText(this, R.string.error_empty_student_email, Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    if (!EmailValidator.isValidEmail(email)) {
-                        Toast.makeText(this, R.string.error_invalid_email, Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    enrollStudentByEmail(classId, email);
-                })
+                .setPositiveButton(R.string.btn_enroll_student, null)
                 .setNegativeButton(R.string.btn_cancel, null)
-                .show();
+                .create();
+        // Override the positive button after show() so the dialog stays open (and the button
+        // disabled) while the write is in flight; a second tap cannot start a second enrollment.
+        dialog.setOnShowListener(shown -> {
+            android.widget.Button positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            positive.setOnClickListener(v -> {
+                String email = input.getText().toString().trim();
+                if (TextUtils.isEmpty(email)) {
+                    Toast.makeText(this, R.string.error_empty_student_email, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                if (!EmailValidator.isValidEmail(email)) {
+                    Toast.makeText(this, R.string.error_invalid_email, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                CharSequence originalLabel = positive.getText();
+                positive.setEnabled(false);
+                positive.setText(R.string.enroll_in_progress);
+                enrollStudentByEmail(classId, email, close -> {
+                    if (close) {
+                        dialog.dismiss();
+                    } else {
+                        positive.setEnabled(true);
+                        positive.setText(originalLabel);
+                    }
+                });
+            });
+        });
+        dialog.show();
     }
 
-    private void enrollStudentByEmail(String classId, String email) {
+    /** Called when an enrollment attempt ends; {@code close} is true when the dialog can go away. */
+    private interface EnrollCallback {
+        void onFinished(boolean close);
+    }
+
+    private void finishEnroll(String flightKey, EnrollCallback callback, boolean close) {
+        enrollInFlight.remove(flightKey);
+        callback.onFinished(close);
+    }
+
+    /**
+     * Idempotent: the record key is the student's uid, the write is a transaction that only
+     * creates the entry when it is absent (the original enrolledAt is never overwritten), and the
+     * student's own enrollments index is always (re)written so a missing index entry heals itself.
+     */
+    private void enrollStudentByEmail(String classId, String email, EnrollCallback callback) {
+        String flightKey = classId + "|" + email.toLowerCase(Locale.US);
+        if (!enrollInFlight.add(flightKey)) {
+            callback.onFinished(false);
+            return;
+        }
         mDatabase.child("users").orderByChild("email").equalTo(email)
                 .addListenerForSingleValueEvent(new ValueEventListener() {
                     @Override
                     public void onDataChange(@NonNull DataSnapshot snapshot) {
                         if (!snapshot.exists()) {
                             Toast.makeText(TeacherDashboardActivity.this, R.string.error_student_not_found, Toast.LENGTH_SHORT).show();
+                            finishEnroll(flightKey, callback, false);
                             return;
                         }
+                        String studentUid = null;
                         for (DataSnapshot userSnap : snapshot.getChildren()) {
-                            String studentUid = userSnap.getKey();
-                            String role = userSnap.child("role").getValue(String.class);
-                            if (!"student".equals(role)) {
-                                Toast.makeText(TeacherDashboardActivity.this, "This user is not a student", Toast.LENGTH_SHORT).show();
-                                return;
+                            if ("student".equals(userSnap.child("role").getValue(String.class))) {
+                                studentUid = userSnap.getKey();
+                                break;
                             }
-                            
-                            mDatabase.child("classes").child(classId).child("enrolledStudents")
-                                    .child(studentUid).get()
-                                    .addOnSuccessListener(existing -> {
-                                        if (existing.exists()) {
-                                            Toast.makeText(TeacherDashboardActivity.this,
-                                                    R.string.error_already_enrolled,
-                                                    Toast.LENGTH_SHORT).show();
-                                            return;
-                                        }
-                                        Map<String, Object> updates = new HashMap<>();
-                                        updates.put("classes/" + classId + "/enrolledStudents/"
-                                                + studentUid + "/enrolledAt", System.currentTimeMillis());
-                                        updates.put("classes/" + classId + "/enrolledStudents/"
-                                                + studentUid + "/source", "teacher");
-                                        updates.put("enrollments/" + studentUid + "/" + classId, true);
-                                        mDatabase.updateChildren(updates)
-                                                .addOnSuccessListener(unused -> {
-                                                    Toast.makeText(TeacherDashboardActivity.this,
-                                                            R.string.student_enrolled_success,
-                                                            Toast.LENGTH_SHORT).show();
-                                                    loadTeacherClasses();
-                                                })
-                                                .addOnFailureListener(error -> Toast.makeText(
-                                                        TeacherDashboardActivity.this,
-                                                        "Enrollment failed: " + error.getMessage(),
-                                                        Toast.LENGTH_SHORT).show());
-                                    })
-                                    .addOnFailureListener(error -> Toast.makeText(
-                                            TeacherDashboardActivity.this,
-                                            R.string.error_db, Toast.LENGTH_SHORT).show());
+                        }
+                        if (TextUtils.isEmpty(studentUid)) {
+                            Toast.makeText(TeacherDashboardActivity.this, "This user is not a student", Toast.LENGTH_SHORT).show();
+                            finishEnroll(flightKey, callback, false);
                             return;
                         }
+                        writeEnrollment(classId, studentUid, flightKey, callback);
                     }
                     @Override
                     public void onCancelled(@NonNull DatabaseError error) {
                         Toast.makeText(TeacherDashboardActivity.this, R.string.error_db, Toast.LENGTH_SHORT).show();
+                        finishEnroll(flightKey, callback, false);
+                    }
+                });
+    }
+
+    private void writeEnrollment(String classId, String studentUid, String flightKey, EnrollCallback callback) {
+        mDatabase.child("classes").child(classId).child("enrolledStudents").child(studentUid)
+                .runTransaction(new Transaction.Handler() {
+                    @NonNull
+                    @Override
+                    public Transaction.Result doTransaction(@NonNull MutableData currentData) {
+                        if (currentData.getValue() != null) {
+                            return Transaction.abort(); // already enrolled, keep the original record
+                        }
+                        Map<String, Object> record = new HashMap<>();
+                        record.put("enrolledAt", System.currentTimeMillis());
+                        record.put("source", "teacher");
+                        currentData.setValue(record);
+                        return Transaction.success(currentData);
+                    }
+
+                    @Override
+                    public void onComplete(DatabaseError error, boolean committed, DataSnapshot currentData) {
+                        if (error != null) {
+                            Toast.makeText(TeacherDashboardActivity.this,
+                                    "Enrollment failed: " + error.getMessage(), Toast.LENGTH_SHORT).show();
+                            finishEnroll(flightKey, callback, false);
+                            return;
+                        }
+                        // New or already enrolled: make sure the student's own index entry exists.
+                        mDatabase.child("enrollments").child(studentUid).child(classId).setValue(true)
+                                .addOnCompleteListener(task -> {
+                                    if (!task.isSuccessful()) {
+                                        String reason = task.getException() != null
+                                                ? task.getException().getMessage() : "";
+                                        Toast.makeText(TeacherDashboardActivity.this,
+                                                "Enrollment failed: " + reason, Toast.LENGTH_SHORT).show();
+                                        finishEnroll(flightKey, callback, false);
+                                        return;
+                                    }
+                                    Toast.makeText(TeacherDashboardActivity.this,
+                                            committed ? R.string.student_enrolled_success : R.string.error_already_enrolled,
+                                            Toast.LENGTH_SHORT).show();
+                                    finishEnroll(flightKey, callback, true);
+                                });
                     }
                 });
     }
@@ -969,7 +1147,9 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                         for (DataSnapshot sessionSnapshot : snapshot.getChildren()) {
                             String status = sessionSnapshot.child("status").getValue(String.class);
                             String teacherId = sessionSnapshot.child("teacherId").getValue(String.class);
-                            if ("closed".equals(status) && currentUser.getUid().equals(teacherId)) {
+                            // The web dashboard writes "ended", the Android app writes "closed".
+                            if (("closed".equals(status) || "ended".equals(status))
+                                    && currentUser.getUid().equals(teacherId)) {
                                 hasMeetings = true;
                                 View sessionView = getLayoutInflater().inflate(R.layout.item_previous_session, llPreviousMeetings, false);
                                 
@@ -1041,9 +1221,27 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                     @Override
                     public void onCancelled(@NonNull DatabaseError error) {}
                 });
-        // Refresh class status/counts when returning from a session while the
-        // method itself guarantees that only one Firebase listener stays live.
+        // The listener is detached in onStop(); loadTeacherClasses() guarantees only one stays live.
         loadTeacherClasses();
+        // Periodically close live classes whose session stopped sending heartbeats.
+        sweepHandler.removeCallbacks(sweepRunnable);
+        sweepHandler.postDelayed(sweepRunnable, SessionLiveness.SWEEP_INTERVAL_MS);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        sweepHandler.removeCallbacks(sweepRunnable);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (classesRef != null && classesListener != null) {
+            classesRef.removeEventListener(classesListener);
+        }
+        classesListener = null;
+        classesRef = null;
     }
 
     private Long safeGetLong(DataSnapshot snapshot) {
@@ -1063,6 +1261,7 @@ public class TeacherDashboardActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        sweepHandler.removeCallbacks(sweepRunnable);
         if (classesRef != null && classesListener != null) {
             classesRef.removeEventListener(classesListener);
         }

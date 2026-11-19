@@ -7,6 +7,8 @@ import android.graphics.Typeface;
 import androidx.core.content.ContextCompat;
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.ImageView;
@@ -114,7 +116,26 @@ public class StudentHomeActivity extends AppCompatActivity {
         boolean isLive;
         String attachedSessionCode;
         View cardView;
+        // Last activity time of the attached session and a callback that flips the card to idle.
+        // A session listener does not fire when the heartbeat simply stops, so a timer uses these.
+        long sessionLastActiveAt;
+        Runnable applyIdle;
     }
+    private final Handler staleCheckHandler = new Handler(Looper.getMainLooper());
+    private final Runnable staleCheckRunnable = new Runnable() {
+        @Override
+        public void run() {
+            long now = System.currentTimeMillis();
+            for (EnrolledClassItem item : enrolledClassMap.values()) {
+                if (item.isLive && item.applyIdle != null
+                        && SessionLiveness.isStale(item.sessionLastActiveAt, now)) {
+                    item.applyIdle.run();
+                }
+            }
+            staleCheckHandler.postDelayed(this, STALE_CHECK_INTERVAL_MS);
+        }
+    };
+    private static final long STALE_CHECK_INTERVAL_MS = 30_000L;
     private final Map<String, EnrolledClassItem> enrolledClassMap = new HashMap<>();
     private final Map<String, DatabaseReference> classSessionRefs = new HashMap<>();
     private final Map<String, ValueEventListener> classSessionListeners = new HashMap<>();
@@ -300,7 +321,8 @@ public class StudentHomeActivity extends AppCompatActivity {
                 }
 
                 String status = snapshot.child("status").getValue(String.class);
-                        if (!isSessionActive(status)) {
+                        if (!isSessionActive(status)
+                                || SessionLiveness.isStale(snapshot, System.currentTimeMillis())) {
                             showLoading(false);
                             clearVerifiedRoomUi();
                             Toast.makeText(StudentHomeActivity.this, R.string.error_room_expired, Toast.LENGTH_SHORT).show();
@@ -890,6 +912,7 @@ public class StudentHomeActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        staleCheckHandler.removeCallbacks(staleCheckRunnable);
         detachSessionListener();
         detachEnrollmentListeners();
     }
@@ -1124,7 +1147,10 @@ public class StudentHomeActivity extends AppCompatActivity {
             @Override
             public void onDataChange(@NonNull DataSnapshot sSnap) {
                 String sStatus = sSnap.child("status").getValue(String.class);
-                boolean reallyLive = sSnap.exists() && isSessionActive(sStatus);
+                boolean reallyLive = sSnap.exists() && isSessionActive(sStatus)
+                        && !SessionLiveness.isStale(sSnap, System.currentTimeMillis());
+                item.sessionLastActiveAt = sSnap.exists() ? SessionLiveness.lastActiveMillis(sSnap) : 0L;
+                item.applyIdle = () -> applyClassStatusUi(classId, className, false, null, item, card, tvBadge, btnJoin, toggleListener);
 
                 if (!reallyLive) {
                     applyClassStatusUi(classId, className, false, null, item, card, tvBadge, btnJoin, toggleListener);
@@ -1345,8 +1371,16 @@ public class StudentHomeActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+        staleCheckHandler.removeCallbacks(staleCheckRunnable);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        staleCheckHandler.removeCallbacks(staleCheckRunnable);
+        staleCheckHandler.postDelayed(staleCheckRunnable, STALE_CHECK_INTERVAL_MS);
         FirebaseUser currentUser = mAuth.getCurrentUser();
         if (currentUser != null) {
             loadStudentProfile(currentUser.getUid());
