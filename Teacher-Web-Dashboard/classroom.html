@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Premium Teacher Dashboard</title>
-    <!-- Public stable Jitsi API from alpha.jitsi.net (no authentication error) -->
-    <script src="https://alpha.jitsi.net/external_api.js"></script>
+    <!-- Jitsi Meet External API (meet.jit.si with fallback) -->
+    <script src="https://meet.jit.si/external_api.js" onerror="var s=document.createElement('script');s.src='https://alpha.jitsi.net/external_api.js';document.head.appendChild(s);"></script>
     <!-- A-Frame for 360 VR Background -->
     <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
     <!-- Firebase SDKs -->
@@ -658,8 +658,8 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jsrsasign/10.5.24/jsrsasign-all-min.js"></script>
     
     <script>
-        // Use public alpha.jitsi.net server to bypass 8x8 JaaS authentication failures
-        const domain = 'alpha.jitsi.net';
+        // Use meet.jit.si as standard Jitsi domain across teacher and student apps
+        const domain = 'meet.jit.si';
         
         // --- JaaS Automatic Token Generator ---
         // Inserted from 8x8 Console
@@ -916,8 +916,8 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             }
 
             // 3. Launch Jitsi Virtual Screen
-            // Connect to alpha.jitsi.net directly without JaaS token / tenant restrictions
-            const roomName = 'VRClassroom_' + code;
+            // Standard lowercase room name matching Android app and student VR
+            const roomName = ('vrclassroom_' + code).toLowerCase();
             
             const params = new URLSearchParams(window.location.search);
             const teacherEmail = params.get('email') || "teacher@vrclassroom.com";
@@ -936,6 +936,8 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                     startWithAudioMuted: false, 
                     startWithVideoMuted: false,
                     prejoinConfig: { enabled: false },
+                    p2p: { enabled: false },
+                    openBridgeChannel: true,
                     disableDeepLinking: true,
                     toolbarButtons: [], 
                     mainToolbarButtons: [],

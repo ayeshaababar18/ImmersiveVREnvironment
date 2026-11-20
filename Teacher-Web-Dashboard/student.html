@@ -17,8 +17,8 @@
     <script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
     <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
     <!-- High-performance lib-jitsi-meet for direct WebRTC video track access without iframe CORS blocks -->
-    <script src="https://alpha.jitsi.net/libs/lib-jitsi-meet.min.js"></script>
-    <script src="https://alpha.jitsi.net/config.js"></script>
+    <script src="https://meet.jit.si/libs/lib-jitsi-meet.min.js" onerror="var s=document.createElement('script');s.src='https://alpha.jitsi.net/libs/lib-jitsi-meet.min.js';document.head.appendChild(s);"></script>
+    <script src="https://meet.jit.si/config.js" onerror="console.warn('config.js load failed, using defaults');"></script>
     <!-- Firebase SDKs for Whiteboard sync -->
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
@@ -561,11 +561,11 @@
           updateStatus('CONNECTING...');
           try { JitsiMeetJS.init({ disableAudioLevels: true }); } catch(e){}
 
-          const roomName = 'VRClassroom_' + code;
+          const roomName = ('vrclassroom_' + code).toLowerCase();
           const cfg = window.config || {};
           const hosts = (cfg.hosts && cfg.hosts.domain) ? Object.assign({}, cfg.hosts) : {
-              domain: 'alpha.jitsi.net',
-              muc: 'conference.alpha.jitsi.net'
+              domain: 'meet.jit.si',
+              muc: 'conference.meet.jit.si'
           };
           delete hosts.focus;
 
@@ -573,8 +573,9 @@
               const c = Object.assign({}, cfg, {
                   hosts: hosts,
                   serviceUrl: serviceUrl,
-                  bosh: 'https://alpha.jitsi.net/http-bind?room=' + roomName,
-                  websocket: 'wss://alpha.jitsi.net/xmpp-websocket?room=' + roomName
+                  bosh: 'https://meet.jit.si/http-bind?room=' + roomName,
+                  websocket: 'wss://meet.jit.si/xmpp-websocket?room=' + roomName,
+                  p2p: { enabled: false }
               });
 
               if (jitsiConn) {
@@ -590,7 +591,7 @@
               jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_FAILED, (err) => {
                   console.warn('[VR] Jitsi connection failed on ' + serviceUrl, err);
                   if (!isFallback) {
-                      doConnect('https://alpha.jitsi.net/http-bind?room=' + roomName, true);
+                      doConnect('https://meet.jit.si/http-bind?room=' + roomName, true);
                   } else {
                       updateStatus('FAILED');
                   }
@@ -598,14 +599,14 @@
               jitsiConn.connect();
           }
 
-          doConnect('wss://alpha.jitsi.net/xmpp-websocket?room=' + roomName, false);
+          doConnect('wss://meet.jit.si/xmpp-websocket?room=' + roomName, false);
       }
 
       function joinConference(roomName) {
           updateStatus('JOINING...');
           const confOptions = Object.assign({}, window.config || {}, {
               openBridgeChannel: true,
-              p2p: { enabled: true }
+              p2p: { enabled: false }
           });
           jitsiRoom = jitsiConn.initJitsiConference(roomName, confOptions);
 

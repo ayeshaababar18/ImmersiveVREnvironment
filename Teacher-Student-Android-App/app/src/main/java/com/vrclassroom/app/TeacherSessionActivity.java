@@ -242,6 +242,12 @@ public class TeacherSessionActivity extends AppCompatActivity {
                                         try {
                                             JSONArray studentsArray = new JSONArray();
                                             for (DataSnapshot child : snapshot.getChildren()) {
+                                                if (child.hasChild("status") && "left".equalsIgnoreCase(child.child("status").getValue(String.class))) {
+                                                    continue;
+                                                }
+                                                if (child.hasChild("leftAt") && child.child("leftAt").getValue() != null) {
+                                                    continue;
+                                                }
                                                 JSONObject student = new JSONObject();
                                                 student.put("id", child.getKey());
                                                 

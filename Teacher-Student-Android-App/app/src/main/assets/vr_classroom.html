@@ -1632,18 +1632,22 @@
                 modelAnchor.innerHTML = '';
                 if (typeof tAvatar === 'string' && tAvatar.startsWith('avatar_config:')) {
                   try {
-                    var cfg = JSON.parse(tAvatar.substring('avatar_config:'.length()));
+                    var cfg = JSON.parse(tAvatar.substring('avatar_config:'.length));
                     modelAnchor.appendChild(buildProceduralAvatarEntity(cfg));
-                  } catch(e){}
+                  } catch(e){
+                    modelAnchor.appendChild(buildProceduralAvatarEntity({}));
+                  }
                 } else if (typeof tAvatar === 'object') {
                   modelAnchor.appendChild(buildProceduralAvatarEntity(tAvatar));
-                } else if (typeof tAvatar === 'string' && tAvatar.startsWith('http')) {
+                } else if (typeof tAvatar === 'string' && tAvatar.startsWith('http') && !tAvatar.includes('readyplayer.me')) {
                   var m = document.createElement('a-entity');
                   m.setAttribute('class', 'avatar-model');
                   m.setAttribute('gltf-model', tAvatar);
                   m.setAttribute('scale', '1.65 1.65 1.65');
                   m.setAttribute('animation-mixer', 'clip: *idle*; loop: repeat');
                   modelAnchor.appendChild(m);
+                } else {
+                  modelAnchor.appendChild(buildProceduralAvatarEntity({}));
                 }
               }
             }
@@ -1664,16 +1668,15 @@
 
       var existing = document.getElementById('avatar-student-' + uid);
       if (existing) {
-        // Update nameplate text if needed
-        var nameEl = existing.querySelector('.avatar-nameplate');
-        if (nameEl) nameEl.setAttribute('value', (isHandRaised ? "✋ " : "") + displayName);
-        // If avatar URL changed, re-bind model
+        // If avatar config/URL changed, recreate entity to apply new procedural/GLB model
         if (renderedAvatars[uid] !== avatarUrl) {
-          var modelEl = existing.querySelector('.avatar-model');
-          if (modelEl) modelEl.setAttribute('gltf-model', avatarUrl);
-          renderedAvatars[uid] = avatarUrl;
+          existing.remove();
+        } else {
+          // Update nameplate text if needed
+          var nameEl = existing.querySelector('.avatar-nameplate');
+          if (nameEl) nameEl.setAttribute('value', (isHandRaised ? "✋ " : "") + displayName);
+          return;
         }
-        return;
       }
 
       // Create new avatar entity bundle
@@ -1690,30 +1693,26 @@
       shadow.setAttribute('material', 'shader: flat; color: #050814; opacity: 0.55; transparent: true');
       avatarEntity.appendChild(shadow);
 
-      // 2. 3D Skinned GLB model with automatic idle breathing animation
-      var model = document.createElement('a-entity');
-      model.setAttribute('class', 'avatar-model');
-      model.setAttribute('gltf-model', avatarUrl);
-      model.setAttribute('scale', '1.65 1.65 1.65');
-      model.setAttribute('position', '0 0 0');
-      model.setAttribute('animation-mixer', 'clip: *idle*; loop: repeat; crossFadeDuration: 0.4');
       // 2. 3D Model: procedural styled mesh or GLB model
       var model;
       if (avatarUrl && avatarUrl.startsWith('avatar_config:')) {
         // Parse customized procedural avatar configuration
         try {
-          var cfg = JSON.parse(avatarUrl.substring('avatar_config:'.length()));
+          var cfg = JSON.parse(avatarUrl.substring('avatar_config:'.length));
           model = buildProceduralAvatarEntity(cfg);
         } catch (e) {
-          model = document.createElement('a-entity');
+          model = buildProceduralAvatarEntity({});
         }
-      } else {
+      } else if (avatarUrl && avatarUrl.startsWith('http') && !avatarUrl.includes('readyplayer.me')) {
         model = document.createElement('a-entity');
         model.setAttribute('class', 'avatar-model');
         model.setAttribute('gltf-model', avatarUrl);
         model.setAttribute('scale', '1.65 1.65 1.65');
         model.setAttribute('position', '0 0 0');
         model.setAttribute('animation-mixer', 'clip: *idle*; loop: repeat; crossFadeDuration: 0.4');
+      } else {
+        // Fallback to procedural avatar for default/missing/RPM models
+        model = buildProceduralAvatarEntity({});
       }
       avatarEntity.appendChild(model);
 
@@ -1985,10 +1984,9 @@
       _doJitsiConnect(false);
     }
 
-    // Multi-server fallback list: meet.jit.si (stable) first, alpha.jitsi.net as backup
+    // Dedicated Jitsi server matching Teacher Dashboard
     var JITSI_SERVERS = [
-      { domain: 'meet.jit.si', muc: 'conference.meet.jit.si', ws: 'wss://meet.jit.si/xmpp-websocket', bosh: 'https://meet.jit.si/http-bind' },
-      { domain: 'alpha.jitsi.net', muc: 'conference.alpha.jitsi.net', ws: 'wss://alpha.jitsi.net/xmpp-websocket', bosh: 'https://alpha.jitsi.net/http-bind' }
+      { domain: 'meet.jit.si', muc: 'conference.meet.jit.si', ws: 'wss://meet.jit.si/xmpp-websocket', bosh: 'https://meet.jit.si/http-bind' }
     ];
     var _jitsiServerIdx = 0;
     var _jitsiRoomName = '';
@@ -1997,8 +1995,8 @@
       var srv = JITSI_SERVERS[_jitsiServerIdx];
       if (!srv) {
         setStatus('NO SERVER - RETRYING');
-        console.error('[VR-JOIN] All Jitsi servers exhausted. Retrying in 10s...');
-        setTimeout(function () { _jitsiServerIdx = 0; _doJitsiConnect(false); }, 10000);
+        console.error('[VR-JOIN] All Jitsi servers exhausted. Retrying in 5s...');
+        setTimeout(function () { _jitsiServerIdx = 0; _doJitsiConnect(false); }, 5000);
         return;
       }
       var serviceUrl = (useBosh ? srv.bosh : srv.ws) + '?room=' + _jitsiRoomName;
@@ -2024,8 +2022,12 @@
         if (!useBosh) {
           _doJitsiConnect(true);      // retry same server via BOSH
         } else {
-          _jitsiServerIdx++;           // try next server
-          _doJitsiConnect(false);
+          // Both WS and BOSH failed; retry after 5s without abandoning the teacher's cluster
+          setStatus('RECONNECTING...');
+          setTimeout(function() {
+            _jitsiServerIdx = 0;
+            _doJitsiConnect(false);
+          }, 5000);
         }
       });
       jitsiConn.connect();

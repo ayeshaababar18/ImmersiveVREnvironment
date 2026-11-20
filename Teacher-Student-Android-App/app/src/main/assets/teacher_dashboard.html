@@ -1076,6 +1076,10 @@
         }
 
         /* ─── LOGIN OVERLAY ─── */
+        html.in-android #auth-overlay,
+        body.in-android #auth-overlay {
+            display: none !important;
+        }
         #auth-overlay {
             position: fixed;
             top: 0; left: 0; width: 100%; height: 100%;
@@ -1314,6 +1318,11 @@
     </style>
 </head>
 <body>
+    <script>
+        if (window.AndroidBridge) {
+            document.documentElement.classList.add('in-android');
+        }
+    </script>
 
     <!-- ─── LOGIN OVERLAY ─── -->
     <div id="auth-overlay">
@@ -2185,9 +2194,20 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
         }
 
         // ── AUTHENTICATION ──
+        if (window.AndroidBridge) {
+            const initialOverlay = document.getElementById('auth-overlay');
+            if (initialOverlay) initialOverlay.style.display = 'none';
+        }
+
         auth.onAuthStateChanged(user => {
             const overlay = document.getElementById('auth-overlay');
             const errBanner = document.getElementById('login-error');
+
+            // In Android native app, teacher authentication is handled by native Activity
+            if (window.AndroidBridge) {
+                if (overlay) overlay.style.display = 'none';
+                return;
+            }
 
             if (user) {
                 // If currentAuthUser is already set and verified for this uid, keep portal open
@@ -2237,7 +2257,7 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                 });
             } else {
                 currentAuthUser = null;
-                if (overlay) overlay.style.display = 'flex';
+                if (!window.AndroidBridge && overlay) overlay.style.display = 'flex';
             }
         });
 
@@ -3320,9 +3340,9 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                 // 1. Must NOT have status === 'left' and must NOT have leftAt
                 if (p.status === 'left' || p.leftAt) continue;
 
-                // 2. Must have lastSeen < 45s old
+                // 2. Heartbeat check (90s tolerance to accommodate network jitter & clock difference)
                 const lastSeen = p.lastSeen || p.lastSeenAt || p.joinedAt || 0;
-                if (!lastSeen || (now - lastSeen) >= 45000) {
+                if (lastSeen && (now - lastSeen) >= 90000) {
                     continue; // Inactive or stale heartbeat!
                 }
 
@@ -3358,6 +3378,8 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
         }
 
         function listenToLiveParticipants(roomCode) {
+            // In Android WebView, native AndroidBridge manages participant sync via syncStudents
+            if (window.AndroidBridge) return;
             if (liveParticipantsPollInterval) clearInterval(liveParticipantsPollInterval);
             db.ref('sessions/' + roomCode + '/participants').on('value', snap => {
                 liveParticipantsMap = snap.val() || {};

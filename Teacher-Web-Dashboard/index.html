@@ -3332,9 +3332,9 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                 // 1. Must NOT have status === 'left' and must NOT have leftAt
                 if (p.status === 'left' || p.leftAt) continue;
 
-                // 2. Must have lastSeen < 45s old
+                // 2. Heartbeat check (90s tolerance to accommodate network jitter & clock difference)
                 const lastSeen = p.lastSeen || p.lastSeenAt || p.joinedAt || 0;
-                if (!lastSeen || (now - lastSeen) >= 45000) {
+                if (lastSeen && (now - lastSeen) >= 90000) {
                     continue; // Inactive or stale heartbeat!
                 }
 
@@ -3370,6 +3370,8 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
         }
 
         function listenToLiveParticipants(roomCode) {
+            // In Android WebView, native AndroidBridge manages participant sync via syncStudents
+            if (window.AndroidBridge) return;
             if (liveParticipantsPollInterval) clearInterval(liveParticipantsPollInterval);
             db.ref('sessions/' + roomCode + '/participants').on('value', snap => {
                 liveParticipantsMap = snap.val() || {};
