@@ -1,0 +1,357 @@
+{
+  "_format": "Each case: name, args (positional arguments of the function), expected (its return value). null means JSON null.",
+  "buildMuteUpdates": [
+    {
+      "name": "mute one student",
+      "args": [
+        "K7Q2ZP",
+        [
+          "u1"
+        ],
+        true,
+        1700000000000
+      ],
+      "expected": {
+        "sessions/K7Q2ZP/participants/u1/isMuted": true,
+        "sessions/K7Q2ZP/participants/u1/mutedByTeacher": true,
+        "sessions/K7Q2ZP/participants/u1/muteNoticeAt": 1700000000000
+      }
+    },
+    {
+      "name": "unmute one student clears lock and hand",
+      "args": [
+        "K7Q2ZP",
+        [
+          "u1"
+        ],
+        false,
+        1700000000000
+      ],
+      "expected": {
+        "sessions/K7Q2ZP/participants/u1/isMuted": false,
+        "sessions/K7Q2ZP/participants/u1/mutedByTeacher": false,
+        "sessions/K7Q2ZP/participants/u1/unmutedByTeacher": true,
+        "sessions/K7Q2ZP/participants/u1/raisedHand": false,
+        "sessions/K7Q2ZP/participants/u1/raisedHandAt": null
+      }
+    },
+    {
+      "name": "mute two students",
+      "args": [
+        "123456",
+        [
+          "u1",
+          "u2"
+        ],
+        true,
+        5
+      ],
+      "expected": {
+        "sessions/123456/participants/u1/isMuted": true,
+        "sessions/123456/participants/u1/mutedByTeacher": true,
+        "sessions/123456/participants/u1/muteNoticeAt": 5,
+        "sessions/123456/participants/u2/isMuted": true,
+        "sessions/123456/participants/u2/mutedByTeacher": true,
+        "sessions/123456/participants/u2/muteNoticeAt": 5
+      }
+    },
+    {
+      "name": "no students",
+      "args": [
+        "123456",
+        [],
+        true,
+        5
+      ],
+      "expected": {}
+    },
+    {
+      "name": "unmute no students",
+      "args": [
+        "123456",
+        [],
+        false,
+        5
+      ],
+      "expected": {}
+    }
+  ],
+  "buildMuteAllUpdates": [
+    {
+      "name": "mute all sets session flag and each node",
+      "args": [
+        "K7Q2ZP",
+        [
+          "u1",
+          "u2"
+        ],
+        true,
+        1700000000000
+      ],
+      "expected": {
+        "sessions/K7Q2ZP/participants/u1/isMuted": true,
+        "sessions/K7Q2ZP/participants/u1/mutedByTeacher": true,
+        "sessions/K7Q2ZP/participants/u1/muteNoticeAt": 1700000000000,
+        "sessions/K7Q2ZP/participants/u2/isMuted": true,
+        "sessions/K7Q2ZP/participants/u2/mutedByTeacher": true,
+        "sessions/K7Q2ZP/participants/u2/muteNoticeAt": 1700000000000,
+        "sessions/K7Q2ZP/isMuted": true
+      }
+    },
+    {
+      "name": "unmute all clears session flag and each node",
+      "args": [
+        "K7Q2ZP",
+        [
+          "u1",
+          "u2"
+        ],
+        false,
+        1700000000000
+      ],
+      "expected": {
+        "sessions/K7Q2ZP/participants/u1/isMuted": false,
+        "sessions/K7Q2ZP/participants/u1/mutedByTeacher": false,
+        "sessions/K7Q2ZP/participants/u1/unmutedByTeacher": true,
+        "sessions/K7Q2ZP/participants/u1/raisedHand": false,
+        "sessions/K7Q2ZP/participants/u1/raisedHandAt": null,
+        "sessions/K7Q2ZP/participants/u2/isMuted": false,
+        "sessions/K7Q2ZP/participants/u2/mutedByTeacher": false,
+        "sessions/K7Q2ZP/participants/u2/unmutedByTeacher": true,
+        "sessions/K7Q2ZP/participants/u2/raisedHand": false,
+        "sessions/K7Q2ZP/participants/u2/raisedHandAt": null,
+        "sessions/K7Q2ZP/isMuted": false
+      }
+    },
+    {
+      "name": "mute all with nobody still sets the session flag",
+      "args": [
+        "K7Q2ZP",
+        [],
+        true,
+        9
+      ],
+      "expected": {
+        "sessions/K7Q2ZP/isMuted": true
+      }
+    },
+    {
+      "name": "unmute all with nobody still clears the session flag",
+      "args": [
+        "K7Q2ZP",
+        [],
+        false,
+        9
+      ],
+      "expected": {
+        "sessions/K7Q2ZP/isMuted": false
+      }
+    }
+  ],
+  "buildLowerHandUpdates": [
+    {
+      "name": "lower hand",
+      "args": [
+        "K7Q2ZP",
+        "u1"
+      ],
+      "expected": {
+        "sessions/K7Q2ZP/participants/u1/raisedHand": false,
+        "sessions/K7Q2ZP/participants/u1/raisedHandAt": null
+      }
+    },
+    {
+      "name": "lower hand numeric room",
+      "args": [
+        "123456",
+        "abc123"
+      ],
+      "expected": {
+        "sessions/123456/participants/abc123/raisedHand": false,
+        "sessions/123456/participants/abc123/raisedHandAt": null
+      }
+    }
+  ],
+  "muteAllTargets": [
+    {
+      "name": "mute skips left, Left and padded left",
+      "args": [
+        {
+          "a": {
+            "status": "active",
+            "isMuted": false
+          },
+          "b": {
+            "status": "Left"
+          },
+          "c": {
+            "status": "  left  "
+          },
+          "d": {},
+          "e": {
+            "status": "active",
+            "mutedByTeacher": true
+          },
+          "f": {
+            "status": "LEFT",
+            "mutedByTeacher": true
+          },
+          "g": {
+            "status": "joined"
+          }
+        },
+        true
+      ],
+      "expected": [
+        "a",
+        "d",
+        "e",
+        "g"
+      ]
+    },
+    {
+      "name": "unmute includes every node including left",
+      "args": [
+        {
+          "a": {
+            "status": "active",
+            "isMuted": false
+          },
+          "b": {
+            "status": "Left"
+          },
+          "c": {
+            "status": "  left  "
+          },
+          "d": {},
+          "e": {
+            "status": "active",
+            "mutedByTeacher": true
+          },
+          "f": {
+            "status": "LEFT",
+            "mutedByTeacher": true
+          },
+          "g": {
+            "status": "joined"
+          }
+        },
+        false
+      ],
+      "expected": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g"
+      ]
+    },
+    {
+      "name": "missing status counts as present when muting",
+      "args": [
+        {
+          "z": {},
+          "y": {
+            "status": "active"
+          }
+        },
+        true
+      ],
+      "expected": [
+        "y",
+        "z"
+      ]
+    },
+    {
+      "name": "null node counts as present when muting",
+      "args": [
+        {
+          "z": null,
+          "y": {
+            "status": "left"
+          }
+        },
+        true
+      ],
+      "expected": [
+        "z"
+      ]
+    },
+    {
+      "name": "only left students: mute all has no targets",
+      "args": [
+        {
+          "a": {
+            "status": "left"
+          },
+          "b": {
+            "status": "LEFT"
+          }
+        },
+        true
+      ],
+      "expected": []
+    },
+    {
+      "name": "only left students: unmute all still targets them",
+      "args": [
+        {
+          "a": {
+            "status": "left"
+          },
+          "b": {
+            "status": "LEFT"
+          }
+        },
+        false
+      ],
+      "expected": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "name": "missing participants map, muted",
+      "args": [
+        null,
+        true
+      ],
+      "expected": []
+    },
+    {
+      "name": "missing participants map, unmuted",
+      "args": [
+        null,
+        false
+      ],
+      "expected": []
+    },
+    {
+      "name": "empty participants map",
+      "args": [
+        {},
+        false
+      ],
+      "expected": []
+    },
+    {
+      "name": "result is sorted by uid",
+      "args": [
+        {
+          "u3": {},
+          "u1": {},
+          "u2": {
+            "status": "left"
+          }
+        },
+        true
+      ],
+      "expected": [
+        "u1",
+        "u3"
+      ]
+    }
+  ]
+}

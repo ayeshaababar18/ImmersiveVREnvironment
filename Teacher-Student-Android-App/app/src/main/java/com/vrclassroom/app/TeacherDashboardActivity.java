@@ -34,6 +34,7 @@ import com.google.firebase.database.ValueEventListener;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -76,7 +77,7 @@ public class TeacherDashboardActivity extends AppCompatActivity {
     private final Set<String> expandedRosterClassIds = new HashSet<>();
     // Classes currently being auto-ended, so one stale class is not ended twice at once.
     private final Set<String> endingClassIds = new HashSet<>();
-    // Enrollments being written (classId|email), so a double tap cannot start two writes.
+    // Enrollments being written (classId|normalized email or student ID), so a double tap cannot start two writes.
     private final Set<String> enrollInFlight = new HashSet<>();
     private final Handler sweepHandler = new Handler(Looper.getMainLooper());
     private final Runnable sweepRunnable = new Runnable() {
@@ -982,7 +983,10 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         EditText input = new EditText(this);
         input.setHint(R.string.dialog_enroll_student_hint);
         input.setPadding(48, 32, 48, 16);
-        input.setInputType(android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        // Plain text: the teacher types an email address or a student ID / roll number.
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setSingleLine(true);
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(R.string.dialog_enroll_student_title)
                 .setView(input)
@@ -994,19 +998,16 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         dialog.setOnShowListener(shown -> {
             android.widget.Button positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
             positive.setOnClickListener(v -> {
-                String email = input.getText().toString().trim();
-                if (TextUtils.isEmpty(email)) {
-                    Toast.makeText(this, R.string.error_empty_student_email, Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                if (!EmailValidator.isValidEmail(email)) {
-                    Toast.makeText(this, R.string.error_invalid_email, Toast.LENGTH_SHORT).show();
+                String typed = StudentIdentifier.trimmed(input.getText().toString());
+                // Requirement 1.8: an empty or illegal identifier shows a message and runs no lookup.
+                if (!StudentIdentifier.classify(typed).isValid()) {
+                    Toast.makeText(this, R.string.error_enroll_identifier_invalid, Toast.LENGTH_SHORT).show();
                     return;
                 }
                 CharSequence originalLabel = positive.getText();
                 positive.setEnabled(false);
                 positive.setText(R.string.enroll_in_progress);
-                enrollStudentByEmail(classId, email, close -> {
+                enrollStudent(classId, typed, close -> {
                     if (close) {
                         dialog.dismiss();
                     } else {
@@ -1034,41 +1035,69 @@ public class TeacherDashboardActivity extends AppCompatActivity {
      * creates the entry when it is absent (the original enrolledAt is never overwritten), and the
      * student's own enrollments index is always (re)written so a missing index entry heals itself.
      */
-    private void enrollStudentByEmail(String classId, String email, EnrollCallback callback) {
-        String flightKey = classId + "|" + email.toLowerCase(Locale.US);
+    private void enrollStudent(String classId, String typed, EnrollCallback callback) {
+        StudentIdentifier.Identifier ident = StudentIdentifier.classify(typed);
+        List<StudentIdentifier.Query> queries = StudentIdentifier.queriesFor(typed);
+        if (queries.isEmpty()) {
+            // Not reachable from the dialog (it validates first); no lookup for an invalid identifier.
+            Toast.makeText(this, R.string.error_enroll_identifier_invalid, Toast.LENGTH_SHORT).show();
+            callback.onFinished(false);
+            return;
+        }
+        String flightKey = classId + "|" + ident.value;
         if (!enrollInFlight.add(flightKey)) {
             callback.onFinished(false);
             return;
         }
-        mDatabase.child("users").orderByChild("email").equalTo(email)
-                .addListenerForSingleValueEvent(new ValueEventListener() {
-                    @Override
-                    public void onDataChange(@NonNull DataSnapshot snapshot) {
-                        if (!snapshot.exists()) {
-                            Toast.makeText(TeacherDashboardActivity.this, R.string.error_student_not_found, Toast.LENGTH_SHORT).show();
-                            finishEnroll(flightKey, callback, false);
-                            return;
-                        }
-                        String studentUid = null;
-                        for (DataSnapshot userSnap : snapshot.getChildren()) {
-                            if ("student".equals(userSnap.child("role").getValue(String.class))) {
-                                studentUid = userSnap.getKey();
-                                break;
+
+        // Run every query and merge the matches by uid. Listener callbacks run on the main thread.
+        Map<String, StudentIdentifier.UserMatch> matchesByUid = new LinkedHashMap<>();
+        int[] pending = {queries.size()};
+        boolean[] failed = {false};
+        for (StudentIdentifier.Query q : queries) {
+            mDatabase.child("users").orderByChild(q.field).equalTo(q.value)
+                    .addListenerForSingleValueEvent(new ValueEventListener() {
+                        @Override
+                        public void onDataChange(@NonNull DataSnapshot snapshot) {
+                            if (failed[0]) return;
+                            for (DataSnapshot userSnap : snapshot.getChildren()) {
+                                String uid = userSnap.getKey();
+                                if (uid != null && !matchesByUid.containsKey(uid)) {
+                                    matchesByUid.put(uid, new StudentIdentifier.UserMatch(
+                                            uid, userSnap.child("role").getValue(String.class)));
+                                }
+                            }
+                            if (--pending[0] == 0) {
+                                onEnrollLookupDone(classId, typed, matchesByUid, flightKey, callback);
                             }
                         }
-                        if (TextUtils.isEmpty(studentUid)) {
-                            Toast.makeText(TeacherDashboardActivity.this, "This user is not a student", Toast.LENGTH_SHORT).show();
+
+                        @Override
+                        public void onCancelled(@NonNull DatabaseError error) {
+                            if (failed[0]) return;
+                            failed[0] = true;
+                            Toast.makeText(TeacherDashboardActivity.this, R.string.error_db, Toast.LENGTH_SHORT).show();
                             finishEnroll(flightKey, callback, false);
-                            return;
                         }
-                        writeEnrollment(classId, studentUid, flightKey, callback);
-                    }
-                    @Override
-                    public void onCancelled(@NonNull DatabaseError error) {
-                        Toast.makeText(TeacherDashboardActivity.this, R.string.error_db, Toast.LENGTH_SHORT).show();
-                        finishEnroll(flightKey, callback, false);
-                    }
-                });
+                    });
+        }
+    }
+
+    private void onEnrollLookupDone(String classId, String typed,
+                                    Map<String, StudentIdentifier.UserMatch> matchesByUid,
+                                    String flightKey, EnrollCallback callback) {
+        // A teacher match counts as "none", so the message does not reveal that a teacher account exists.
+        StudentIdentifier.Resolution resolved =
+                StudentIdentifier.resolve(new ArrayList<>(matchesByUid.values()));
+        if (StudentIdentifier.STATUS_NONE.equals(resolved.status)) {
+            Toast.makeText(this, getString(R.string.error_student_not_found, typed), Toast.LENGTH_SHORT).show();
+            finishEnroll(flightKey, callback, false);
+        } else if (StudentIdentifier.STATUS_MANY.equals(resolved.status)) {
+            Toast.makeText(this, R.string.error_enroll_ambiguous, Toast.LENGTH_SHORT).show();
+            finishEnroll(flightKey, callback, false);
+        } else {
+            writeEnrollment(classId, resolved.uid, flightKey, callback);
+        }
     }
 
     private void writeEnrollment(String classId, String studentUid, String flightKey, EnrollCallback callback) {

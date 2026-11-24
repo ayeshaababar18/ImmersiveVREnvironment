@@ -43,6 +43,25 @@ public class StudentSessionActivity extends AppCompatActivity {
     private boolean isHandRaised = false;
     private volatile boolean isFocusActive = false;
 
+    // Teacher mute lock (Requirement 4). The last known value is kept when a read fails (4.12).
+    // teacherMuteKnown is false until the first participant snapshot arrives; the page refuses
+    // to unmute while the lock is unknown, and so does the bridge.
+    private volatile boolean teacherMuteLocked = false;
+    private volatile boolean teacherMuteKnown = false;
+    private volatile boolean lastRaisedHand = false;
+    private Boolean lastSessionMuted = null;
+    private static final long LISTENER_RETRY_MS = 3000;
+
+    private com.google.firebase.database.ValueEventListener sessionListener;
+    private com.google.firebase.database.ValueEventListener participantListener;
+    private final Handler listenerRetryHandler = new Handler(Looper.getMainLooper());
+    private final Runnable participantRetryRunnable = new Runnable() {
+        @Override
+        public void run() {
+            attachParticipantListener();
+        }
+    };
+
     private final Handler heartbeatHandler = new Handler(Looper.getMainLooper());
     private final Runnable heartbeatRunnable = new Runnable() {
         @Override
@@ -78,8 +97,11 @@ public class StudentSessionActivity extends AppCompatActivity {
             Map<String, Object> disconnectUpdates = new HashMap<>();
             disconnectUpdates.put("status", "left");
             disconnectUpdates.put("leftAt", ServerValue.TIMESTAMP);
-            participantRef.onDisconnect().updateChildren(disconnectUpdates);
             attendanceRef.onDisconnect().updateChildren(disconnectUpdates);
+            // 5.8, 6.4: a lost connection also lowers the hand and clears inVR (participant node only)
+            Map<String, Object> participantDisconnect = new HashMap<>(disconnectUpdates);
+            participantDisconnect.putAll(MuteLock.leaveFields());
+            participantRef.onDisconnect().updateChildren(participantDisconnect);
 
             heartbeatHandler.removeCallbacks(heartbeatRunnable);
             heartbeatHandler.postDelayed(heartbeatRunnable, 15000);
@@ -93,10 +115,15 @@ public class StudentSessionActivity extends AppCompatActivity {
             Map<String, Object> leaveUpdate = new HashMap<>();
             leaveUpdate.put("status", "left");
             leaveUpdate.put("leftAt", ServerValue.TIMESTAMP);
+            // 5.8, 6.3: leaving lowers the hand and clears inVR (participant node only)
+            Map<String, Object> participantLeave = new HashMap<>(leaveUpdate);
+            participantLeave.putAll(MuteLock.leaveFields());
             mDatabase.child("sessions").child(roomCode).child("participants")
-                    .child(user.getUid()).updateChildren(leaveUpdate);
+                    .child(user.getUid()).updateChildren(participantLeave);
             mDatabase.child("attendance").child(roomCode)
                     .child(user.getUid()).updateChildren(leaveUpdate);
+            isHandRaised = false;
+            lastRaisedHand = false;
         }
     }
 
@@ -258,6 +285,9 @@ public class StudentSessionActivity extends AppCompatActivity {
                 if (!isSetupComplete && url != null && url.contains("vr_classroom.html")) {
                     isSetupComplete = true;
                     webView.evaluateJavascript("updateRoomCode('" + roomCode + "');", null);
+                    // The participant snapshot may have arrived before the page was ready (4.10).
+                    pushLockStateToPage();
+                    pushHandStateToPage();
                 }
             }
         });
@@ -284,19 +314,48 @@ public class StudentSessionActivity extends AppCompatActivity {
         public void setMuteState(boolean muted) {
             FirebaseUser user = mAuth.getCurrentUser();
             if (user != null && roomCode != null) {
+                // 4.5: while the teacher lock is on (or not yet known) the mic cannot be turned on.
+                if (!muted && refuseUnmute()) return;
                 isMuted = muted;
                 mDatabase.child("sessions").child(roomCode).child("participants")
                         .child(user.getUid()).child("isMuted").setValue(muted);
             }
         }
 
+        /** Hand toggle for older pages. New pages call setHandRaised(boolean). */
         @JavascriptInterface
         public void raiseHand() {
+            setHandRaised(!isHandRaised);
+        }
+
+        /** 5.1, 5.2: one update of raisedHand and raisedHandAt. The lock never blocks this (5.3). */
+        @JavascriptInterface
+        public void setHandRaised(boolean raised) {
             FirebaseUser user = mAuth.getCurrentUser();
             if (user != null && roomCode != null) {
-                isHandRaised = !isHandRaised;
+                isHandRaised = raised;
+                lastRaisedHand = raised;
+                Map<String, Object> hand = new HashMap<>();
+                hand.put("raisedHand", raised);
+                hand.put("raisedHandAt", raised ? ServerValue.TIMESTAMP : null);
                 mDatabase.child("sessions").child(roomCode).child("participants")
-                        .child(user.getUid()).child("raisedHand").setValue(isHandRaised);
+                        .child(user.getUid()).updateChildren(hand);
+            }
+        }
+
+        /** 6.1, 6.2, 6.4: inVR follows the VR mode; the server clears it if the connection is lost. */
+        @JavascriptInterface
+        public void setInVR(boolean inVR) {
+            FirebaseUser user = mAuth.getCurrentUser();
+            if (user != null && roomCode != null) {
+                DatabaseReference ref = mDatabase.child("sessions").child(roomCode).child("participants")
+                        .child(user.getUid()).child("inVR");
+                ref.setValue(inVR);
+                if (inVR) {
+                    ref.onDisconnect().setValue(false);
+                } else {
+                    ref.onDisconnect().cancel();
+                }
             }
         }
 
@@ -304,7 +363,9 @@ public class StudentSessionActivity extends AppCompatActivity {
         public void toggleMute() {
             FirebaseUser user = mAuth.getCurrentUser();
             if (user != null && roomCode != null) {
-                isMuted = !isMuted;
+                boolean next = !isMuted;
+                if (!next && refuseUnmute()) return;
+                isMuted = next;
                 mDatabase.child("sessions").child(roomCode).child("participants")
                         .child(user.getUid()).child("isMuted").setValue(isMuted);
             }
@@ -327,19 +388,23 @@ public class StudentSessionActivity extends AppCompatActivity {
         if (user == null || roomCode == null) return;
 
         // Listen for Global Mute and End Class
-        mDatabase.child("sessions").child(roomCode).addValueEventListener(new com.google.firebase.database.ValueEventListener() {
+        sessionListener = new com.google.firebase.database.ValueEventListener() {
             @Override
             public void onDataChange(com.google.firebase.database.DataSnapshot snapshot) {
                 if (!snapshot.exists()) return;
-                
+
+                // D4: this listener fires on every session field change (heartbeats included). The per-student
+                // lock is enforced by the participant listener, so here only the change to "muted" shows a notice.
                 Boolean globalMute = snapshot.child("isMuted").getValue(Boolean.class);
-                if (globalMute != null && globalMute) {
-                    runOnUiThread(() -> {
-                        if (webView != null) webView.evaluateJavascript("forceMute();", null);
-                        Toast.makeText(StudentSessionActivity.this, "The teacher has muted the class", Toast.LENGTH_SHORT).show();
-                    });
+                boolean muteNow = globalMute != null && globalMute;
+                boolean muteBefore = lastSessionMuted != null && lastSessionMuted;
+                boolean firstSnapshot = lastSessionMuted == null;
+                lastSessionMuted = muteNow;
+                if (muteNow && !muteBefore && !firstSnapshot) {
+                    runOnUiThread(() -> Toast.makeText(StudentSessionActivity.this, "The teacher has muted the class", Toast.LENGTH_SHORT).show());
                 }
-                
+
+
                 String status = snapshot.child("status").getValue(String.class);
                 if ("closed".equalsIgnoreCase(status) || "ended".equalsIgnoreCase(status)) {
                     runOnUiThread(() -> {
@@ -351,36 +416,93 @@ public class StudentSessionActivity extends AppCompatActivity {
 
             @Override
             public void onCancelled(com.google.firebase.database.DatabaseError error) {}
-        });
+        };
+        mDatabase.child("sessions").child(roomCode).addValueEventListener(sessionListener);
 
-        // Listen for specific student kicks or targeted mutes
-        mDatabase.child("sessions").child(roomCode).child("participants").child(user.getUid())
-            .addValueEventListener(new com.google.firebase.database.ValueEventListener() {
-                @Override
-                public void onDataChange(com.google.firebase.database.DataSnapshot snapshot) {
-                    if (!snapshot.exists()) return;
+        // Listen for kicks, the teacher mute lock and the raised hand of this student
+        attachParticipantListener();
+    }
 
-                    Boolean kicked = snapshot.child("kicked").getValue(Boolean.class);
-                    if (kicked != null && kicked) {
-                        runOnUiThread(() -> {
-                            Toast.makeText(StudentSessionActivity.this, "You have been removed from the session", Toast.LENGTH_LONG).show();
-                            finish();
-                        });
-                    }
+    /**
+     * Listens to this student's participant node. The teacher mute lock is read from here on every change
+     * and forwarded to the page. It is never cleared from this side (D1): only the teacher unmutes (4.6).
+     * If the read fails, the last known lock stays in force and the listener is attached again (4.12).
+     */
+    private void attachParticipantListener() {
+        FirebaseUser user = mAuth.getCurrentUser();
+        if (user == null || roomCode == null || isFinishing()) return;
+        DatabaseReference ref = mDatabase.child("sessions").child(roomCode).child("participants").child(user.getUid());
+        if (participantListener != null) ref.removeEventListener(participantListener);
 
-                    Boolean mutedByTeacher = snapshot.child("mutedByTeacher").getValue(Boolean.class);
-                    if (mutedByTeacher != null && mutedByTeacher) {
-                        runOnUiThread(() -> {
-                            if (webView != null) webView.evaluateJavascript("forceMute();", null);
-                            Toast.makeText(StudentSessionActivity.this, "You were muted by the teacher", Toast.LENGTH_SHORT).show();
-                            mDatabase.child("sessions").child(roomCode).child("participants").child(user.getUid()).child("mutedByTeacher").setValue(false);
-                        });
-                    }
+        participantListener = new com.google.firebase.database.ValueEventListener() {
+            @Override
+            public void onDataChange(com.google.firebase.database.DataSnapshot snapshot) {
+                if (!snapshot.exists()) return;
+
+                Boolean kicked = snapshot.child("kicked").getValue(Boolean.class);
+                if (kicked != null && kicked) {
+                    runOnUiThread(() -> {
+                        Toast.makeText(StudentSessionActivity.this, "You have been removed from the session", Toast.LENGTH_LONG).show();
+                        finish();
+                    });
                 }
 
-                @Override
-                public void onCancelled(com.google.firebase.database.DatabaseError error) {}
-            });
+                // Only the boolean true is a lock (same rule as MuteLock / buildJoinData).
+                boolean locked = MuteLock.isTrue(snapshot.child("mutedByTeacher").getValue());
+                boolean newlyLocked = teacherMuteKnown && !teacherMuteLocked && locked;
+                teacherMuteLocked = locked;
+                teacherMuteKnown = true;
+                if (locked) isMuted = true;
+                if (newlyLocked) {
+                    runOnUiThread(() -> Toast.makeText(StudentSessionActivity.this, "You were muted by the teacher", Toast.LENGTH_SHORT).show());
+                }
+                pushLockStateToPage();
+
+                // D8: one source of truth. The page follows a teacher unmute or lower-hand (5.6, 5.7).
+                boolean raised = MuteLock.isTrue(snapshot.child("raisedHand").getValue());
+                isHandRaised = raised;
+                lastRaisedHand = raised;
+                pushHandStateToPage();
+            }
+
+            @Override
+            public void onCancelled(com.google.firebase.database.DatabaseError error) {
+                // Keep teacherMuteLocked as it is and try again.
+                android.util.Log.w("VR_STUDENT", "Participant listener cancelled: " + (error != null ? error.getMessage() : ""));
+                listenerRetryHandler.removeCallbacks(participantRetryRunnable);
+                listenerRetryHandler.postDelayed(participantRetryRunnable, LISTENER_RETRY_MS);
+            }
+        };
+        ref.addValueEventListener(participantListener);
+    }
+
+    /** True when an unmute must be refused: the lock is on, or it is not known yet (same rule as micReducer). */
+    private boolean refuseUnmute() {
+        if (teacherMuteLocked || !teacherMuteKnown) {
+            // Let the page correct itself (4.5).
+            pushLockStateToPage();
+            return true;
+        }
+        return false;
+    }
+
+    private void pushLockStateToPage() {
+        if (!teacherMuteKnown) return;
+        final boolean locked = teacherMuteLocked;
+        runOnUiThread(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript("if(window.setTeacherMuteLock) window.setTeacherMuteLock(" + locked + ");", null);
+            }
+        });
+    }
+
+    private void pushHandStateToPage() {
+        final boolean raised = lastRaisedHand;
+        runOnUiThread(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript("if(window.setHandState) window.setHandState(" + raised + ");", null);
+            }
+        });
     }
 
     @Override

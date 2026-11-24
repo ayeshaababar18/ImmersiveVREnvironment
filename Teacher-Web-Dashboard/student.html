@@ -101,6 +101,9 @@
       .hud-btn.active { background: #3b82f6; color: white; border-color: #60a5fa; box-shadow: 0 6px 16px rgba(59, 130, 246, 0.5); }
       .hud-btn.danger { background: #ef4444; border-color: #f87171; box-shadow: 0 6px 16px rgba(239, 68, 68, 0.4); }
       .hud-btn.danger-call { width: 70px; border-radius: 35px; background: #ef4444; }
+      /* Teacher mute lock: the button stays clickable (aria-disabled, not disabled) so the student sees "Muted by teacher" */
+      .hud-btn.locked { background: #7f1d1d; border-color: #fca5a5; box-shadow: 0 6px 16px rgba(127, 29, 29, 0.5); cursor: not-allowed; }
+      .hud-btn.locked::before { content: "\1F512"; position: absolute; top: -6px; right: -4px; font-size: 14px; line-height: 1; }
 
       /* Tooltip on hover */
       .hud-btn::after {
@@ -262,6 +265,94 @@
       let isScreenShareActive = false;
       let screenShareUpdateInterval = null;
 
+      // vr-class-fixes: pure rules (the same blocks are carried by vr_classroom.html in the Android app)
+    // <vr-class-fixes:mic-lock>
+    // state: { micOn: bool, locked: true | false | null (null = not known yet) }
+    function micReducer(state, event) {
+      switch (event.type) {
+        case 'lock':   return { micOn: false, locked: true };
+        case 'unlock': return { micOn: false, locked: false };            // 4.9: mic stays off
+        case 'toggle':
+          if (state.locked !== false) return state;                        // locked or unknown: refuse
+          return { micOn: !state.micOn, locked: false };
+        default:       return state;
+      }
+    }
+    function micToggleNotice(state) {
+      if (state.locked === true)  return { text: 'Muted by teacher', ms: 3000 };   // 3.5, 4.11
+      if (state.locked === null)  return { text: 'Checking mute status…', ms: 3000 };
+      return null;
+    }
+    function micViewModel(state) {
+      return { disabled: state.locked !== false, lockedIndicator: state.locked === true };
+    }
+    // </vr-class-fixes:mic-lock>
+
+    // <vr-class-fixes:join-data>
+    function buildJoinData(existingNode, sessionMuted, base) {
+      var keepLock = !!(existingNode && existingNode.mutedByTeacher === true) || sessionMuted === true;
+      var d = Object.assign({}, base);                 // displayName, avatar..., status, timestamps
+      d.isMuted = keepLock;
+      d.mutedByTeacher = keepLock;
+      d.raisedHand = false;                            // fresh join
+      d.raisedHandAt = null;
+      d.inVR = false;                                  // 6.5
+      return d;
+    }
+    // </vr-class-fixes:join-data>
+
+    // <vr-class-fixes:hand-state>
+    // 5.1, 5.2: the next state and the fields to write. '.sv' is the Firebase server timestamp placeholder
+    // (the value of firebase.database.ServerValue.TIMESTAMP and of Java ServerValue.TIMESTAMP).
+    function toggleHandPlan(handRaised) {
+      var next = !handRaised;
+      return {
+        next: next,
+        payload: { raisedHand: next, raisedHandAt: next ? { '.sv': 'timestamp' } : null }
+      };
+    }
+
+    // 5.8, 6.3: written together with the existing status / leftAt writes when the student leaves,
+    // and as the onDisconnect update.
+    function buildLeaveUpdates(roomCode, uid, nowMs) {
+      var p = 'sessions/' + roomCode + '/participants/' + uid;
+      var u = {};
+      u[p + '/raisedHand'] = false;
+      u[p + '/raisedHandAt'] = null;
+      u[p + '/inVR'] = false;
+      return u;
+    }
+    // </vr-class-fixes:hand-state>
+
+    // <vr-class-fixes:vr-presence>
+    // state: { joined: bool, inVR: bool }; event: { type: 'join' | 'enterVR' | 'exitVR' | 'leave' | 'disconnect' }
+    function vrPresenceReducer(state, event) {
+      switch (event.type) {
+        case 'join':       return { joined: true, inVR: false };                 // 6.5
+        case 'enterVR':    return state.joined ? { joined: true, inVR: true } : state;    // 6.1
+        case 'exitVR':     return state.joined ? { joined: true, inVR: false } : state;   // 6.2
+        case 'leave':
+        case 'disconnect': return { joined: false, inVR: false };                // 6.3, 6.4
+        default:           return state;
+      }
+    }
+
+    // syncVRPresence() writes only when the value differs from the last value written. After join the last value is false.
+    function shouldSyncVR(lastWritten, now) { return !!lastWritten !== !!now; }
+
+    function buildInVRUpdate(roomCode, uid, inVR) {
+      var u = {};
+      u['sessions/' + roomCode + '/participants/' + uid + '/inVR'] = !!inVR;
+      return u;
+    }
+    // </vr-class-fixes:vr-presence>
+
+      // Page state driven by the blocks above.
+      let micState = { micOn: false, locked: null };            // the mic starts off; the first participant snapshot sets the lock
+      function applyMicState(next) { micState = next; isAudioMuted = !next.micOn; }
+      let vrPresenceState = { joined: false, inVR: false };
+      let vrLastWritten = false;
+
       // --- FIREBASE WHITEBOARD SYNC ---
       const firebaseConfig = {
           apiKey: "AIzaSyD0gjJbKWJpi8UkNispGFHN3jnxZKKshxE",
@@ -271,6 +362,7 @@
       };
       if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
       const db = firebase.database();
+      window.db = db; // the presence code below checks window.db; a top-level const is not a window property
       
       const wbCanvas = document.getElementById('whiteboard-canvas');
       const wbCtx = wbCanvas.getContext('2d');
@@ -465,6 +557,27 @@
       // --- Student Presence & 15s Heartbeat ---
       let _stuPresenceHb = null;
       let _stuStudentUid = null;
+      let _stuPartRef = null;
+      let _stuPartRetry = null;
+
+      // Follows the participant node: the teacher mute lock (4.3, 4.6, 4.9) and the raised hand (5.6, 5.7).
+      // On a read error the last known state is kept and the listener is attached again (4.12).
+      function attachParticipantListener(pRef) {
+          if (_stuPartRef) _stuPartRef.off('value');
+          if (_stuPartRetry) { clearTimeout(_stuPartRetry); _stuPartRetry = null; }
+          _stuPartRef = pRef;
+          pRef.on('value', (snap) => {
+              const v = snap.val() || {};
+              setTeacherMuteLock(v.mutedByTeacher === true);
+              setHandState(v.raisedHand === true);
+          }, (err) => {
+              console.warn('[VR] Participant listener error, retrying:', err);
+              _stuPartRetry = setTimeout(() => {
+                  _stuPartRetry = null;
+                  if (_stuPartRef === pRef) attachParticipantListener(pRef);
+              }, 3000);
+          });
+      }
 
       function initWebStudentPresence(code, uid) {
           if (!code || !window.firebase || !window.db) return;
@@ -492,15 +605,35 @@
               lastSeenAt: Date.now(),
               displayName: "Web Student"
           };
-          pRef.update(joinData);
+          // 6.5: a join starts with inVR false and no raised hand; the page follows what the join writes.
+          vrPresenceState = vrPresenceReducer(vrPresenceState, { type: 'join' });
+          vrLastWritten = false;
+          setHandState(false);
+
+          // 4.10: keep an active teacher mute lock across a rejoin (buildJoinData merges the existing node and the session flag).
+          Promise.all([
+              pRef.once('value'),
+              db.ref('sessions/' + code + '/isMuted').once('value')
+          ]).then(([partSnap, mutedSnap]) => {
+              pRef.update(buildJoinData(partSnap.val(), mutedSnap.val(), joinData));
+          }).catch((e) => {
+              // The lock could not be read: write the plain join fields and reset the presence fields,
+              // and leave the lock fields alone. The participant listener below delivers the lock when the read works.
+              console.warn('[VR] Join lock read failed:', e);
+              pRef.update(Object.assign({ raisedHand: false, raisedHandAt: null, inVR: false }, joinData));
+          }).then(() => {
+              syncVRPresence(); // the join wrote inVR=false; write true again if the student is already in VR mode
+          });
           aRef.update(joinData);
+          attachParticipantListener(pRef);
 
           // Server-side onDisconnect sets left+leftAt (covers kill/network loss)
           const disc = {
               status: 'left',
               leftAt: firebase.database.ServerValue.TIMESTAMP
           };
-          pRef.onDisconnect().update(disc);
+          // 5.8, 6.4: a lost connection also clears the raised hand and inVR (same fields as buildLeaveUpdates)
+          pRef.onDisconnect().update(Object.assign({ raisedHand: false, raisedHandAt: null, inVR: false }, disc));
           aRef.onDisconnect().update(disc);
 
           if (_stuPresenceHb) clearInterval(_stuPresenceHb);
@@ -519,12 +652,19 @@
               clearInterval(_stuPresenceHb);
               _stuPresenceHb = null;
           }
+          // 6.3, 5.8: leaving clears inVR and the raised hand
+          vrPresenceState = vrPresenceReducer(vrPresenceState, { type: 'leave' });
+          vrLastWritten = false;
+          if (isHandRaised) { isHandRaised = false; updateHandUI(); }
           if (currentRoomCode && _stuStudentUid && window.firebase && window.db) {
               const leave = {
                   status: 'left',
                   leftAt: firebase.database.ServerValue.TIMESTAMP
               };
-              db.ref('sessions/' + currentRoomCode + '/participants/' + _stuStudentUid).update(leave);
+              const leavePath = 'sessions/' + currentRoomCode + '/participants/' + _stuStudentUid;
+              const leaveMap = buildLeaveUpdates(currentRoomCode, _stuStudentUid, Date.now());
+              Object.keys(leave).forEach((k) => { leaveMap[leavePath + '/' + k] = leave[k]; });
+              db.ref().update(leaveMap);
               db.ref('attendance/' + currentRoomCode + '/' + _stuStudentUid).update(leave);
           }
       }
@@ -764,6 +904,7 @@
           }
 
           isStereoMode = true;
+          syncVRPresence(); // 6.1 (before the early returns below, so every path reports the VR state)
 
           if (scene.renderer && scene.renderer.xr && scene.renderer.xr.isPresenting) {
               console.log('[VR] WebXR presenting in stereo');
@@ -819,6 +960,7 @@
 
       function disableStereoscopicView(scene) {
           isStereoMode = false;
+          syncVRPresence(); // 6.2
           const divider = document.getElementById('vr-center-divider');
           if (divider) divider.style.display = 'none';
 
@@ -836,29 +978,138 @@
       }
 
       // --- HUD ACTIONS & ANDROID BRIDGE ---
+      let _noticeTimer = null;
+      // A DOM line for the flat view (this page has no 3D console).
+      function showNotice(text, ms) {
+          ms = ms || 3000;
+          let el = document.getElementById('vr-notice-line');
+          if (!el) {
+              el = document.createElement('div');
+              el.id = 'vr-notice-line';
+              el.setAttribute('role', 'status');
+              el.setAttribute('aria-live', 'polite');
+              el.style.cssText = 'position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:10001;color:#fff;background:#7f1d1d;border:1px solid #fca5a5;font:700 14px sans-serif;padding:8px 16px;border-radius:10px;pointer-events:none;display:none;';
+              document.body.appendChild(el);
+          }
+          el.textContent = text;
+          el.style.display = 'block';
+          if (_noticeTimer) clearTimeout(_noticeTimer);
+          _noticeTimer = setTimeout(() => {
+              el.style.display = 'none';
+              _noticeTimer = null;
+          }, ms);
+      }
+
+      function updateMicUI() {
+          const vm = micViewModel(micState);
+          const btn = document.getElementById('btn-mic');
+          if (!btn) return;
+          btn.classList.toggle('danger', isAudioMuted);
+          btn.classList.toggle('active', !isAudioMuted);
+          btn.classList.toggle('locked', vm.lockedIndicator);
+          // aria-disabled, not the disabled attribute: a disabled button gets no click, so the student
+          // would not see "Muted by teacher" (4.4 together with 4.11).
+          btn.setAttribute('aria-disabled', vm.disabled ? 'true' : 'false');
+          btn.setAttribute('data-tooltip', vm.lockedIndicator ? 'Muted by teacher' : 'Mic Toggle');
+      }
+
+      function updateHandUI() {
+          const btn = document.getElementById('btn-hand');
+          if (btn) btn.classList.toggle('active', isHandRaised);
+      }
+
+      // The only entry that can turn the microphone on. micReducer refuses while the teacher lock is on or unknown.
       function toggleMute() {
-          isAudioMuted = !isAudioMuted;
+          const next = micReducer(micState, { type: 'toggle' });
+          if (next === micState) {
+              const notice = micToggleNotice(micState);
+              if (notice) showNotice(notice.text, notice.ms);
+              if (localAudioTrack && localAudioTrack.isMuted && !localAudioTrack.isMuted()) localAudioTrack.mute().catch(() => {});
+              updateMicUI();
+              return;
+          }
+          applyMicState(next);
           if (localAudioTrack) {
               if (isAudioMuted) localAudioTrack.mute().catch(() => {});
               else localAudioTrack.unmute().catch(() => {});
           }
-          const btn = document.getElementById('btn-mic');
-          if (btn) {
-              btn.classList.toggle('danger', isAudioMuted);
-              btn.classList.toggle('active', !isAudioMuted);
-          }
+          updateMicUI();
           if (window.AndroidBridge && window.AndroidBridge.toggleMute) {
               window.AndroidBridge.toggleMute();
           }
       }
 
-      function raiseHand() {
-          isHandRaised = !isHandRaised;
-          const btn = document.getElementById('btn-hand');
-          if (btn) btn.classList.toggle('active', isHandRaised);
-          if (window.AndroidBridge && window.AndroidBridge.raiseHand) {
-              window.AndroidBridge.raiseHand();
+      // Called by the participant listener. The lock is applied only when it changes,
+      // so an unrelated change (heartbeat) never switches off a live microphone.
+      function setTeacherMuteLock(locked) {
+          locked = (locked === true || locked === 'true');
+          if (micState.locked === locked) {
+              if (locked && localAudioTrack && localAudioTrack.isMuted && !localAudioTrack.isMuted()) localAudioTrack.mute().catch(() => {});
+              return;
           }
+          applyMicState(micReducer(micState, { type: locked ? 'lock' : 'unlock' }));
+          if (localAudioTrack) localAudioTrack.mute().catch(() => {});   // 4.3: the lock turns the Jitsi track off at once
+          updateMicUI();
+      }
+
+      // Writes to the participant node from the page's own Firebase client.
+      function pageWriteParticipant(fields) {
+          if (!window.db || !currentRoomCode || !_stuStudentUid) return;
+          const out = {};
+          Object.keys(fields).forEach((k) => {
+              const v = fields[k];
+              out[k] = (v && v['.sv'] === 'timestamp') ? firebase.database.ServerValue.TIMESTAMP : v;
+          });
+          db.ref('sessions/' + currentRoomCode + '/participants/' + _stuStudentUid).update(out);
+      }
+
+      // The hand button is never locked by the teacher mute (5.3). The name stays raiseHand() (Requirement 8.2).
+      function raiseHand() {
+          const plan = toggleHandPlan(isHandRaised);
+          isHandRaised = plan.next;
+          updateHandUI();
+          const bridge = window.AndroidBridge;
+          if (bridge && bridge.setHandRaised) {
+              try { bridge.setHandRaised(plan.next); } catch (e) { console.warn('AndroidBridge.setHandRaised error:', e); }
+          } else if (bridge && bridge.raiseHand) {
+              try { bridge.raiseHand(); } catch (e) { console.warn('AndroidBridge.raiseHand error:', e); }
+          } else {
+              pageWriteParticipant(plan.payload);
+          }
+      }
+
+      // Follows a teacher unmute or a teacher lower-hand (5.6, 5.7).
+      function setHandState(raised) {
+          raised = (raised === true || raised === 'true');
+          if (raised === isHandRaised) return;
+          isHandRaised = raised;
+          updateHandUI();
+      }
+
+      function isInVRMode() {
+          const s = document.querySelector('a-scene');
+          return !!(isStereoMode || (s && s.is && s.is('vr-mode')));
+      }
+
+      function writeInVR(value) {
+          const bridge = window.AndroidBridge;
+          if (bridge && bridge.setInVR) {
+              try { bridge.setInVR(value); } catch (e) { console.warn('AndroidBridge.setInVR error:', e); }
+          } else if (window.db && currentRoomCode && _stuStudentUid) {
+              db.ref().update(buildInVRUpdate(currentRoomCode, _stuStudentUid, value));
+              if (value) {
+                  // 6.4: a closed page or a lost connection clears the flag. Left registered after an exit: it only ever writes false.
+                  db.ref('sessions/' + currentRoomCode + '/participants/' + _stuStudentUid + '/inVR').onDisconnect().set(false);
+              }
+          }
+      }
+
+      // 6.1, 6.2: reads the VR state, runs it through the reducer and writes inVR only when it changed.
+      function syncVRPresence() {
+          vrPresenceState = vrPresenceReducer(vrPresenceState, { type: isInVRMode() ? 'enterVR' : 'exitVR' });
+          if (!shouldSyncVR(vrLastWritten, vrPresenceState.inVR)) return;
+          vrLastWritten = vrPresenceState.inVR;
+          writeInVR(vrLastWritten);
       }
 
       function endClass() {
@@ -877,6 +1128,7 @@
 
       // Read room code on load from URL param or evaluateJavascript
       window.addEventListener('load', () => {
+          updateMicUI(); // shows the "lock not known yet" state until the first participant snapshot arrives
           const urlParams = new URLSearchParams(window.location.search);
           const roomFromUrl = urlParams.get('room') || window.location.hash.replace('#', '');
           if (roomFromUrl) {
@@ -888,9 +1140,11 @@
               scene.addEventListener('enter-vr', () => {
                   setTimeout(fixScreen, 300);
                   enableStereoscopicView(scene);
+                  syncVRPresence();
               });
               scene.addEventListener('exit-vr', () => {
                   disableStereoscopicView(scene);
+                  syncVRPresence();
               });
           }
       });

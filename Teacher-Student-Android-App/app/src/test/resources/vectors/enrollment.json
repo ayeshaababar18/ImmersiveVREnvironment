@@ -1,0 +1,55 @@
+{
+  "_comment": "Pinned inputs and expected outputs for the vr-class-fixes enrollment block (classifyIdentifier, resolveStudent, buildEnrollmentWrites). classifyIdentifier uses the page email check: shape check plus allowed domain (gmail.com, outlook.com, hotmail.com, yahoo.com, icloud.com, live.com, msn.com, *.edu, *.edu.xx, *.ac.xx). Keep this file byte-identical with Teacher-Student-Android-App/app/src/test/resources/vectors/enrollment.json.",
+  "classify": [
+    { "input": "student@gmail.com", "expected": { "kind": "email", "value": "student@gmail.com", "field": "email" } },
+    { "input": "  Student@Gmail.COM  ", "expected": { "kind": "email", "value": "student@gmail.com", "field": "email" } },
+    { "input": "ali.khan@lahore.edu.pk", "expected": { "kind": "email", "value": "ali.khan@lahore.edu.pk", "field": "email" } },
+    { "input": "FA21-BCS-045", "expected": { "kind": "studentId", "value": "fa21-bcs-045", "field": "universityIdKey" } },
+    { "input": "  fa21-bcs-045\t", "expected": { "kind": "studentId", "value": "fa21-bcs-045", "field": "universityIdKey" } },
+    { "input": "12345", "expected": { "kind": "studentId", "value": "12345", "field": "universityIdKey" } },
+    { "input": "A", "expected": { "kind": "studentId", "value": "a", "field": "universityIdKey" } },
+    { "input": "a-1", "expected": { "kind": "studentId", "value": "a-1", "field": "universityIdKey" } },
+    { "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "expected": { "kind": "studentId", "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "field": "universityIdKey" } },
+    { "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "expected": { "kind": "invalid", "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "field": null } },
+    { "input": "", "expected": { "kind": "invalid", "value": "", "field": null } },
+    { "input": "   ", "expected": { "kind": "invalid", "value": "", "field": null } },
+    { "input": "---", "expected": { "kind": "invalid", "value": "---", "field": null } },
+    { "input": "fa21 bcs 045", "expected": { "kind": "invalid", "value": "fa21 bcs 045", "field": null } },
+    { "input": "fa21_bcs_045", "expected": { "kind": "invalid", "value": "fa21_bcs_045", "field": null } },
+    { "input": "id#1", "expected": { "kind": "invalid", "value": "id#1", "field": null } },
+    { "input": "fa21-bcs-045é", "expected": { "kind": "invalid", "value": "fa21-bcs-045é", "field": null } },
+    { "input": "name@", "expected": { "kind": "invalid", "value": "name@", "field": null } },
+    { "input": "@gmail.com", "expected": { "kind": "invalid", "value": "@gmail.com", "field": null } },
+    { "input": "a b@gmail.com", "expected": { "kind": "invalid", "value": "a b@gmail.com", "field": null } },
+    { "input": "a..b@gmail.com", "expected": { "kind": "invalid", "value": "a..b@gmail.com", "field": null } },
+    { "input": "user@unknown-domain.xyz", "expected": { "kind": "invalid", "value": "user@unknown-domain.xyz", "field": null } }
+  ],
+  "resolve": [
+    { "users": [], "expected": { "status": "none", "uid": null } },
+    { "users": [{ "uid": "u1", "role": "student" }], "expected": { "status": "one", "uid": "u1" } },
+    { "users": [{ "uid": "u1", "role": "teacher" }], "expected": { "status": "none", "uid": null } },
+    { "users": [{ "uid": "u1", "role": "teacher" }, { "uid": "u2", "role": "student" }], "expected": { "status": "one", "uid": "u2" } },
+    { "users": [{ "uid": "u1", "role": "student" }, { "uid": "u2", "role": "student" }], "expected": { "status": "many", "uid": null } },
+    { "users": [{ "uid": "u1", "role": "student" }, { "uid": "u2", "role": "teacher" }, { "uid": "u3", "role": "student" }], "expected": { "status": "many", "uid": null } },
+    { "users": [{ "uid": "u1", "role": "student" }, { "uid": "u1", "role": "student" }], "expected": { "status": "one", "uid": "u1" } },
+    { "users": [{ "uid": "u1", "role": "  Student " }], "expected": { "status": "one", "uid": "u1" } },
+    { "users": [{ "uid": "u1" }], "expected": { "status": "none", "uid": null } },
+    { "users": [{ "uid": "u1", "role": null }], "expected": { "status": "none", "uid": null } }
+  ],
+  "buildWrites": [
+    {
+      "args": { "classId": "c1", "uid": "u1", "name": "Ali Khan", "email": "ali@gmail.com", "nowMs": 1700000000000 },
+      "expected": {
+        "classes/c1/enrolledStudents/u1": { "enrolledAt": 1700000000000, "name": "Ali Khan", "email": "ali@gmail.com" },
+        "enrollments/u1/c1": true
+      }
+    },
+    {
+      "args": { "classId": "-Nabc123", "uid": "Zx9QkL", "name": "Student", "email": "", "nowMs": 0 },
+      "expected": {
+        "classes/-Nabc123/enrolledStudents/Zx9QkL": { "enrolledAt": 0, "name": "Student", "email": "" },
+        "enrollments/Zx9QkL/-Nabc123": true
+      }
+    }
+  ]
+}

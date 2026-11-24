@@ -1931,8 +1931,8 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label>Student Email Address</label>
-                        <input type="email" id="enroll-student-email" class="form-control" required placeholder="student@university.edu">
+                        <label>Student email or ID / roll number</label>
+                        <input type="text" id="enroll-student-email" class="form-control" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="student@university.edu or FA21-BCS-045">
                         <span style="font-size:12px; color:var(--text-muted);">
                             The student must already have a registered account in the VR Classroom app.
                         </span>
@@ -2078,6 +2078,55 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             return last > 0 && (now - last) > SESSION_LIVENESS.STALE_MS;
         }
         // </session-liveness>
+
+        // <vr-class-fixes:enrollment>
+        var STUDENT_ID_RE = /^[A-Za-z0-9-]{1,64}$/;
+
+        function normalizeIdentifier(raw) {
+            return String(raw == null ? '' : raw).trim().toLowerCase();
+        }
+
+        // Returns { kind: 'email' | 'studentId' | 'invalid', value: <normalized>, field: <db child> | null }
+        function classifyIdentifier(raw, isValidEmail) {
+            var value = normalizeIdentifier(raw);
+            if (value === '') return { kind: 'invalid', value: value, field: null };
+            if (value.indexOf('@') !== -1) {
+                return isValidEmail(value)
+                    ? { kind: 'email', value: value, field: 'email' }
+                    : { kind: 'invalid', value: value, field: null };
+            }
+            return (STUDENT_ID_RE.test(value) && /[a-z0-9]/.test(value))
+                ? { kind: 'studentId', value: value, field: 'universityIdKey' }
+                : { kind: 'invalid', value: value, field: null };
+        }
+
+        // users: array of { uid, role, ... } returned by the queries. Non-students never count.
+        // Returns { status: 'none' | 'one' | 'many', uid: string | null }
+        function resolveStudent(users) {
+            var seen = {}, uids = [];
+            users.forEach(function (u) {
+                if (String(u.role || '').trim().toLowerCase() === 'student' && !seen[u.uid]) {
+                    seen[u.uid] = true; uids.push(u.uid);
+                }
+            });
+            return uids.length === 0 ? { status: 'none', uid: null }
+                 : uids.length === 1 ? { status: 'one', uid: uids[0] }
+                 : { status: 'many', uid: null };
+        }
+
+        function buildEnrollmentWrites(classId, uid, name, email, nowMs) {
+            var w = {};
+            w['classes/' + classId + '/enrolledStudents/' + uid] = { enrolledAt: nowMs, name: name, email: email };
+            w['enrollments/' + uid + '/' + classId] = true;
+            return w;
+        }
+
+        // Transaction callback for classes/{classId}/enrolledStudents/{uid}: create the record only when
+        // absent. Returning undefined aborts the transaction, which keeps the original enrolledAt.
+        function enrollTransactionUpdate(current, record) {
+            return current ? undefined : record;
+        }
+        // </vr-class-fixes:enrollment>
 
         let classesQueryRef = null;
         let classesQueryHandler = null;
@@ -2977,15 +3026,17 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             e.preventDefault();
             if (enrollInFlight) return;
             const classId = document.getElementById('enroll-modal-class-select').value;
-            const email = document.getElementById('enroll-student-email').value.trim();
+            const typed = document.getElementById('enroll-student-email').value.trim();
 
             if (!classId) {
                 showToast('Please select a target class', 'error');
                 return;
             }
 
-            if (!isValidEmail(email)) {
-                showToast('Please enter a valid email address (e.g. name@domain.com)', 'error');
+            // Requirement 1.8: an invalid identifier shows a message and runs no lookup.
+            const ident = classifyIdentifier(typed, isValidEmail);
+            if (ident.kind === 'invalid') {
+                showToast('Enter a valid email address, or a student ID / roll number (letters, digits and hyphens)', 'error');
                 return;
             }
 
@@ -3005,44 +3056,69 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                 }
             };
 
-            db.ref('users').orderByChild('email').equalTo(email).once('value').then(snap => {
-                if (!snap.exists()) {
-                    showToast(`No student account found with email "${email}"`, 'error');
+            // Realtime Database equalTo() is case-sensitive, so also try the spellings that older profiles
+            // may have stored. Results are merged by uid.
+            const queries = [];
+            const addQuery = (field, value) => {
+                if (value && !queries.some(q => q.field === field && q.value === value)) queries.push({ field, value });
+            };
+            if (ident.kind === 'email') {
+                addQuery('email', typed);
+                addQuery('email', ident.value);
+            } else {
+                addQuery('universityIdKey', ident.value);
+                addQuery('universityId', typed);
+                addQuery('universityId', typed.toUpperCase());
+            }
+
+            Promise.all(queries.map(q =>
+                db.ref('users').orderByChild(q.field).equalTo(q.value).once('value').then(snap => {
+                    const found = [];
+                    snap.forEach(c => {
+                        const v = c.val() || {};
+                        found.push({ uid: c.key, role: v.role, data: v });
+                    });
+                    return found;
+                })
+            )).then(lists => {
+                const matches = [];
+                const byUid = {};
+                lists.forEach(list => list.forEach(m => {
+                    if (!byUid[m.uid]) { byUid[m.uid] = m; matches.push(m); }
+                }));
+
+                // A teacher match counts as "none", so the message does not reveal that a teacher account exists.
+                const resolved = resolveStudent(matches);
+                if (resolved.status === 'none') {
+                    showToast(`No student found for ${typed}`, 'error');
+                    return;
+                }
+                if (resolved.status === 'many') {
+                    showToast("More than one student matches this ID. Use the student's email instead.", 'error');
                     return;
                 }
 
-                // Deterministic choice: the first matching account whose role is student.
-                let studentUid = null;
-                let studentData = null;
-                snap.forEach(c => {
-                    const v = c.val() || {};
-                    if (!studentUid && String(v.role || '').trim().toLowerCase() === 'student') {
-                        studentUid = c.key;
-                        studentData = v;
-                    }
-                });
-                if (!studentUid) {
-                    showToast('This user is not a student', 'error');
-                    return;
-                }
+                const studentUid = resolved.uid;
+                const studentData = byUid[studentUid].data;
 
                 // The record key is the student uid and the transaction only creates it when absent,
                 // so repeated or concurrent enrollments leave exactly one record (original enrolledAt kept).
                 const studentName = studentData.fullName || studentData.displayName || "Student";
-                return db.ref(`classes/${classId}/enrolledStudents/${studentUid}`)
-                    .transaction(current => current ? undefined : {
-                        email: email,
-                        name: studentName,
-                        enrolledAt: Date.now()
-                    })
+                const studentEmail = studentData.email || (ident.kind === 'email' ? typed : '');
+                const writes = buildEnrollmentWrites(classId, studentUid, studentName, studentEmail, Date.now());
+                const classPath = `classes/${classId}/enrolledStudents/${studentUid}`;
+                const indexPath = `enrollments/${studentUid}/${classId}`;
+                return db.ref(classPath)
+                    .transaction(current => enrollTransactionUpdate(current, writes[classPath]))
                     .then(result => {
                         // Always (re)write the student's own index so a missing entry heals itself.
-                        return db.ref(`enrollments/${studentUid}/${classId}`).set(true).then(() => {
+                        return db.ref(indexPath).set(writes[indexPath]).then(() => {
                             closeModal('modal-enroll-student');
+                            const label = studentData.displayName || studentData.fullName || typed;
                             if (result.committed) {
-                                showToast(`Enrolled "${studentData.displayName || email}" to class!`, 'success');
+                                showToast(`Enrolled "${label}" to class!`, 'success');
                             } else {
-                                showToast(`"${studentData.displayName || email}" is already enrolled in this class`, 'info');
+                                showToast('Student already enrolled', 'info');
                             }
                         });
                     });

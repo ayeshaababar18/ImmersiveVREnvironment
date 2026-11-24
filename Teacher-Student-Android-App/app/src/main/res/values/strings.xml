@@ -69,7 +69,7 @@ Please verify your email via the link sent to your inbox before logging in.</str
     <string name="student_home_connected_teacher">Connected Subject/Teacher</string>
     <string name="welcome_student">Welcome, Student!</string>
     <string name="student_placeholder">Your session keypad and tools will appear here.</string>
-    <string name="hint_verify_room_code">Enter 6-Digit Room Code</string>
+    <string name="hint_verify_room_code">Enter 6-character room code</string>
     <string name="btn_verify_code">Verify Code</string>
     <string name="btn_enter_vr_classroom">Enter VR Classroom</string>
     <string name="connected_teacher_placeholder">No session verified yet</string>
@@ -77,9 +77,13 @@ Please verify your email via the link sent to your inbox before logging in.</str
     <!-- ============== Join Session ============== -->
     <string name="btn_join_session">Join Session</string>
     <string name="join_session_title">Join Session</string>
-    <string name="hint_room_code">Enter 6-digit Room Code</string>
+    <string name="hint_room_code">Enter 6-character room code</string>
+    <string name="helper_room_code">6-character room code (letters and digits)</string>
     <string name="btn_join">Join</string>
-    <string name="error_invalid_room_code">Please enter a valid 6-digit room code</string>
+    <string name="error_invalid_room_code">Please enter a valid 6-character room code</string>
+    <string name="error_room_code_empty">Please enter the room code</string>
+    <string name="error_room_code_chars">Room code can only contain letters and digits</string>
+    <string name="error_room_code_length">Room code must be exactly 6 characters</string>
     <string name="error_room_not_found">Room code not found</string>
     <string name="error_room_expired">This room code is no longer active</string>
     <string name="error_room_full">This classroom is full</string>
@@ -198,11 +202,12 @@ Please verify your email via the link sent to your inbox before logging in.</str
     <string name="dialog_create_class_hint">Class Name (e.g. Physics 101)</string>
     <string name="dialog_class_subject_hint">Subject / Section (e.g. Physics • BSCS-8A)</string>
     <string name="dialog_enroll_student_title">Enroll Student</string>
-    <string name="dialog_enroll_student_hint">Student Email Address</string>
+    <string name="dialog_enroll_student_hint">Student email or ID / roll number</string>
     <string name="error_empty_class_name">Please enter a class name</string>
-    <string name="error_empty_student_email">Please enter the student\'s email</string>
-    <string name="error_student_not_found">No student found with this email</string>
-    <string name="error_already_enrolled">Student is already enrolled in this class</string>
+    <string name="error_enroll_identifier_invalid">Enter a valid email address, or a student ID / roll number (letters, digits and hyphens)</string>
+    <string name="error_enroll_ambiguous">More than one student matches this ID. Use the student\'s email instead.</string>
+    <string name="error_student_not_found">No student found for %1$s</string>
+    <string name="error_already_enrolled">Student already enrolled</string>
     <string name="class_created_success">Class created successfully</string>
     <string name="student_enrolled_success">Student enrolled successfully</string>
     <string name="enroll_in_progress">Enrolling...</string>

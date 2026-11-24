@@ -2,7 +2,7 @@
   "rules": {
     "users": {
       ".read": "auth != null",
-      ".indexOn": ["email"],
+      ".indexOn": ["email", "universityIdKey", "universityId"],
       "$uid": {
         ".read": "auth != null",
         ".write": "auth.uid === $uid"

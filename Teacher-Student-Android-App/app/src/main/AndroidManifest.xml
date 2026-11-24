@@ -87,7 +87,7 @@
             android:name=".ProfileEditActivity"
             android:exported="false" />
 
-        <!-- JoinSessionActivity — Enter 6-digit room code and join session -->
+        <!-- JoinSessionActivity — Enter 6-character room code (letters and digits) and join session -->
         <activity
             android:name=".JoinSessionActivity"
             android:exported="false" />

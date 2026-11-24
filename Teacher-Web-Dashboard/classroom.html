@@ -241,6 +241,11 @@
         .btn-kick:hover { background: rgba(244, 63, 94, 0.8); }
         
         .student-card.raised { border-color: #f59e0b; background: rgba(245, 158, 11, 0.1); }
+        .student-card.alert-flash { animation: raise-flash 0.6s ease-in-out 4; }
+        @keyframes raise-flash {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+            50% { box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.7); }
+        }
 
         /* --- BOTTOM BAR: CONTROLS --- */
         .bottom-controls {
@@ -744,6 +749,9 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
         let currentStudentsArray = [];
         let sessionStartTime = null;
         let timerInterval = null;
+        let latestParticipants = {};   // raw participants map from the Firebase listener (web only)
+        let raisedPrev = {};           // uid -> raisedHand on the previous roster snapshot
+        let rosterSeeded = false;      // false until the first roster snapshot has seeded raisedPrev
 
         // --- FIREBASE INITIALIZATION ---
         const firebaseConfig = {
@@ -755,6 +763,84 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
         if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
         const db = firebase.database();
         const auth = firebase.auth();
+
+        // --- SHARED PURE LOGIC (kept byte-identical across the web and Android copies) ---
+// <vr-class-fixes:mute-writes>
+function buildMuteUpdates(roomCode, uids, muted, nowMs) {
+  var base = 'sessions/' + roomCode;
+  var u = {};
+  uids.forEach(function (uid) {
+    var p = base + '/participants/' + uid;
+    u[p + '/isMuted'] = muted;
+    u[p + '/mutedByTeacher'] = muted;
+    if (muted) {
+      u[p + '/muteNoticeAt'] = nowMs;
+    } else {
+      u[p + '/unmutedByTeacher'] = true;   // kept for existing readers
+      u[p + '/raisedHand'] = false;        // 5.6
+      u[p + '/raisedHandAt'] = null;
+    }
+  });
+  return u;
+}
+function buildMuteAllUpdates(roomCode, studentUids, muted, nowMs) {
+  var u = buildMuteUpdates(roomCode, studentUids, muted, nowMs);
+  u['sessions/' + roomCode + '/isMuted'] = muted;       // Session_Mute_Flag
+  return u;
+}
+function buildLowerHandUpdates(roomCode, uid) {          // 5.7
+  var u = {};
+  u['sessions/' + roomCode + '/participants/' + uid + '/raisedHand'] = false;
+  u['sessions/' + roomCode + '/participants/' + uid + '/raisedHandAt'] = null;
+  return u;
+}
+// participants: the `participants` map of the session snapshot, { uid: node }.
+// Mute all skips students who already left; unmute all covers every node so that
+// a lock written before a student left cannot survive an unmute-all and come back on rejoin.
+function muteAllTargets(participants, muted) {
+  return Object.keys(participants || {}).filter(function (uid) {
+    var p = participants[uid] || {};
+    var left = String(p.status || '').trim().toLowerCase() === 'left';
+    return muted ? !left : true;
+  }).sort();
+}
+// </vr-class-fixes:mute-writes>
+// <vr-class-fixes:roster>
+function rosterStatus(p) {                       // 6.6, 6.7, 6.8
+  if (p && p.raisedHand === true) return { text: 'Has a Question', raised: true, vrBadge: p.inVR === true };
+  return { text: (p && p.inVR === true) ? 'Active in VR' : 'Active', raised: false, vrBadge: false };
+}
+
+function sortRoster(list) {                      // 5.9, stable
+  var withIdx = list.map(function (p, i) { return { p: p, i: i }; });
+  withIdx.sort(function (a, b) {
+    var ar = a.p.raisedHand === true, br = b.p.raisedHand === true;
+    if (ar !== br) return ar ? -1 : 1;
+    if (ar && br) {
+      var d = (a.p.raisedHandAt || 0) - (b.p.raisedHandAt || 0);
+      if (d !== 0) return d;
+    }
+    return a.i - b.i;
+  });
+  return withIdx.map(function (x) { return x.p; });
+}
+
+// prevRaised: { uid: bool }. Returns the uids whose hand just went up. First call seeds and returns [].
+function risingHands(prevRaised, list, isFirst) {
+  var rising = [];
+  list.forEach(function (p) {
+    if (!isFirst && p.raisedHand === true && prevRaised[p.id] !== true) rising.push(p.id);
+    prevRaised[p.id] = p.raisedHand === true;
+  });
+  return rising;
+}
+
+// The data a row renders, so that the renderers of every copy draw the same thing (4.13, 5.4).
+function rosterRowModel(p) {
+  var s = rosterStatus(p);
+  return { statusText: s.text, raisedHandIndicator: s.raised, vrBadge: s.vrBadge, mutedIndicator: !!(p && p.mutedByTeacher === true) };
+}
+// </vr-class-fixes:roster>
 
         // --- STARTUP LOGIC ---
         
@@ -861,6 +947,9 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
         // Called by AndroidBridge or Standalone flow
         function updateRoomCode(code) {
             currentRoomCode = code;
+            raisedPrev = {};
+            rosterSeeded = false;
+            latestParticipants = {};
             document.getElementById('ui-room-code').innerText = code;
             document.getElementById('ui-start-time').innerText = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
             
@@ -897,8 +986,11 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             if (!window.AndroidBridge) {
                 db.ref('sessions/' + code + '/participants').on('value', (snapshot) => {
                     const studentsArray = [];
+                    latestParticipants = snapshot.val() || {};
                     snapshot.forEach((child) => {
-                        const data = child.val();
+                        const data = child.val() || {};
+                        // Students who left are not part of the live roster (same filter as the Android payload)
+                        if (String(data.status || '').trim().toLowerCase() === 'left') return;
                         let name = "Student";
                         if (data.displayName) name = data.displayName;
                         else if (data.name) name = data.name;
@@ -907,7 +999,12 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                             id: child.key, 
                             name: name, 
                             isHandRaised: data.raisedHand === true,
+                            raisedHand: data.raisedHand === true,
+                            raisedHandAt: typeof data.raisedHandAt === 'number' ? data.raisedHandAt : null,
                             isMuted: data.isMuted === true,
+                            mutedByTeacher: data.mutedByTeacher === true,
+                            inVR: data.inVR === true,
+                            jitsiId: typeof data.jitsiId === 'string' ? data.jitsiId : null,
                             kicked: data.kicked === true
                         });
                     });
@@ -980,13 +1077,67 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             document.getElementById('ui-teacher-name').innerText = teacherName;
         }
 
+        function escapeHtml(s) {
+            return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        // Short WebAudio tone plus a card highlight, once per uid that just raised a hand (5.5). No sound file needed.
+        let raiseAlertCtx = null;
+        function playRaiseAlert(uids) {
+            try {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (Ctx) {
+                    if (!raiseAlertCtx) raiseAlertCtx = new Ctx();
+                    if (raiseAlertCtx.state === 'suspended') raiseAlertCtx.resume();
+                    const osc = raiseAlertCtx.createOscillator();
+                    const gain = raiseAlertCtx.createGain();
+                    const t = raiseAlertCtx.currentTime;
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, t);
+                    osc.frequency.setValueAtTime(1175, t + 0.12);
+                    gain.gain.setValueAtTime(0.0001, t);
+                    gain.gain.exponentialRampToValueAtTime(0.2, t + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+                    osc.connect(gain);
+                    gain.connect(raiseAlertCtx.destination);
+                    osc.start(t);
+                    osc.stop(t + 0.4);
+                }
+            } catch (e) { /* autoplay policy or no audio support: the visual alert still runs */ }
+            uids.forEach(uid => {
+                document.querySelectorAll('.student-card').forEach(card => {
+                    if (card.getAttribute('data-uid') === uid) {
+                        card.classList.add('alert-flash');
+                        setTimeout(() => card.classList.remove('alert-flash'), 2500);
+                    }
+                });
+            });
+        }
+
+        // 5.7: teacher lowers a student's hand from the roster
+        function lowerHand(studentId) {
+            if (window.AndroidBridge && typeof window.AndroidBridge.lowerHand === 'function') {
+                window.AndroidBridge.lowerHand(studentId);
+            } else if (currentRoomCode) {
+                db.ref().update(buildLowerHandUpdates(currentRoomCode, studentId));
+            }
+        }
+
         // --- PARTICIPANTS UI SYNC ---
         // This is called either by Firebase directly (laptop) or by Android App (mobile)
         function syncStudents(studentsJson) {
             try {
-                const list = JSON.parse(studentsJson);
+                // The Firebase listener sends raisedHand; the Android payload sends isHandRaised. Accept both.
+                const parsed = JSON.parse(studentsJson).map(s => Object.assign({}, s, {
+                    raisedHand: s.raisedHand === true || s.isHandRaised === true
+                }));
                 const listEl = document.getElementById('student-list');
-                currentStudentsArray = list;
+                currentStudentsArray = parsed;
+
+                // Raise alert: once per rising edge. The first snapshot only seeds the previous state.
+                const rising = risingHands(raisedPrev, parsed.filter(s => !s.kicked), !rosterSeeded);
+                rosterSeeded = true;
+                const list = sortRoster(parsed);
                 
                 if (list.length === 0) {
                     listEl.innerHTML = '<div style="text-align:center; color:#94a3b8; font-size:14px; margin-top:40px;">Waiting for students to join...</div>';
@@ -999,18 +1150,21 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                 list.forEach(student => {
                     if (student.kicked) return;
                     activeCount++;
+                    const row = rosterRowModel(student);
                     const card = document.createElement('div');
-                    card.className = 'student-card ' + (student.isHandRaised ? 'raised' : '');
+                    card.className = 'student-card ' + (row.raisedHandIndicator ? 'raised' : '');
+                    card.setAttribute('data-uid', student.id);
                     
                     const name = student.name || 'Student';
                     const initial = name.charAt(0).toUpperCase();
+                    const safeName = escapeHtml(name);
                     
                     const micOnIcon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>`;
                     const micOffIcon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>`;
                     
-                    const mutedIcon = student.isMuted ? micOffIcon : micOnIcon;
-                    const muteBtnClass = student.isMuted ? 'btn-mute active' : 'btn-mute';
-                    const muteBtnTitle = student.isMuted ? 'Unmute Student' : 'Mute Student';
+                    const mutedIcon = row.mutedIndicator ? micOffIcon : micOnIcon;
+                    const muteBtnClass = row.mutedIndicator ? 'btn-mute active' : 'btn-mute';
+                    const muteBtnTitle = row.mutedIndicator ? 'Unmute Student' : 'Mute Student';
                     const kickIcon = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
                     
                     card.onclick = () => openStudentModal(student);
@@ -1019,8 +1173,8 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                         <div class="student-info">
                             <div class="avatar">${initial}</div>
                             <div class="hide-on-collapse">
-                                <div class="student-name">${name} ${student.isMuted ? '<span style="font-size:12px; color:#f43f5e; margin-left:6px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle; margin-right:4px;"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>Muted</span>' : ''}</div>
-                                <div class="student-status">${student.isHandRaised ? '<span style="color:#f59e0b; font-weight:600;">✋ Has a Question</span>' : 'Active in VR'}</div>
+                                <div class="student-name">${safeName} ${row.mutedIndicator ? '<span style="font-size:12px; color:#f43f5e; margin-left:6px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle; margin-right:4px;"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>Muted</span>' : ''}</div>
+                                <div class="student-status">${row.raisedHandIndicator ? '<span style="color:#f59e0b; font-weight:600;">✋ ' + row.statusText + '</span>' + (row.vrBadge ? ' <span title="In VR" aria-label="In VR">🥽</span>' : '') : row.statusText}</div>
                             </div>
                         </div>
                     `;
@@ -1030,6 +1184,8 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                 document.getElementById('student-count').innerText = activeCount;
                 if (activeCount === 0) {
                     listEl.innerHTML = '<div style="text-align:center; color:#94a3b8; font-size:14px; margin-top:40px;">Waiting for students to join...</div>';
+                } else if (rising.length > 0) {
+                    playRaiseAlert(rising);
                 }
             } catch(e) { console.error("Error parsing students", e); }
         }
@@ -1141,35 +1297,24 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                 btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-3px; margin-right:6px;"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg> Mute All Students';
             }
             if (window.AndroidBridge) {
+                // The bridge writes the session flag and every participant in one update (see TeacherSessionActivity)
                 if (isMutedAll) window.AndroidBridge.muteAll();
                 else window.AndroidBridge.unmuteAll();
             } else if (currentRoomCode) {
-                db.ref('sessions/' + currentRoomCode + '/isMuted').set(isMutedAll);
-            }
-            
-            // Synchronize individual students to match global state
-            if (currentStudentsArray && currentRoomCode) {
-                currentStudentsArray.forEach(student => {
-                    if (!student.kicked) {
-                        if (isMutedAll && !student.isMuted) toggleStudentMute(student.id, false);
-                        else if (!isMutedAll && student.isMuted) toggleStudentMute(student.id, true);
-                    }
-                });
+                // One multi-path update: session flag plus every targeted participant (4.2, 4.8)
+                const targets = muteAllTargets(latestParticipants, isMutedAll);
+                db.ref().update(buildMuteAllUpdates(currentRoomCode, targets, isMutedAll, Date.now()));
             }
         }
 
+        // isCurrentlyMuted is the Teacher_Mute_Lock state of the student (mutedByTeacher)
         function toggleStudentMute(studentId, isCurrentlyMuted) {
             const newState = !isCurrentlyMuted;
             if (window.AndroidBridge) {
                 if (newState) window.AndroidBridge.muteStudent(studentId);
                 else window.AndroidBridge.unmuteStudent(studentId);
             } else if (currentRoomCode) {
-                db.ref('sessions/' + currentRoomCode + '/participants/' + studentId + '/isMuted').set(newState);
-                if (newState) {
-                    db.ref('sessions/' + currentRoomCode + '/participants/' + studentId + '/mutedByTeacher').set(true);
-                } else {
-                    db.ref('sessions/' + currentRoomCode + '/participants/' + studentId + '/unmutedByTeacher').set(true);
-                }
+                db.ref().update(buildMuteUpdates(currentRoomCode, [studentId], newState, Date.now()));
             }
         }
         
@@ -1186,7 +1331,12 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             document.getElementById('modal-name').innerText = student.name || 'Student';
             document.getElementById('modal-avatar').innerText = (student.name || 'S').charAt(0).toUpperCase();
             
-            const isMuted = student.isMuted;
+            const isMuted = student.mutedByTeacher === true;
+            const lowerHandBtn = student.raisedHand === true ? `
+                <button class="modal-action-btn color-orange" onclick="lowerHand('${student.id}'); closeStudentModal();">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14"></path><polyline points="19 12 12 19 5 12"></polyline></svg>
+                    <span>Lower hand</span>
+                </button>` : '';
             const muteIcon = isMuted 
                 ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>'
                 : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>';
@@ -1196,7 +1346,7 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                 <button class="modal-action-btn color-blue" onclick="toggleStudentMute('${student.id}', ${isMuted}); closeStudentModal();">
                     ${muteIcon}
                     <span>${isMuted ? 'Unmute' : 'Mute'}</span>
-                </button>
+                </button>${lowerHandBtn}
                 <button class="modal-action-btn color-green" onclick="alert('Feature coming soon!')">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
                     <span>Message</span>

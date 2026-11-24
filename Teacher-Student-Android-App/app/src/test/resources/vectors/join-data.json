@@ -1,0 +1,157 @@
+{
+  "_format": "Each case: name, args (positional arguments of the function), expected (its return value). null means JSON null. The object { \".sv\": \"timestamp\" } stands for the Firebase server timestamp placeholder.",
+  "buildJoinData": [
+    {
+      "name": "fresh join with no existing node and no session mute",
+      "args": [
+        null,
+        null,
+        { "displayName": "Ayesha", "status": "active" }
+      ],
+      "expected": {
+        "displayName": "Ayesha",
+        "status": "active",
+        "isMuted": false,
+        "mutedByTeacher": false,
+        "raisedHand": false,
+        "raisedHandAt": null,
+        "inVR": false
+      }
+    },
+    {
+      "name": "rejoin keeps the teacher lock from the existing node",
+      "args": [
+        { "isMuted": true, "mutedByTeacher": true, "raisedHand": true, "raisedHandAt": 1700000000000, "inVR": true },
+        false,
+        { "displayName": "Ayesha", "status": "active" }
+      ],
+      "expected": {
+        "displayName": "Ayesha",
+        "status": "active",
+        "isMuted": true,
+        "mutedByTeacher": true,
+        "raisedHand": false,
+        "raisedHandAt": null,
+        "inVR": false
+      }
+    },
+    {
+      "name": "session mute flag locks a new student",
+      "args": [
+        null,
+        true,
+        { "displayName": "Bilal", "status": "active" }
+      ],
+      "expected": {
+        "displayName": "Bilal",
+        "status": "active",
+        "isMuted": true,
+        "mutedByTeacher": true,
+        "raisedHand": false,
+        "raisedHandAt": null,
+        "inVR": false
+      }
+    },
+    {
+      "name": "existing node without a lock and session unmuted starts unlocked",
+      "args": [
+        { "isMuted": false, "mutedByTeacher": false, "raisedHand": true, "inVR": true },
+        false,
+        { "status": "active" }
+      ],
+      "expected": {
+        "status": "active",
+        "isMuted": false,
+        "mutedByTeacher": false,
+        "raisedHand": false,
+        "raisedHandAt": null,
+        "inVR": false
+      }
+    },
+    {
+      "name": "student-set isMuted without a teacher lock does not become a lock",
+      "args": [
+        { "isMuted": true, "mutedByTeacher": false },
+        false,
+        { "status": "active" }
+      ],
+      "expected": {
+        "status": "active",
+        "isMuted": false,
+        "mutedByTeacher": false,
+        "raisedHand": false,
+        "raisedHandAt": null,
+        "inVR": false
+      }
+    },
+    {
+      "name": "lock fields in the base are overridden by the computed lock",
+      "args": [
+        { "mutedByTeacher": true },
+        null,
+        { "status": "active", "isMuted": false, "mutedByTeacher": false, "inVR": true }
+      ],
+      "expected": {
+        "status": "active",
+        "isMuted": true,
+        "mutedByTeacher": true,
+        "raisedHand": false,
+        "raisedHandAt": null,
+        "inVR": false
+      }
+    },
+    {
+      "name": "only the boolean true counts as a lock",
+      "args": [
+        { "mutedByTeacher": "true" },
+        "true",
+        {}
+      ],
+      "expected": {
+        "isMuted": false,
+        "mutedByTeacher": false,
+        "raisedHand": false,
+        "raisedHandAt": null,
+        "inVR": false
+      }
+    }
+  ],
+  "buildLeaveUpdates": [
+    {
+      "name": "leave clears the hand and the VR flag",
+      "args": ["K7Q2ZP", "u1", 1700000000000],
+      "expected": {
+        "sessions/K7Q2ZP/participants/u1/raisedHand": false,
+        "sessions/K7Q2ZP/participants/u1/raisedHandAt": null,
+        "sessions/K7Q2ZP/participants/u1/inVR": false
+      }
+    },
+    {
+      "name": "numeric room code",
+      "args": ["123456", "stu_abc", 0],
+      "expected": {
+        "sessions/123456/participants/stu_abc/raisedHand": false,
+        "sessions/123456/participants/stu_abc/raisedHandAt": null,
+        "sessions/123456/participants/stu_abc/inVR": false
+      }
+    }
+  ],
+  "toggleHandPlan": [
+    {
+      "name": "raising the hand writes true and a server timestamp",
+      "args": [false],
+      "expected": {
+        "next": true,
+        "payload": { "raisedHand": true, "raisedHandAt": { ".sv": "timestamp" } }
+      }
+    },
+    {
+      "name": "lowering the hand writes false and clears the timestamp",
+      "args": [true],
+      "expected": {
+        "next": false,
+        "payload": { "raisedHand": false, "raisedHandAt": null }
+      }
+    }
+  ]
+}

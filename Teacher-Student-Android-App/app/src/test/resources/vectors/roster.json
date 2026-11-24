@@ -1,0 +1,480 @@
+{
+  "rosterStatus": [
+    {
+      "name": "present, not in VR",
+      "args": [
+        {
+          "id": "a"
+        }
+      ],
+      "expected": {
+        "text": "Active",
+        "raised": false,
+        "vrBadge": false
+      }
+    },
+    {
+      "name": "in VR",
+      "args": [
+        {
+          "id": "a",
+          "inVR": true
+        }
+      ],
+      "expected": {
+        "text": "Active in VR",
+        "raised": false,
+        "vrBadge": false
+      }
+    },
+    {
+      "name": "inVR false",
+      "args": [
+        {
+          "id": "a",
+          "inVR": false
+        }
+      ],
+      "expected": {
+        "text": "Active",
+        "raised": false,
+        "vrBadge": false
+      }
+    },
+    {
+      "name": "raised hand, not in VR",
+      "args": [
+        {
+          "id": "a",
+          "raisedHand": true
+        }
+      ],
+      "expected": {
+        "text": "Has a Question",
+        "raised": true,
+        "vrBadge": false
+      }
+    },
+    {
+      "name": "raised hand and in VR keeps the VR badge",
+      "args": [
+        {
+          "id": "a",
+          "raisedHand": true,
+          "inVR": true
+        }
+      ],
+      "expected": {
+        "text": "Has a Question",
+        "raised": true,
+        "vrBadge": true
+      }
+    },
+    {
+      "name": "raisedHand false and in VR",
+      "args": [
+        {
+          "id": "a",
+          "raisedHand": false,
+          "inVR": true
+        }
+      ],
+      "expected": {
+        "text": "Active in VR",
+        "raised": false,
+        "vrBadge": false
+      }
+    },
+    {
+      "name": "truthy non-boolean inVR is not VR",
+      "args": [
+        {
+          "id": "a",
+          "inVR": "true"
+        }
+      ],
+      "expected": {
+        "text": "Active",
+        "raised": false,
+        "vrBadge": false
+      }
+    },
+    {
+      "name": "null student",
+      "args": [
+        null
+      ],
+      "expected": {
+        "text": "Active",
+        "raised": false,
+        "vrBadge": false
+      }
+    }
+  ],
+  "sortRoster": [
+    {
+      "name": "no hands keeps input order",
+      "args": [
+        [
+          {
+            "id": "c"
+          },
+          {
+            "id": "a"
+          },
+          {
+            "id": "b"
+          }
+        ]
+      ],
+      "expectedIds": [
+        "c",
+        "a",
+        "b"
+      ]
+    },
+    {
+      "name": "raised hands first, oldest first",
+      "args": [
+        [
+          {
+            "id": "a"
+          },
+          {
+            "id": "b",
+            "raisedHand": true,
+            "raisedHandAt": 300
+          },
+          {
+            "id": "c",
+            "raisedHand": true,
+            "raisedHandAt": 100
+          },
+          {
+            "id": "d"
+          }
+        ]
+      ],
+      "expectedIds": [
+        "c",
+        "b",
+        "a",
+        "d"
+      ]
+    },
+    {
+      "name": "equal timestamps keep input order",
+      "args": [
+        [
+          {
+            "id": "a",
+            "raisedHand": true,
+            "raisedHandAt": 5
+          },
+          {
+            "id": "b",
+            "raisedHand": true,
+            "raisedHandAt": 5
+          }
+        ]
+      ],
+      "expectedIds": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "name": "missing timestamp sorts as 0, ahead of dated hands",
+      "args": [
+        [
+          {
+            "id": "a",
+            "raisedHand": true,
+            "raisedHandAt": 50
+          },
+          {
+            "id": "b",
+            "raisedHand": true
+          }
+        ]
+      ],
+      "expectedIds": [
+        "b",
+        "a"
+      ]
+    },
+    {
+      "name": "empty list",
+      "args": [
+        []
+      ],
+      "expectedIds": []
+    },
+    {
+      "name": "raisedHand false is not raised even with a timestamp",
+      "args": [
+        [
+          {
+            "id": "a",
+            "raisedHand": false,
+            "raisedHandAt": 1
+          },
+          {
+            "id": "b",
+            "raisedHand": true,
+            "raisedHandAt": 2
+          }
+        ]
+      ],
+      "expectedIds": [
+        "b",
+        "a"
+      ]
+    }
+  ],
+  "risingHands": [
+    {
+      "name": "first snapshot only seeds",
+      "args": [
+        {},
+        [
+          {
+            "id": "a",
+            "raisedHand": true
+          },
+          {
+            "id": "b"
+          }
+        ],
+        true
+      ],
+      "expected": {
+        "rising": [],
+        "prevRaisedAfter": {
+          "a": true,
+          "b": false
+        }
+      }
+    },
+    {
+      "name": "new raise is reported",
+      "args": [
+        {
+          "a": false,
+          "b": false
+        },
+        [
+          {
+            "id": "a",
+            "raisedHand": true
+          },
+          {
+            "id": "b"
+          }
+        ],
+        false
+      ],
+      "expected": {
+        "rising": [
+          "a"
+        ],
+        "prevRaisedAfter": {
+          "a": true,
+          "b": false
+        }
+      }
+    },
+    {
+      "name": "still raised is not reported again",
+      "args": [
+        {
+          "a": true
+        },
+        [
+          {
+            "id": "a",
+            "raisedHand": true
+          }
+        ],
+        false
+      ],
+      "expected": {
+        "rising": [],
+        "prevRaisedAfter": {
+          "a": true
+        }
+      }
+    },
+    {
+      "name": "lowered then raised again is reported",
+      "args": [
+        {
+          "a": false
+        },
+        [
+          {
+            "id": "a",
+            "raisedHand": true
+          }
+        ],
+        false
+      ],
+      "expected": {
+        "rising": [
+          "a"
+        ],
+        "prevRaisedAfter": {
+          "a": true
+        }
+      }
+    },
+    {
+      "name": "unknown uid raising counts as new",
+      "args": [
+        {},
+        [
+          {
+            "id": "z",
+            "raisedHand": true
+          }
+        ],
+        false
+      ],
+      "expected": {
+        "rising": [
+          "z"
+        ],
+        "prevRaisedAfter": {
+          "z": true
+        }
+      }
+    },
+    {
+      "name": "lowering reports nothing and updates state",
+      "args": [
+        {
+          "a": true
+        },
+        [
+          {
+            "id": "a",
+            "raisedHand": false
+          }
+        ],
+        false
+      ],
+      "expected": {
+        "rising": [],
+        "prevRaisedAfter": {
+          "a": false
+        }
+      }
+    },
+    {
+      "name": "two raise at once",
+      "args": [
+        {
+          "a": false,
+          "b": false
+        },
+        [
+          {
+            "id": "a",
+            "raisedHand": true
+          },
+          {
+            "id": "b",
+            "raisedHand": true
+          }
+        ],
+        false
+      ],
+      "expected": {
+        "rising": [
+          "a",
+          "b"
+        ],
+        "prevRaisedAfter": {
+          "a": true,
+          "b": true
+        }
+      }
+    }
+  ],
+  "rosterRowModel": [
+    {
+      "name": "muted student in VR",
+      "args": [
+        {
+          "id": "a",
+          "inVR": true,
+          "mutedByTeacher": true
+        }
+      ],
+      "expected": {
+        "statusText": "Active in VR",
+        "raisedHandIndicator": false,
+        "vrBadge": false,
+        "mutedIndicator": true
+      }
+    },
+    {
+      "name": "muted student with raised hand",
+      "args": [
+        {
+          "id": "a",
+          "raisedHand": true,
+          "mutedByTeacher": true
+        }
+      ],
+      "expected": {
+        "statusText": "Has a Question",
+        "raisedHandIndicator": true,
+        "vrBadge": false,
+        "mutedIndicator": true
+      }
+    },
+    {
+      "name": "isMuted alone does not show the muted indicator",
+      "args": [
+        {
+          "id": "a",
+          "isMuted": true
+        }
+      ],
+      "expected": {
+        "statusText": "Active",
+        "raisedHandIndicator": false,
+        "vrBadge": false,
+        "mutedIndicator": false
+      }
+    },
+    {
+      "name": "plain student",
+      "args": [
+        {
+          "id": "a"
+        }
+      ],
+      "expected": {
+        "statusText": "Active",
+        "raisedHandIndicator": false,
+        "vrBadge": false,
+        "mutedIndicator": false
+      }
+    },
+    {
+      "name": "null student",
+      "args": [
+        null
+      ],
+      "expected": {
+        "statusText": "Active",
+        "raisedHandIndicator": false,
+        "vrBadge": false,
+        "mutedIndicator": false
+      }
+    }
+  ],
+  "_format": "Each case: name, args (positional arguments), expected. sortRoster cases give expectedIds (the uids in result order). risingHands cases give expected.rising and expected.prevRaisedAfter (the mutated prevRaised map)."
+}

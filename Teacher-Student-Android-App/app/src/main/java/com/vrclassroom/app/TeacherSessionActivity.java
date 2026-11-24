@@ -32,7 +32,9 @@ import com.google.firebase.database.ServerValue;
 import com.google.firebase.database.ValueEventListener;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class TeacherSessionActivity extends AppCompatActivity {
@@ -278,6 +280,24 @@ public class TeacherSessionActivity extends AppCompatActivity {
                                                     isMuted = (val != null && val);
                                                 }
                                                 student.put("isMuted", isMuted);
+
+                                                // Teacher_Mute_Lock, raise-hand time, VR presence and Jitsi id for the roster.
+                                                Boolean lockVal = child.child("mutedByTeacher").getValue() instanceof Boolean
+                                                        ? (Boolean) child.child("mutedByTeacher").getValue() : null;
+                                                student.put("mutedByTeacher", lockVal != null && lockVal);
+
+                                                Object raisedAt = child.child("raisedHandAt").getValue();
+                                                if (raisedAt instanceof Number) {
+                                                    student.put("raisedHandAt", ((Number) raisedAt).longValue());
+                                                }
+
+                                                Object inVrVal = child.child("inVR").getValue();
+                                                student.put("inVR", inVrVal instanceof Boolean && (Boolean) inVrVal);
+
+                                                Object jitsiIdVal = child.child("jitsiId").getValue();
+                                                if (jitsiIdVal instanceof String && !((String) jitsiIdVal).isEmpty()) {
+                                                    student.put("jitsiId", jitsiIdVal);
+                                                }
                                                 
                                                 boolean kicked = false;
                                                 if (child.hasChild("kicked")) {
@@ -348,33 +368,73 @@ public class TeacherSessionActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void muteAll() {
-            if (roomCode != null) {
-                mDatabase.child("sessions").child(roomCode).child("isMuted").setValue(true);
-            }
+            muteAllInternal(true);
         }
 
         @JavascriptInterface
         public void unmuteAll() {
-            if (roomCode != null) {
-                mDatabase.child("sessions").child(roomCode).child("isMuted").setValue(false);
-            }
+            muteAllInternal(false);
         }
 
         @JavascriptInterface
         public void muteStudent(String studentId) {
-            if (roomCode != null && studentId != null) {
-                mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("isMuted").setValue(true);
-                mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("mutedByTeacher").setValue(true);
-                mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("muteNoticeAt").setValue(System.currentTimeMillis());
-            }
+            writeStudentMute(studentId, true);
         }
 
         @JavascriptInterface
         public void unmuteStudent(String studentId) {
-            if (roomCode != null && studentId != null) {
-                mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("isMuted").setValue(false);
-                mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("unmutedByTeacher").setValue(true);
+            writeStudentMute(studentId, false);
+        }
+
+        @JavascriptInterface
+        public void lowerHand(String studentId) {
+            if (roomCode != null && isValidUid(studentId)) {
+                mDatabase.updateChildren(MuteWrites.buildLowerHandUpdates(roomCode, studentId));
             }
+        }
+
+        /** One atomic update for one student (Requirements 4.1, 4.7, 5.6). */
+        private void writeStudentMute(String studentId, boolean muted) {
+            if (roomCode == null || !isValidUid(studentId)) return;
+            mDatabase.updateChildren(MuteWrites.buildMuteUpdates(
+                    roomCode, Collections.singletonList(studentId), muted, System.currentTimeMillis()));
+        }
+
+        /**
+         * Mute all or unmute all (Requirements 4.2, 4.8, 5.6). Reads participants once, picks the
+         * uids with MuteWrites.muteAllTargets, and writes everything, including the Session_Mute_Flag,
+         * in one update. If the read fails, the Session_Mute_Flag is still written.
+         */
+        private void muteAllInternal(boolean muted) {
+            if (roomCode == null) return;
+            final String room = roomCode;
+            mDatabase.child("sessions").child(room).child("participants").get()
+                    .addOnSuccessListener(snap -> {
+                        Map<String, Map<String, Object>> participants = new HashMap<>();
+                        for (DataSnapshot child : snap.getChildren()) {
+                            String key = child.getKey();
+                            if (!isValidUid(key)) continue;
+                            Map<String, Object> node = new HashMap<>();
+                            Object status = child.child("status").getValue();
+                            if (status != null) node.put("status", status);
+                            participants.put(key, node);
+                        }
+                        List<String> uids = MuteWrites.muteAllTargets(participants, muted);
+                        mDatabase.updateChildren(MuteWrites.buildMuteAllUpdates(
+                                room, uids, muted, System.currentTimeMillis()));
+                    })
+                    .addOnFailureListener(e -> mDatabase.updateChildren(MuteWrites.buildMuteAllUpdates(
+                            room, Collections.<String>emptyList(), muted, System.currentTimeMillis())));
+        }
+
+        /** The page is the caller, so reject ids that would address another database path. */
+        private boolean isValidUid(String uid) {
+            if (uid == null || uid.isEmpty()) return false;
+            for (int i = 0; i < uid.length(); i++) {
+                char c = uid.charAt(i);
+                if (c == '/' || c == '.' || c == '$' || c == '#' || c == '[' || c == ']') return false;
+            }
+            return true;
         }
 
         @JavascriptInterface
