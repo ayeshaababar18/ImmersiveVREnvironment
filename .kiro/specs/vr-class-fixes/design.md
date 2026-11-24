@@ -2,7 +2,7 @@
 
 ## Overview
 
-This design implements the five fixes in `requirements.md` for the VR Classroom system: enrollment by email or student ID, gamepad / Cardboard remote input, teacher mute lock with raise hand, an accurate "Active in VR" status, and a reliable teacher flow with Jitsi moderator rights.
+This design implements the six fixes in `requirements.md` for the VR Classroom system: enrollment by email or student ID, gamepad / Cardboard remote input, teacher mute lock with raise hand, an accurate "Active in VR" status, a reliable teacher flow with Jitsi moderator rights, and alphanumeric join code entry (Requirement 9).
 
 The code is plain Java (Android) and inline JavaScript inside HTML files (web and Android WebView). There is no JS build step and no shared module system. The design therefore does two things to keep the web and Android copies in step (Requirement 8):
 
@@ -81,10 +81,27 @@ There is **no menu** in the VR_Classroom today. The HUD labels (`[L1]` on mic, `
 | D9 | "Active in VR" is hard-coded for every student who has no raised hand (`classroom.html`). `teacher_dashboard.html` shows "Attending". `inVR` is not written anywhere. | `classroom.html`, `teacher_dashboard.html` | 6.6, 6.7 |
 | D10 | The page's own Firebase JS in `vr_classroom.html` has no auth SDK, so its direct writes (presence, heartbeat) run without a signed-in user and are subject to the `auth != null` rules. All authoritative writes on Android must go through `AndroidBridge`. | `vr_classroom.html` | 5, 6 |
 | D11 | The student join check passes when the session has no `classId`, and `JoinSessionActivity` has no enrollment check. `JoinSessionActivity` is declared in the manifest but no code starts it. | `StudentHomeActivity`, `JoinSessionActivity` | 1.11, 1.12 |
+| D12 | Both join fields use `inputType="number"`, so letters cannot be typed, and the only validation is `length() != 6`. | `activity_join_session.xml`, `activity_student_home.xml`, both activities | 9.1, 9.2, 9.10, 9.11 |
+| D13 | The code is used as typed (trimmed only). Firebase keys are case-sensitive, so `k7q2zp` reads a different node than `K7Q2ZP`, and the `issueAgoraToken` lookup fails with "not-found". | both activities | 9.3, 9.5, 9.7, 9.8 |
+| D14 | `student.html` passes the raw `?room=` / hash value to `updateRoomCode`, which builds Firebase paths and the Jitsi room name from it. A value containing `/` or other characters is not rejected. `StudentSessionActivity` also interpolates the intent extra into a JavaScript string. | `student.html`, `StudentSessionActivity` | 9.14, 9.15 |
 
 ### F5. Security issue found (needs your decision, outside this spec's scope)
 
 The JaaS **private key** and key ID are embedded in `teacher_dashboard.html`, `classroom.html`, `dashboard.html` and `index.html`, and are in git history. Anyone with the APK or the web page can sign moderator tokens for that JaaS app. The key is currently unused because `jwt:` is commented out. I recommend revoking the key in the 8x8 console, deleting `jaasPrivateKey` and `generateJaaSToken()`, and, if JaaS is ever adopted, signing tokens on the server. I have not reproduced the key here and the tasks will not touch it unless you ask.
+
+### F6. Current join code handling (Requirement 9)
+
+| Item | Finding |
+|---|---|
+| Android join fields | `activity_join_session.xml` (`etRoomCode`, a `TextInputEditText`) and `activity_student_home.xml` (`etRoomCode`) both declare `android:inputType="number"`. Neither sets `maxLength` or caps. The hint `hint_room_code` reads "Enter 6-digit Room Code" and `hint_verify_room_code` reads "Enter 6-Digit Room Code". `activity_student_home.xml` also has a hard-coded helper line "Enter 6-digit room code provided by your teacher". |
+| Validation | `JoinSessionActivity.attemptJoin()` and `StudentHomeActivity.verifyRoomCode()` run `trim()` and test `isEmpty() \|\| length() != 6`, with the single message `error_invalid_room_code` ("Please enter a valid 6-digit room code"). No case folding, no character check. `JoinSessionActivity` shows the error with `etRoomCode.setError(...)`; `StudentHomeActivity` uses `tilRoomCode.setError(...)`. Existing tests in `JoinSessionActivityTest` read `etRoomCode.getError()`. |
+| Where the code is used | `StudentHomeActivity.verifyRoomCode` passes the trimmed text to `sessions/{code}`, `currentRoomCode`, `rememberSession` (`last_room_code`), `autoJoinAsParticipant`, the `participants` / `participantHistory` / `attendance` writes, the `roomCode` intent extra, and the room code sent to the `issueAgoraToken` Cloud Function. `JoinSessionActivity` does the same except `rememberSession`. `StudentSessionActivity` reads the extra and injects it into JavaScript: `evaluateJavascript("updateRoomCode('" + roomCode + "');")`. |
+| Generated formats | Web `generateRoomCode()` (`dashboard.html`, `index.html`, `assets/teacher_dashboard.html`): 6 characters from `ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`. Android `TeacherDashboardActivity`: `String.valueOf(100000 + new Random().nextInt(900000))`, 6 digits. Both stay valid; the Android teacher label `teacher_dashboard_session_code_label` ("6-Digit Session Code") describes what that screen generates and is not changed. |
+| Server side | `database.rules.json` has no pattern on `$roomCode`. `issueAgoraToken` accepts `^[A-Za-z0-9_-]{3,64}$` and reads `sessions/{roomCode}` case-sensitively, so a lowercase code that reaches it fails with "not-found". |
+| Web | `student.html` reads `?room=` or the hash in its `load` handler (`urlParams.get('room') \|\| window.location.hash.replace('#', '')`) and passes the raw value to `updateRoomCode`, which uses it for the `room-code` label, `setupWhiteboardSync`, `setupScreenShareListener`, `initWebStudentPresence` and `connectJitsi`. There is no validation. The Jitsi name is already lowercase: `('vrclassroom_' + code).toLowerCase()` in `student.html` and `vr_classroom.html`. |
+
+Consequences: a code such as `K7Q2ZP` cannot be typed on either screen (D12). A lowercase entry would read `sessions/k7q2zp`, which is a different key (D13). An unvalidated `?room=` value goes straight into Firebase paths and Jitsi room names (D14).
+
 
 ## Architecture
 
@@ -138,7 +155,11 @@ flowchart LR
 | 6 | Teacher rosters | One `rosterStatus()` rule |
 | 7 | `teacher_dashboard.html`, `classroom.html`, `TeacherSessionActivity` | `TeacherFlow` state machine, moderator detection, gated actions, step log, lifecycle persistence |
 | 7 | `vr_classroom.html`, `student.html`, `StudentSessionActivity` | Publish `participants/{uid}/jitsiId` so the teacher can mute / kick the right Jitsi participant |
-| 8 | `scripts/check-parity.js` (new), shared test vectors | Block parity, ID preservation, path preservation |
+| 8 | `scripts/check-parity.js` (new), shared test vectors | Block parity, ID preservation, path preservation, vector copy parity |
+| 9 | `JoinCodeValidator.java` (new), `JoinCodeInputFilter.java` (new) | Java twin of the `join-code` block: canonicalize, validate with three failure reasons, Jitsi room name; ASCII-only uppercase input filter |
+| 9 | `activity_join_session.xml`, `activity_student_home.xml`, `strings.xml` | `inputType="textCapCharacters\|textNoSuggestions"`, `maxLength="6"`, `textAllCaps="true"`, helper text "6-character room code (letters and digits)"; three new error strings |
+| 9 | `JoinSessionActivity`, `StudentHomeActivity`, `StudentSessionActivity` | Call `JoinCodeValidator.validate` and use only the canonical code downstream; `StudentSessionActivity` re-validates the intent extra |
+| 9 | `student.html`, `vr_classroom.html` | `join-code` block; `student.html` validates the `?room=` / hash value before `updateRoomCode`; both pages derive the Jitsi room with `jitsiRoomName` |
 
 ## Components and Interfaces
 
@@ -193,7 +214,7 @@ function buildEnrollmentWrites(classId, uid, name, email, nowMs) {
 
 The enrollment record shape stays as written today by each client (web writes `email`, `name`, `enrolledAt`; Android writes `enrolledAt`, `source`). The paths do not change (Requirement 8.3). `buildEnrollmentWrites` is the parity target; the transaction that preserves the original `enrolledAt` stays as it is.
 
-The Android twin is `StudentIdentifier.classify(String raw)` and `StudentIdentifier.resolve(List<UserMatch>)`, with `EmailValidator.isValidEmail` as the email check. Both sides read `vr-class-fixes-vectors.json`.
+The Android twin is `StudentIdentifier.classify(String raw)` and `StudentIdentifier.resolve(List<UserMatch>)`, with `EmailValidator.isValidEmail` as the email check. Both sides read `enrollment.json`.
 
 #### Lookup flow
 
@@ -412,14 +433,26 @@ function buildLowerHandUpdates(roomCode, uid) {          // 5.7
   u['sessions/' + roomCode + '/participants/' + uid + '/raisedHandAt'] = null;
   return u;
 }
+// participants: the `participants` map of the session snapshot, { uid: node }.
+// Mute all skips students who already left; unmute all covers every node so that
+// a lock written before a student left cannot survive an unmute-all and come back on rejoin.
+function muteAllTargets(participants, muted) {
+  return Object.keys(participants || {}).filter(function (uid) {
+    var p = participants[uid] || {};
+    var left = String(p.status || '').trim().toLowerCase() === 'left';
+    return muted ? !left : true;
+  }).sort();
+}
 // </vr-class-fixes:mute-writes>
 ```
 
 Callers:
 
-- Android bridge (`TeacherSessionActivity.WebAppInterface`): `muteStudent`, `unmuteStudent`, `muteAll`, `unmuteAll`, and the new `lowerHand`. `muteAll` / `unmuteAll` read `participants` once with `get()`, skip entries that have `status == "left"`, build the same map (Java twin `MuteWrites`), and call `updateChildren`.
+- Android bridge (`TeacherSessionActivity.WebAppInterface`): `muteStudent`, `unmuteStudent`, `muteAll`, `unmuteAll`, and the new `lowerHand`. `muteAll` / `unmuteAll` read `participants` once with `get()`, pick the uids with `muteAllTargets` (Java twin `MuteWrites.muteAllTargets`), build the same map (Java twin `MuteWrites`), and call `updateChildren`.
 - `teacher_dashboard.html`: `muteStudent`, `muteAllStudents` and the new unmute-all call `window.AndroidBridge.*` when present (D6) and the shared builder otherwise.
 - `classroom.html`, `dashboard.html`, `index.html`: use the builder.
+
+**Students who have left (review note on 4.2 and 4.8).** "Every student Participant_Node" in 4.2 is read as every student who has not left. Mute all skips participants whose `status` is `left` (the same filter `TeacherSessionActivity` already applies when it builds the roster payload, `"left".equalsIgnoreCase(status)`). A student who rejoins later still gets the lock: the Session_Mute_Flag is true, and `buildJoinData` turns it into `mutedByTeacher`. Unmute all does not skip left nodes. It only clears the lock fields on them, which keeps a lock written by an earlier individual mute from reappearing at rejoin after the teacher has unmuted everyone.
 
 Mute all also affects students who join later: see "Join" below.
 
@@ -504,6 +537,35 @@ Student:
 - Leaving: `markStudentLeft` and the `onDisconnect` update add `raisedHand=false` and `raisedHandAt=null` (5.8).
 - Web `student.html`: `raiseHand()` keeps its name and writes the same fields when it has a database connection.
 
+The student-side hand rules are pure functions in the `hand-state` block, carried by `vr_classroom.html` and `student.html`:
+
+```js
+// <vr-class-fixes:hand-state>
+// 5.1, 5.2: the next state and the fields to write. '.sv' is the Firebase server timestamp placeholder
+// (the value of firebase.database.ServerValue.TIMESTAMP and of Java ServerValue.TIMESTAMP).
+function toggleHandPlan(handRaised) {
+  var next = !handRaised;
+  return {
+    next: next,
+    payload: { raisedHand: next, raisedHandAt: next ? { '.sv': 'timestamp' } : null }
+  };
+}
+
+// 5.8, 6.3: written together with the existing status / leftAt writes when the student leaves,
+// and as the onDisconnect update.
+function buildLeaveUpdates(roomCode, uid, nowMs) {
+  var p = 'sessions/' + roomCode + '/participants/' + uid;
+  var u = {};
+  u[p + '/raisedHand'] = false;
+  u[p + '/raisedHandAt'] = null;
+  u[p + '/inVR'] = false;
+  return u;
+}
+// </vr-class-fixes:hand-state>
+```
+
+`toggleHand()` reads the page's `handRaised`, calls `toggleHandPlan`, applies `next` to the UI and sends it to `AndroidBridge.setHandRaised(next)`. `nowMs` is accepted so that callers that also write `leftAt` can pass one clock reading; the builder itself does not use it. Java twin: `MuteLock.leaveUpdates(roomCode, uid)` (see Consistency across copies); `StudentSessionActivity.setHandRaised` writes the same two fields with `ServerValue.TIMESTAMP`.
+
 Teacher rosters (`classroom.html`, `teacher_dashboard.html`, `dashboard.html`, `index.html`):
 
 ```js
@@ -536,6 +598,12 @@ function risingHands(prevRaised, list, isFirst) {
   });
   return rising;
 }
+
+// The data a row renders, so that the renderers of every copy draw the same thing (4.13, 5.4).
+function rosterRowModel(p) {
+  var s = rosterStatus(p);
+  return { statusText: s.text, raisedHandIndicator: s.raised, vrBadge: s.vrBadge, mutedIndicator: !!(p && p.mutedByTeacher === true) };
+}
 // </vr-class-fixes:roster>
 ```
 
@@ -558,7 +626,36 @@ Write path: new `inVR` boolean in the participant node.
   if (v) ref.onDisconnect().setValue(false); else ref.onDisconnect().cancel();   // 6.4
   ```
 
-- Join paths write `inVR=false` (6.5). `markStudentLeft` and the existing `onDisconnect` update add `inVR=false` (6.3).
+- Join paths write `inVR=false` (6.5). `markStudentLeft` and the existing `onDisconnect` update add `inVR=false` (6.3), using `buildLeaveUpdates` from the `hand-state` block.
+
+The presence rules are pure functions in the `vr-presence` block, carried by `vr_classroom.html` and `student.html`:
+
+```js
+// <vr-class-fixes:vr-presence>
+// state: { joined: bool, inVR: bool }; event: { type: 'join' | 'enterVR' | 'exitVR' | 'leave' | 'disconnect' }
+function vrPresenceReducer(state, event) {
+  switch (event.type) {
+    case 'join':       return { joined: true, inVR: false };                 // 6.5
+    case 'enterVR':    return state.joined ? { joined: true, inVR: true } : state;    // 6.1
+    case 'exitVR':     return state.joined ? { joined: true, inVR: false } : state;   // 6.2
+    case 'leave':
+    case 'disconnect': return { joined: false, inVR: false };                // 6.3, 6.4
+    default:           return state;
+  }
+}
+
+// syncVRPresence() writes only when the value differs from the last value written. After join the last value is false.
+function shouldSyncVR(lastWritten, now) { return !!lastWritten !== !!now; }
+
+function buildInVRUpdate(roomCode, uid, inVR) {
+  var u = {};
+  u['sessions/' + roomCode + '/participants/' + uid + '/inVR'] = !!inVR;
+  return u;
+}
+// </vr-class-fixes:vr-presence>
+```
+
+`isInVRMode()` (page-specific, not in the block) feeds `enterVR` / `exitVR` events into the reducer; `syncVRPresence()` calls `shouldSyncVR(lastWritten, reducerState.inVR)` and then `AndroidBridge.setInVR(value)` on Android or `db.ref().update(buildInVRUpdate(...))` on the web. The `onDisconnect` registration (6.4) stays outside the block because it depends on the database client. No Java twin is needed for the reducer: the Android native layer only receives the final boolean in `setInVR`.
 - Web `student.html`: same logic using `db.ref(...).update({ inVR })` and `onDisconnect().set(false)`. The page has no auth SDK (like D10), so this write is subject to the same limits as its existing presence writes. That limit is not changed here.
 
 Read path: `rosterStatus` above is the single rule. Rosters affected: `classroom.html` (replaces the hard-coded "Active in VR"), `teacher_dashboard.html` (replaces "Attending"), `dashboard.html`, `index.html`. A raised hand with `inVR` shows a small headset badge next to "Has a Question". Display lag is bounded by the Firebase listener, which is well under 2 seconds on a normal connection (6.9, 5.4).
@@ -611,6 +708,17 @@ function flowStep(state, eventName, nowMs, detail) {
   return { state: next, log: { at: nowMs, from: state, event: eventName, to: next, outcome: detail || 'ok' } };
 }
 function actionsEnabled(state) { return state === 'MODERATOR_CONFIRMED'; }   // 7.5, 7.10
+
+// 7.6: `ended` is implemented as the existing status value `closed`. participants is the session's participants map.
+function buildEndClassPlan(roomCode, participants, nowMs) {
+  var kickJitsiIds = Object.keys(participants || {}).sort()
+    .map(function (uid) { return (participants[uid] || {}).jitsiId; })
+    .filter(function (id) { return typeof id === 'string' && id !== ''; });
+  var updates = {};
+  updates['sessions/' + roomCode + '/status'] = 'closed';
+  updates['sessions/' + roomCode + '/closedAt'] = nowMs;
+  return { kickJitsiIds: kickJitsiIds, updates: updates };
+}
 // </vr-class-fixes:teacher-flow>
 ```
 
@@ -624,7 +732,8 @@ function actionsEnabled(state) { return state === 'MODERATOR_CONFIRMED'; }   // 
 - With rights confirmed, the controls call Jitsi in addition to the Firebase flags they write today:
   - mute participant: `executeCommand('muteRemoteParticipant', jitsiId)`
   - kick participant: `executeCommand('kickParticipant', jitsiId)`
-  - end class: kick every other participant, then `hangup`, then the existing `status = closed` write (`AndroidBridge.endClass()` on Android).
+  - end class: `buildEndClassPlan` lists the `jitsiId` of every participant; the page kicks each one, then calls `hangup`, then applies the plan's `status = closed` write (`AndroidBridge.endClass()` on Android, which also keeps its existing `classes/{cid}/status = idle` update).
+- **Status value for 7.6.** Requirement 7.6 says the session status is set to `ended`. In this design `ended` is implemented as the existing value `closed`; no new status value is introduced. Today's writers all use `closed` (`TeacherSessionActivity` end class, `classroom.html`, and `teacher_dashboard.html` stale cleanup, each with `closedAt`), and the readers already accept both (`teacher_dashboard.html` tests `status === 'ended' || status === 'closed'`; `StudentHomeActivity.isSessionActive` and `JoinSessionActivity.isSessionActive` treat `closed` as not joinable because only active-like values pass). End class therefore writes `status = "closed"` and `closedAt`, and every check for "the class has ended" treats `closed` as the ended state. Readers keep accepting `ended` for old data.
 - `jitsiId` mapping: students publish `participants/{uid}/jitsiId` once `CONFERENCE_JOINED` fires, with `jitsiRoom.myUserId()` from `lib-jitsi-meet`. In the iframe API that same string is the participant id. Android: `AndroidBridge.setJitsiId(String)` writes it; web `student.html` writes it directly. If `jitsiId` is missing for a student, the Firebase flags still apply and the Jitsi call is skipped.
 - Teachers who open the room second may not become moderator on a public room if a student arrived first. This is the case `NO_MODERATOR` and "retry" cover. I cannot tell from the code whether `meet.jit.si` currently shows a host sign-in prompt. The design treats "Jitsi_Login" as whatever the Jitsi page does until `videoConferenceJoined`, with the 30 second timeout around it.
 
@@ -646,21 +755,239 @@ The clause only applies where the Token_Server issues Jitsi credentials. It does
   1. For each block name, extracts the text between markers in every file that must carry it and checks the texts are identical.
   2. Compares the set of `id="…"` and `onclick="…"` names in each modified HTML file with the git `HEAD` version and fails if any baseline name is missing (8.2).
   3. Checks that the three path templates still appear (8.3).
-- **Which files carry which block**:
+  4. Checks that each vector file in the JS test folder is byte-identical to its copy in the Android test resources.
+- **Which files carry which block** (`ASSETS` = `Teacher-Student-Android-App/app/src/main/assets`, `WEB` = `Teacher-Web-Dashboard`):
 
-| Block | Files |
-|---|---|
-| `enrollment` | `dashboard.html`, `index.html`, `teacher_dashboard.html` |
-| `join-gate` | none in HTML (Java only); kept in the vectors for the Java test |
-| `mute-writes`, `roster` | `classroom.html`, `teacher_dashboard.html`, `dashboard.html`, `index.html` |
-| `controller`, `mic-lock`, `join-data` | `vr_classroom.html`, `student.html` |
-| `teacher-flow` | `teacher_dashboard.html`, `classroom.html` |
+| Block | Files | Java twin |
+|---|---|---|
+| `enrollment` | `WEB/dashboard.html`, `WEB/index.html`, `ASSETS/teacher_dashboard.html` | `StudentIdentifier` |
+| `join-gate` | none in HTML (Java only); kept in the vectors for the Java test | `EnrollmentGate` rule in Java |
+| `mute-writes` | `WEB/classroom.html`, `ASSETS/teacher_dashboard.html`, `WEB/dashboard.html`, `WEB/index.html` | `MuteWrites` (builders and `muteAllTargets`) |
+| `roster` | same four files as `mute-writes` | none (display rule; Java screens have no live status line, see Open Questions) |
+| `controller`, `mic-lock` | `ASSETS/vr_classroom.html`, `WEB/student.html` | none (page-only) |
+| `join-data` | `ASSETS/vr_classroom.html`, `WEB/student.html` | `MuteLock.initialFor` |
+| `hand-state` | `ASSETS/vr_classroom.html`, `WEB/student.html` | `MuteLock.leaveUpdates` (twin of `buildLeaveUpdates`); the hand toggle write is in `StudentSessionActivity.setHandRaised` |
+| `vr-presence` | `ASSETS/vr_classroom.html`, `WEB/student.html` | none (the native layer only receives the final boolean in `setInVR`) |
+| `join-code` | `ASSETS/vr_classroom.html`, `WEB/student.html` | `JoinCodeValidator` |
+| `teacher-flow` | `ASSETS/teacher_dashboard.html`, `WEB/classroom.html` | none (page-only) |
 
   `dashboard.html` and `index.html` showed the same content and line numbers in every region I inspected. Run `cmp` on them before editing; if they are identical, treat `index.html` as a copy.
-- **Java twins**: `StudentIdentifier`, `MuteWrites`, `MuteLock`. Each is tested against the same JSON vectors as its JS block (`vr-class-fixes-vectors.json`).
+- **Java twins**: `StudentIdentifier`, `MuteWrites`, `MuteLock`, `JoinCodeValidator`. Each is tested against the same JSON vectors as its JS block.
+- **Vector files.** Vectors are split by area so that parallel tasks never write the same file. Each file lives in `Teacher-Web-Dashboard/tests/vectors/` and has a byte-identical copy in `Teacher-Student-Android-App/app/src/test/resources/vectors/`:
+
+| File | Covers | Read by |
+|---|---|---|
+| `enrollment.json` | `classifyIdentifier`, `resolveStudent`, `buildEnrollmentWrites` | `enrollment` block tests, `StudentIdentifierTest` |
+| `mute-writes.json` | `buildMuteUpdates`, `buildMuteAllUpdates`, `buildLowerHandUpdates`, `muteAllTargets` | `mute-writes` block tests, `MuteWritesTest` |
+| `roster.json` | `rosterStatus`, `sortRoster`, `risingHands`, `rosterRowModel`. The same file is used by every HTML copy, so it is also the parity check for Property 23. | `roster` block tests in all four teacher files (JS only) |
+| `join-data.json` | `buildJoinData`, `buildLeaveUpdates`, `toggleHandPlan` | `join-data` and `hand-state` block tests, `MuteLockTest` |
+| `join-code.json` | `canonicalizeJoinCode`, `validateJoinCode`, `jitsiRoomName`, with the exact message strings | `join-code` block tests, `JoinCodeValidatorTest` |
+
+  This list replaces the single `vr-class-fixes-vectors.json` named in earlier drafts of this design. `roster.json` has no Java reader because no Java screen renders the roster status. The `controller`, `mic-lock`, `vr-presence` and `teacher-flow` blocks are tested from generated inputs and need no pinned vectors.
 - The `join-gate` rule has no HTML twin because only Android joins as a class member today.
 
-## Data Models
+### 8. Alphanumeric join code entry (Requirement 9)
+
+Three entry points (`JoinSessionActivity`, `StudentHomeActivity`, `student.html`) get one rule. The rule is a pure function in the `join-code` block with a Java twin, `JoinCodeValidator`. Both read `join-code.json`.
+
+#### Rule
+
+| Step | Rule | Why |
+|---|---|---|
+| 1. Trim | Remove leading and trailing characters U+0009 to U+000D and U+0020. Nothing else is trimmed. | JavaScript `String.trim()` also removes U+00A0, U+FEFF and other Unicode spaces, Java `String.trim()` removes every character up to U+0020. The two differ, so both twins use the same explicit set (9.5, 9.17). |
+| 2. Empty | If the trimmed text is empty, the reason is `empty` ("Please enter the room code"). | 9.9 |
+| 3. Alphabet | If any trimmed character is not `A-Z`, `a-z` or `0-9` (ASCII), the reason is `chars` ("Room code can only contain letters and digits"). This test runs on the characters as typed, **before** any case folding, and applies at any length. | 9.10. `toUpperCase()` maps some non-ASCII characters to ASCII letters (`ß` becomes `SS`, `ı` becomes `I`, `ſ` becomes `S`). Folding first would turn `ßßß` into the valid-looking `SSSSSS`. Interior whitespace and `-`, `/`, `.` also land here. |
+| 4. Length | If the text has fewer or more than 6 characters, the reason is `length` ("Room code must be exactly 6 characters"). | 9.11. Because step 3 already passed, every character is ASCII and the length is the same in JavaScript and Java. |
+| 5. Canonical form | Map `a-z` to `A-Z` by subtracting 32; no locale-sensitive call. The result is the Canonical_Join_Code. | 9.5. `String.toUpperCase()` with a Turkish default locale turns `i` into `İ`. |
+
+The three reasons are checked in the order empty, chars, length, so each input has exactly one outcome. A 6-digit string is valid by steps 3 and 4 (9.6). The Android teacher codes (`100000` to `999999`) and the web codes (`A-Z0-9`) are both valid.
+
+#### The `join-code` block
+
+```js
+// <vr-class-fixes:join-code>
+var JOIN_CODE_LENGTH = 6;
+var JOIN_CODE_MESSAGES = Object.freeze({
+  empty:  'Please enter the room code',
+  chars:  'Room code can only contain letters and digits',
+  length: 'Room code must be exactly 6 characters'
+});
+
+function trimJoinCode(raw) {
+  return String(raw == null ? '' : raw).replace(/^[\t\n\v\f\r ]+|[\t\n\v\f\r ]+$/g, '');
+}
+function asciiUpper(s) {
+  return s.replace(/[a-z]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 32); });
+}
+// Trim and uppercase only. Does not validate.
+function canonicalizeJoinCode(raw) { return asciiUpper(trimJoinCode(raw)); }
+
+// Returns { ok: true, code: 'K7Q2ZP' }
+//      or { ok: false, code: null, reason: 'empty' | 'chars' | 'length', message: <exact text> }
+function validateJoinCode(raw) {
+  var t = trimJoinCode(raw);
+  var reason = t === '' ? 'empty'
+             : !/^[A-Za-z0-9]+$/.test(t) ? 'chars'      // before case folding
+             : t.length !== JOIN_CODE_LENGTH ? 'length'
+             : null;
+  return reason
+    ? { ok: false, code: null, reason: reason, message: JOIN_CODE_MESSAGES[reason] }
+    : { ok: true, code: asciiUpper(t) };
+}
+
+// 9.8: the Jitsi room name is lowercase; the Firebase key is the canonical (uppercase) code.
+function jitsiRoomName(canonicalCode) { return ('vrclassroom_' + canonicalCode).toLowerCase(); }
+
+// 9.12, 9.14, 9.15: the only way a typed or URL code reaches a database or Jitsi call.
+function routeJoinCode(raw, onValid, onInvalid) {
+  var r = validateJoinCode(raw);
+  if (r.ok) onValid(r.code); else onInvalid(r);
+  return r;
+}
+// </vr-class-fixes:join-code>
+```
+
+`vr_classroom.html` carries the same block so that `jitsiRoomName` and `canonicalizeJoinCode` are shared. It does not call `routeJoinCode` because the native layer has already validated the code.
+
+#### Java twin
+
+```java
+public final class JoinCodeValidator {
+    public static final int LENGTH = 6;
+    public enum Reason { EMPTY, CHARS, LENGTH }
+
+    public static final class Result {
+        public final boolean ok;
+        public final String code;      // canonical code, null when !ok
+        public final Reason reason;    // null when ok
+        // constructors: Result.success(code), Result.failure(reason)
+    }
+
+    public static Result validate(String raw) {
+        String t = trim(raw);                                   // U+0009..U+000D and U+0020 only
+        if (t.isEmpty()) return Result.failure(Reason.EMPTY);
+        for (int i = 0; i < t.length(); i++) {
+            if (!isAsciiLetterOrDigit(t.charAt(i))) return Result.failure(Reason.CHARS);
+        }
+        if (t.length() != LENGTH) return Result.failure(Reason.LENGTH);
+        return Result.success(asciiUpper(t));                   // a-z minus 32, no Locale
+    }
+
+    public static String canonicalize(String raw) { return asciiUpper(trim(raw)); }
+
+    public static String jitsiRoomName(String canonical) {
+        return ("vrclassroom_" + canonical).toLowerCase(Locale.ROOT);
+    }
+
+    public static int messageResId(Reason r) {                  // EMPTY, CHARS, LENGTH
+        switch (r) {
+            case EMPTY: return R.string.error_room_code_empty;
+            case CHARS: return R.string.error_room_code_chars;
+            default:    return R.string.error_room_code_length;
+        }
+    }
+}
+```
+
+#### Input field: filter and layout (9.1 to 9.4, 9.16)
+
+`JoinCodeInputFilter` is an `InputFilter` that changes only `a-z` to `A-Z` (ASCII, no locale) and returns `null` (keep the source) when nothing changes. It does **not** drop other characters, so a pasted `K7-2ZP` still reaches the validator and gets the `chars` message (9.10). Android's stock `InputFilter.AllCaps` is not used because it follows the default locale.
+
+Both activities install the chain in `onCreate`: `etRoomCode.setFilters(new InputFilter[] { new JoinCodeInputFilter(), new InputFilter.LengthFilter(6) })`. `setFilters` replaces the filter that `android:maxLength` creates, so the length filter is added explicitly and the XML attribute stays as documentation and for tools. The filter makes the stored text uppercase for typing and pasting (9.3). `textAllCaps` only changes how the text is drawn.
+
+`activity_join_session.xml`, `TextInputEditText` `etRoomCode`:
+
+```xml
+android:inputType="textCapCharacters|textNoSuggestions"
+android:maxLength="6"
+android:textAllCaps="true"
+android:textSize="18sp"
+```
+
+and on `tilRoomCode`: `app:helperTextEnabled="true"` and `app:helperText="@string/helper_room_code"`.
+
+`activity_student_home.xml`, `TextInputEditText` `etRoomCode`:
+
+```xml
+android:inputType="textCapCharacters|textNoSuggestions"
+android:maxLength="6"
+android:textAllCaps="true"
+android:maxLines="1"
+```
+
+and the hard-coded helper `TextView` text becomes `@string/helper_room_code`. `android:digits` is not used: it would drop letters outside the allowed set silently, and the `chars` message could never be shown. The two ids (`etRoomCode`, `tilRoomCode`) and the button ids stay as they are (Requirement 8.2 applies to HTML, but existing Robolectric tests look these up).
+
+#### Activities (9.5 to 9.7, 9.9 to 9.13)
+
+Both activities replace the `trim()` and `length() != 6` test with one call, and use only `r.code` from then on:
+
+```java
+JoinCodeValidator.Result r = JoinCodeValidator.validate(
+        etRoomCode.getText() == null ? null : etRoomCode.getText().toString());
+if (!r.ok) {
+    String msg = getString(JoinCodeValidator.messageResId(r.reason));
+    etRoomCode.setError(msg);            // StudentHomeActivity: tilRoomCode.setError(msg), as today
+    Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
+    etRoomCode.requestFocus();           // the entered text is not modified
+    return;                              // before any mDatabase call
+}
+final String code = r.code;              // JoinSessionActivity: `code`; StudentHomeActivity: `roomCode`
+```
+
+Each activity keeps its own error mechanism (`JoinSessionActivity` sets the error on the `EditText`, `StudentHomeActivity` on the `TextInputLayout`), so existing tests that read `etRoomCode.getError()` keep working. The variable that held the trimmed text now holds the canonical code, so the remaining lines do not change but all of them receive the canonical value:
+
+| Use of the code (9.7) | Location |
+|---|---|
+| `sessions/{code}` lookup, "Room code not found" when missing (9.13) | `attemptJoin` / `verifyRoomCode` |
+| `currentRoomCode` and the "different room" comparison | `StudentHomeActivity.verifyRoomCode` |
+| stored last room code `last_room_code` | `StudentHomeActivity.rememberSession`. A value restored from preferences is passed through `etRoomCode.setText` and `verifyRoomCode`, so old numeric values and new alphanumeric values are both validated again. |
+| `participants/{uid}`, `participantHistory/{uid}`, `attendance/{code}/{uid}` writes and their `onDisconnect` updates | `autoJoinAsParticipant`, `JoinSessionActivity` join |
+| `roomCode` intent extra | `StudentSessionActivity` start |
+| room code sent to the `issueAgoraToken` Cloud Function (case-sensitive `sessions/{roomCode}` read) | `StudentHomeActivity` token request |
+
+`StudentSessionActivity.onCreate` validates the extra again (`JoinCodeValidator.validate(getIntent().getStringExtra("roomCode"))`), finishes with a toast when it fails, and otherwise stores `r.code`. This keeps the string that `webView.evaluateJavascript("updateRoomCode('" + roomCode + "');")` builds free of quotes and other characters, because a validated code contains only `A-Z0-9`. Every code that passed the old length-6 test and consists of letters and digits still passes.
+
+#### Web: `student.html` (9.14, 9.15)
+
+The `join-code` block is added before `updateRoomCode`. Two page-specific functions stay outside the block:
+
+```js
+function readRoomParam() {
+  var q = new URLSearchParams(window.location.search).get('room');
+  if (q !== null && q !== '') return q;
+  var h = window.location.hash.replace(/^#/, '');
+  try { return decodeURIComponent(h); } catch (e) { return h; }   // "#%20k7q2zp%20" is trimmed, not rejected
+}
+function showJoinCodeError(result) {                               // result.message is one of JOIN_CODE_MESSAGES
+  var el = document.getElementById('join-code-error');             // new element, added next to #room-code
+  if (el) { el.textContent = result.message; el.style.display = 'block'; }
+  var rEl = document.getElementById('room-code');
+  if (rEl) rEl.innerText = 'Room ID: -';
+}
+```
+
+The `load` handler changes from `if (roomFromUrl) { updateRoomCode(roomFromUrl); }` to:
+
+```js
+var raw = readRoomParam();
+if (raw) routeJoinCode(raw, updateRoomCode, showJoinCodeError);   // validate, then canonical code only
+```
+
+`updateRoomCode(code)` keeps its name and signature (8.2). After its existing `if (!code) return;` it also runs `var v = validateJoinCode(code); if (!v.ok) { showJoinCodeError(v); return; } code = v.code;`, so a call from any other source (for example `evaluateJavascript`) gets the same protection. Validation passes the canonical code again unchanged. Its four downstream calls (`setupWhiteboardSync`, `setupScreenShareListener`, `initWebStudentPresence`, `connectJitsi`) then receive the canonical code, and `connectJitsi` builds the room with `jitsiRoomName(code)` instead of `('vrclassroom_' + code).toLowerCase()`. On a validation error none of the four runs, so no Firebase path and no Jitsi room is built from the value. `#room-code` and the new `#join-code-error` use `textContent` / `innerText`, never `innerHTML`.
+
+`vr_classroom.html`: `updateRoomCode(code)` applies `canonicalizeJoinCode(code)` first, and `_jitsiRoomName = jitsiRoomName(code)` replaces the inline expression.
+
+#### Teacher side
+
+No change. `generateRoomCode()` (web) and `TeacherDashboardActivity` (numeric) keep producing the codes they produce today. Both are already canonical, so teacher pages that build `('vrclassroom_' + code).toLowerCase()` from a stored code give the same Jitsi room name as `jitsiRoomName`.
+
+#### Strings (9.9 to 9.11, 9.16)
+
+New: `error_room_code_empty`, `error_room_code_chars`, `error_room_code_length`, `helper_room_code`. Changed: `hint_room_code`, `hint_verify_room_code`, `error_invalid_room_code`. The manifest comment for `JoinSessionActivity` also says "6-digit" and is reworded. See the Strings table under Data Models for the text.
+
+#### Existing tests that change
+
+`JoinSessionActivityTest` tc25b (error text check) still passes because the new length message contains "room". tc26 ("abcdef") now passes validation and reaches the Firebase lookup like tc24; its comment ("not a valid 6-digit code") is updated and it keeps the no-crash assertion. The comments in tc24, tc25b and tc26b that say "6-digit" or "always numeric" are updated. New cases are added for letters, mixed case and padding.
 
 ### `sessions/{room}/participants/{uid}`
 
@@ -692,6 +1019,26 @@ Adds `universityIdKey` (string, lowercase of `universityId`). `universityId` kee
 | `error_already_enrolled` | `Student already enrolled` |
 | `error_class_access_denied` | `You are not enrolled in this class` |
 | `dialog_enroll_student_hint` | `Student email or ID / roll number` |
+| `error_room_code_empty` (new) | `Please enter the room code` |
+| `error_room_code_chars` (new) | `Room code can only contain letters and digits` |
+| `error_room_code_length` (new) | `Room code must be exactly 6 characters` |
+| `helper_room_code` (new) | `6-character room code (letters and digits)` |
+| `hint_room_code`, `hint_verify_room_code` | `Enter 6-character room code` |
+| `error_invalid_room_code` | `Please enter a valid 6-character room code` (its only remaining use is the hidden `enterVrClassroom` stub in `StudentHomeActivity`) |
+
+The three validation messages are also the values of `JOIN_CODE_MESSAGES` in the `join-code` block. `join-code.json` carries the same strings, and a test compares them with `strings.xml`.
+
+### Join code format (Requirement 9)
+
+| Form | Alphabet | Length | Where it is produced or accepted |
+|---|---|---|---|
+| Canonical_Join_Code | `A-Z`, `0-9` | 6 | `sessions/{code}`, `attendance/{code}`, `roomCode` extra, `last_room_code`, Cloud Function argument |
+| Accepted input | `A-Z`, `a-z`, `0-9` (ASCII), with leading / trailing U+0009 to U+000D and U+0020 removed | 6 after trimming | the two Android Join_Code_Fields, `?room=` and the URL hash in `student.html` |
+| Jitsi room name | lowercase of `vrclassroom_` + canonical code | 6 + 12 | `student.html`, `vr_classroom.html` (`jitsiRoomName`); teacher pages build the same name from the stored code |
+| Web-generated code | `A-Z`, `0-9` | 6 | `generateRoomCode()` in `dashboard.html`, `index.html`, `teacher_dashboard.html` |
+| Android-generated code | `0-9` | 6 (`100000` to `999999`) | `TeacherDashboardActivity` |
+
+No stored data changes, and `database.rules.json` has no pattern on the room code, so no rules change is needed. `issueAgoraToken` already accepts `^[A-Za-z0-9_-]{3,64}$`; it receives the canonical code.
 
 ## Error Handling
 
@@ -710,6 +1057,13 @@ Adds `universityIdKey` (string, lowercase of `universityId`). `universityId` kee
 | Jitsi failure or 30 s timeout | Reason or timeout text with a "Retry Jitsi" action that never re-enters Web_Login (7.8, 7.9) |
 | No moderator event within 5 s of joining | "Moderator rights not granted"; mute, kick and end-class disabled (7.10) |
 | Student has no `jitsiId` | Firebase flags still applied; Jitsi command skipped |
+| Join code empty after trimming (9.9) | "Please enter the room code"; no database read; text kept; focus returns to the field |
+| Join code has a character outside `A-Z a-z 0-9`, at any length (9.10) | "Room code can only contain letters and digits"; same handling |
+| Join code is alphanumeric but not 6 characters (9.11) | "Room code must be exactly 6 characters"; same handling |
+| Valid code, no `sessions/{code}` node (9.13) | Existing "Room code not found" |
+| `?room=` or hash fails validation on `student.html` (9.15) | Message in `#join-code-error`; whiteboard, screen share, presence and Jitsi are not started |
+| `StudentSessionActivity` starts with a missing or invalid `roomCode` extra | Toast with the validation message, `finish()`; no database or JavaScript call |
+| Hash contains malformed percent-encoding | `decodeURIComponent` fails; the raw hash is validated and gets the `chars` message |
 | Teacher activity recreated or app backgrounded | Flow state restored from storage; no completed login repeated (7.11) |
 
 ## Correctness Properties
@@ -717,6 +1071,8 @@ Adds `universityIdKey` (string, lowercase of `universityId`). `universityId` kee
 *A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
 Property reflection: the prework produced about 55 testable criteria. Criteria 1.2, 1.3 and 1.1 fold into one classification property. 1.6 and 1.7 fold into the resolver property with 1.4. 2.1, 2.2 and 2.6 share an edge-and-target property. 3.1, 3.6 and 3.7 fold into one mapping property. 3.5, 4.5, 4.6 and 4.11 are all views of one lock invariant over event sequences. 4.4 and 4.9 share the view-model and unlock property. 4.1, 4.2, 4.7, 4.8 and 5.6 share the update-builder property. 6.1 to 6.3 are one presence model. 6.6, 6.7, 6.8 and 6.10 are one status rule. 7.7, 7.8, 7.10, 7.11 and 7.13 are one state machine property. Timing criteria (2.4, 2.5, 4.3, 4.11 duration, 6.9, 7.3, 7.9) and live-server criteria (6.4, 7.4, 7.14) are example or integration tests, not properties.
+
+Requirement 9 adds about 17 criteria. 9.5, 9.6, 9.9, 9.10 and 9.11 are all views of one total function over strings, so the validator gets two properties: one for canonical form (case and padding do not matter) and one for the classification (exactly one outcome, with the stated precedence). 9.2 and 9.6 are covered by the generators of those two properties. 9.8 is the derivation property. 9.12, 9.14 and 9.15 share one routing property. 9.3 is the input filter property. 9.17 is the parity property. 9.1, 9.4, 9.7, 9.13 and 9.16 are layout, wiring or text checks and stay example or smoke tests. The review items add one property for the mute-all target list (4.2, 4.8). The hand toggle, leave update, presence reducer and end-class plan are folded into the existing Properties 18, 20, 22 and 25.
 
 ### Property 1: Identifier classification and routing
 
@@ -822,7 +1178,7 @@ For any participant list, a rendered row contains the muted indicator if and onl
 
 ### Property 18: Raising and lowering the hand always agree with what is written
 
-For any initial hand state and any lock state, activating the Hand_Button sets the local state to its negation and the recorded database write carries that same value; activating it twice restores the original state.
+For any initial hand state and any lock state, `toggleHandPlan` returns `next` equal to the negation of the state, and its payload has `raisedHand` equal to `next` and `raisedHandAt` equal to the server timestamp placeholder when `next` is true and null when `next` is false; the Hand_Button handler applies `next` locally and sends that same payload to the bridge; activating it twice restores the original state.
 
 **Validates: Requirements 5.1, 5.2**
 
@@ -834,7 +1190,7 @@ For any sequence of roster snapshots, the number of alerts for a student equals 
 
 ### Property 20: Lower-hand and leave updates clear the hand
 
-For any uid, `buildLowerHandUpdates` sets `raisedHand` false and `raisedHandAt` null for that uid only; for any session state, the leave update and the disconnect update both set `raisedHand` false and `inVR` false.
+For any room and uid, `buildLowerHandUpdates` sets `raisedHand` false and `raisedHandAt` null for that uid only; for any room, uid and time, `buildLeaveUpdates` (used for both the leave update and the disconnect update) sets exactly `raisedHand` false, `raisedHandAt` null and `inVR` false under that participant and writes no other key.
 
 **Validates: Requirements 5.7, 5.8**
 
@@ -846,7 +1202,7 @@ For any participant list, `sortRoster` returns a permutation of the input in whi
 
 ### Property 22: The VR flag follows the VR state
 
-For any sequence of events from {join, enter VR, exit VR, leave, disconnect}, after each step `inVR` is true if and only if the student has joined, has not left or disconnected, and the last VR event was enter VR; it is false immediately after join.
+For any sequence of events from {join, enter VR, exit VR, leave, disconnect}, after each step `vrPresenceReducer` gives `inVR` true if and only if the student has joined, has not left or disconnected, and the last VR event was enter VR; it is false immediately after join. For any two booleans, `shouldSyncVR(a, b)` is true if and only if they differ, and `buildInVRUpdate` writes only `participants/{uid}/inVR`.
 
 **Validates: Requirements 6.1, 6.2, 6.3**
 
@@ -864,21 +1220,63 @@ For any sequence of flow events, including background and foreground events inse
 
 ### Property 25: Ending the class closes the session and removes everyone
 
-For any participant list, the end-class plan sets the session status to ended (or closed, as the existing code writes) and lists a kick for every participant other than the teacher that has a `jitsiId`.
+For any room, time and participants map, `buildEndClassPlan` sets `sessions/{room}/status` to `closed` (the stored value that implements "ended") and `closedAt` to the given time, and lists a kick for exactly the participants that have a non-empty `jitsiId`, each once.
 
 **Validates: Requirements 7.6**
 
 ### Property 26: Web and Android copies produce identical writes
 
-For any generated user action and state, every update-map builder (`buildEnrollmentWrites`, `buildMuteUpdates`, `buildMuteAllUpdates`, `buildLowerHandUpdates`, `buildJoinData`) in each HTML copy and in its Java twin returns deeply equal output; and `classifyIdentifier`, `resolveStudent`, `rosterStatus` and `sortRoster` return equal results.
+For any generated user action and state, every update-map builder (`buildEnrollmentWrites`, `buildMuteUpdates`, `buildMuteAllUpdates`, `buildLowerHandUpdates`, `buildJoinData`, `buildLeaveUpdates`) in each HTML copy and in its Java twin returns deeply equal output; `muteAllTargets` returns equal lists; and `classifyIdentifier`, `resolveStudent`, `rosterStatus`, `rosterRowModel` and `sortRoster` return equal results in every HTML copy that carries them.
 
 **Validates: Requirements 8.4**
+
+### Property 27: Mute all skips students who left, unmute all clears every node
+
+For any participants map with any mix of `status` values (including `left`, `Left`, missing and padded values), `muteAllTargets(participants, true)` returns exactly the uids whose trimmed, lowercased `status` is not `left`, sorted; `muteAllTargets(participants, false)` returns every uid, sorted; and `buildMuteAllUpdates` over the muted targets writes nothing under any uid whose status is `left`.
+
+**Validates: Requirements 4.2, 4.8**
+
+### Property 28: Canonical join code ignores case and padding
+
+For any valid code `c` (6 characters from `A-Z`, `0-9`, including digit-only codes and the 6-digit codes of `TeacherDashboardActivity`), any assignment of upper or lower case to its letters, and any padding of characters U+0009 to U+000D and U+0020 on either side, `validateJoinCode` returns `ok` with code `c`; and for any string `x`, `canonicalizeJoinCode(canonicalizeJoinCode(x))` equals `canonicalizeJoinCode(x)`.
+
+**Validates: Requirements 9.2, 9.5, 9.6**
+
+### Property 29: Every input has exactly one validation outcome
+
+For any string `s`, `validateJoinCode(s)` returns exactly one of `ok`, `empty`, `chars` or `length`, chosen in that precedence. The result is `empty` if and only if the trimmed text is empty. It is `chars` if and only if the trimmed text is non-empty and contains a character outside `A-Za-z0-9`, at any length and including non-ASCII characters whose `toUpperCase()` is ASCII (such as `ß`, `ı`, `ſ`), interior whitespace, and U+00A0. It is `length` if and only if the trimmed text is non-empty, alphanumeric and not 6 characters long. It is `ok` if and only if the trimmed text matches `^[A-Za-z0-9]{6}$`. The message for each failure is the exact text of the matching criterion.
+
+**Validates: Requirements 9.2, 9.6, 9.9, 9.10, 9.11**
+
+### Property 30: Session key and Jitsi room depend only on the canonical code
+
+For any valid code and any two spellings of it that differ in letter case or padding, the validated codes are equal, so the `sessions/{code}` key is equal and `jitsiRoomName` returns the same string; and for any canonical code `jitsiRoomName(code)` equals `vrclassroom_` followed by the code in lowercase, with no uppercase character.
+
+**Validates: Requirements 9.7, 9.8**
+
+### Property 31: Invalid join input causes no side effects, valid input reaches downstream calls only as the canonical code
+
+For any string `s` and recording stubs for the database, whiteboard, screen share, presence and Jitsi connections, `routeJoinCode(s, ...)` calls `onInvalid` exactly once and records no stub call when `validateJoinCode(s)` is not ok; when it is ok, `onValid` is called exactly once with the canonical code and every stub that is then driven by it (`updateRoomCode` on the web page, the lookup and writes on Android) receives that canonical code and no other string. The same holds when `s` arrives as the `room` query parameter or as the URL hash.
+
+**Validates: Requirements 9.12, 9.14, 9.15**
+
+### Property 32: The input filter uppercases ASCII letters and nothing else
+
+For any string, `JoinCodeInputFilter` returns a string of the same length in which every character `a-z` is replaced by its `A-Z` counterpart and every other character is unchanged, under any default locale (including Turkish); and for any string of 6 or fewer characters, running the filter chain `[JoinCodeInputFilter, LengthFilter(6)]` and then `validateJoinCode` gives the same result as `validateJoinCode` on the original string.
+
+**Validates: Requirements 9.2, 9.3, 9.4**
+
+### Property 33: The web and Android validators agree
+
+For any string, `validateJoinCode` in `student.html`, `validateJoinCode` in `vr_classroom.html`, and `JoinCodeValidator.validate` return the same outcome, the same canonical code or reason, and the same message text, and `jitsiRoomName` returns equal strings in all three. The message texts equal the values of `error_room_code_empty`, `error_room_code_chars` and `error_room_code_length` in `strings.xml`.
+
+**Validates: Requirements 9.17**
 
 ## Testing Strategy
 
 ### Dual approach
 
-- **Property tests** cover Properties 1 to 26 on the pure functions. Minimum 100 iterations each. Each test carries the tag `Feature: vr-class-fixes, Property N: <property text>`.
+- **Property tests** cover Properties 1 to 33 on the pure functions. Minimum 100 iterations each. Each test carries the tag `Feature: vr-class-fixes, Property N: <property text>`.
 - **Example / edge tests** cover the criteria that are not properties.
 - **Integration tests** cover live-server and timing criteria.
 
@@ -886,13 +1284,23 @@ For any generated user action and state, every update-map builder (`buildEnrollm
 
 - **JS blocks:** [fast-check](https://fast-check.dev/) with Node's built-in `node:test`, in a new `Teacher-Web-Dashboard/tests/` folder with its own `package.json` (the repo has no JS test setup). A helper reads an HTML file, extracts the text between the block markers, and evaluates it in a `vm` context, so the tests run the shipped code with no refactor into modules. The helper is also the base of the parity script.
 - **Java twins:** JUnit 4 (already used). To avoid a JUnit 5 migration (the project uses Robolectric, which is JUnit 4), property tests are plain JUnit 4 tests with a seeded `java.util.Random` and at least 100 generated cases, logging the seed on failure. If you prefer a property library, jqwik works with the vintage engine but needs Gradle `useJUnitPlatform()`.
-- **Shared vectors:** `vr-class-fixes-vectors.json` holds generated-and-pinned inputs with expected outputs. Both languages read it (Property 26).
+- **Shared vectors:** five files, `enrollment.json`, `mute-writes.json`, `roster.json`, `join-data.json` and `join-code.json`, each in `Teacher-Web-Dashboard/tests/vectors/` with a byte-identical copy in `Teacher-Student-Android-App/app/src/test/resources/vectors/` (listed with their readers under "Consistency across copies"). They hold pinned inputs with expected outputs. The JS tests and the Java twins read the same files (Properties 26 and 33). `join-code.json` includes at least: `K7Q2ZP`, `k7q2zp`, ` k7Q2zP ` and `\t123456\n` (ok, canonical `K7Q2ZP` / `123456`); empty and whitespace-only strings (`empty`); `K7Q2Z`, `K7Q2ZPA`, `1234567` (`length`); `K7-2ZP`, `K7 2ZP`, `../abc`, `ßßßßßß`, `KıQ2ZP`, `ＫＫＫＫＫＫ` (full-width) and `\u00A0K7Q2ZP` (`chars`).
 
 ### Unit and example tests
 
 | Area | Tests |
 |---|---|
-| Messages | `No student found for X`, `Student already enrolled`, `You are not enrolled in this class`, `Muted by teacher`, `Moderator rights not granted` (exact strings) |
+| Messages | `No student found for X`, `Student already enrolled`, `You are not enrolled in this class`, `Muted by teacher`, `Moderator rights not granted`, `Please enter the room code`, `Room code can only contain letters and digits`, `Room code must be exactly 6 characters` (exact strings) |
+| 9.1, 9.4, 9.16 | Robolectric: inflate `activity_join_session.xml` and `activity_student_home.xml`; assert the `etRoomCode` input type class is text and not number, `maxLength` is 6 and `textAllCaps` is true; assert the hint, helper and error strings contain no "6-digit" and the helper reads "6-character room code (letters and digits)" |
+| 9.2, 9.3 | Robolectric: with the filter chain installed, `setText("k7q2zp")` gives `K7Q2ZP`; every character of `A-Za-z0-9` is kept; under `Locale("tr")` `i` becomes `I`, not `İ` |
+| 9.7 | Robolectric with a mocked database: enter ` k7q2zp `, submit; every recorded path (`sessions`, `participants`, `participantHistory`, `attendance`), the `roomCode` extra, `last_room_code` and the Cloud Function argument use `K7Q2ZP` |
+| 9.12 | Robolectric: after an invalid submit the field text is unchanged, `hasFocus()` is true and the database mock has no calls |
+| 9.13 | Mocked database returns a missing node for a valid code; the toast is "Room code not found" |
+| 9.14, 9.15 | Node `vm` test of `student.html` with stub functions: `?room=k7q2zp` and `#%20k7q2zp%20` reach `updateRoomCode` with `K7Q2ZP`; `?room=K7-2ZP` shows the `chars` message in `#join-code-error` and the four downstream stubs are never called |
+| `StudentSessionActivity` extra | Robolectric: an extra of `K7Q2'ZP` finishes the activity and does not call `evaluateJavascript` |
+| Restored code | A stored numeric `last_room_code` (`123456`) and an alphanumeric one both restore and verify |
+| 7.6 | `buildEndClassPlan` writes `closed`; a static check that no writer in the repo writes `status` = `ended` |
+| 4.2, 4.8 | Robolectric or fake database: mute all with one `left` participant leaves that node untouched; unmute all clears its lock fields |
 | 2.4 | Fake clock; synthetic `gamepadconnected` / `gamepaddisconnected`; notice shows for 3000 ms |
 | 3.9 | The `laserControls`, `leftHand`, `rightHand` entities and `setupControllerListeners` are unchanged from baseline |
 | 4.3, 4.11 | Fake clock; lock event turns the mic off; refused toggle notice lasts 3000 ms |
@@ -921,3 +1329,8 @@ For any generated user action and state, every update-map builder (`buildEnrollm
 8. **Duplicate student IDs** are reported at enrollment (1.7) and not prevented at registration.
 9. **`dashboard.html` vs `index.html`.** They looked identical in every region I read. If they are not, each needs its own edit.
 10. **Web `student.html`.** It has no HUD console or controller code and its Firebase writes run without a signed-in user. It gets the shared blocks and the writes that exist there today; it does not gain new capabilities beyond the requirements.
+11. **Requirement 7.6 wording.** `requirements.md` still says the status is set to `ended`. The design implements that as the existing `closed` value (see "Status value for 7.6"). If you prefer, change the requirement text to `closed` so the two documents match; no code change follows from that edit.
+12. **Unmute all and students who left.** Requirement 4.8 says every student node. The design skips `left` nodes for mute all (as asked) but covers them for unmute all, so a stale lock cannot return at rejoin. If you want the two actions to use the same filter, change `muteAllTargets` to ignore its `muted` argument; the cost is that a student who was muted individually, left, and rejoins after an unmute-all is still locked until the teacher unmutes that student.
+13. **Pasting a padded code on Android.** Requirement 9.4 limits the field to 6 characters, and the filter chain enforces that on the raw text. Pasting `" K7Q2ZP "` (8 characters) is therefore cut to `" K7Q2Z"` and gets the length message, while the same text in a `?room=` URL is trimmed and accepted (9.8). If paste of padded codes matters, `JoinCodeInputFilter` can strip leading and trailing whitespace from a paste before the length filter runs; interior whitespace would still reach the validator. I kept the literal behavior of 9.4 in the baseline.
+14. **Look-alike characters.** Generated codes use all of `A-Z0-9`, so `0` / `O` and `1` / `I` can be confused when read aloud or from a screen. Uppercasing adds no new ambiguity. Removing those characters from `generateRoomCode()` is outside Requirement 9 and is not planned.
+15. **`tasks.md` needs regenerating from this design.** It has no task for the `join-code` block, `JoinCodeValidator`, `JoinCodeInputFilter` or the Requirement 9 layout, strings and activity changes, and it does not list `roster.json` or `join-code.json`. It also differs in three details: tasks 4.1 / 4.4 say unmute all skips `left` participants (the design covers them, item 12), task 8.1 gives `buildEndClassPlan(participants)` without the room code and time, and the `vr-presence` task lacks `buildInVRUpdate`.
