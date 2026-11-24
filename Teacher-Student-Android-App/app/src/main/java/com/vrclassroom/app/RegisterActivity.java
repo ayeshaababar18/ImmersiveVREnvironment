@@ -58,8 +58,8 @@ public class RegisterActivity extends AppCompatActivity {
     private DatabaseReference mDatabase;
 
     // UI elements
-    private TextInputLayout tilFullName, tilEmail, tilPassword, tilConfirmPassword;
-    private TextInputEditText etFullName, etEmail, etPassword, etConfirmPassword;
+    private TextInputLayout tilFullName, tilEmail, tilPassword, tilConfirmPassword, tilStudentId;
+    private TextInputEditText etFullName, etEmail, etPassword, etConfirmPassword, etStudentId;
     private RadioGroup rgRole;
     private MaterialButton btnRegister;
     private ProgressBar progressBar;
@@ -102,6 +102,8 @@ public class RegisterActivity extends AppCompatActivity {
         etEmail             = findViewById(R.id.etEmail);
         etPassword          = findViewById(R.id.etPassword);
         etConfirmPassword   = findViewById(R.id.etConfirmPassword);
+        tilStudentId        = findViewById(R.id.tilStudentId);
+        etStudentId         = findViewById(R.id.etStudentId);
         rgRole              = findViewById(R.id.rgRole);
         btnRegister         = findViewById(R.id.btnRegister);
         progressBar         = findViewById(R.id.progressBar);
@@ -119,6 +121,10 @@ public class RegisterActivity extends AppCompatActivity {
 
         // REGISTER BUTTON: Validate all inputs, then create the account
         btnRegister.setOnClickListener(v -> attemptRegistration());
+
+        // STUDENT ID FIELD: shown only while the Student role is selected
+        rgRole.setOnCheckedChangeListener((group, checkedId) -> updateStudentIdVisibility());
+        updateStudentIdVisibility();
 
         // LOGIN LINK: Navigate back to LoginActivity
         tvLoginLink.setOnClickListener(v -> {
@@ -147,6 +153,7 @@ public class RegisterActivity extends AppCompatActivity {
         tilEmail.setError(null);
         tilPassword.setError(null);
         tilConfirmPassword.setError(null);
+        tilStudentId.setError(null);
 
         // Read input values
         String fullName         = etFullName.getText().toString().trim();
@@ -249,6 +256,28 @@ public class RegisterActivity extends AppCompatActivity {
                 ? "teacher"
                 : "student";
 
+        // 8. Students must give a valid student ID / roll number (letters, digits, hyphens,
+        //    1 to 64 characters). Teachers do not see the field and store no ID here.
+        final String studentId;
+        if ("student".equals(role)) {
+            String typedId = etStudentId.getText() != null ? etStudentId.getText().toString() : "";
+            if (StudentIdentifier.trimmed(typedId).isEmpty()) {
+                tilStudentId.setError(getString(R.string.error_empty_student_id));
+                Toast.makeText(this, R.string.error_empty_student_id, Toast.LENGTH_SHORT).show();
+                etStudentId.requestFocus();
+                return;
+            }
+            if (!StudentIdentifier.KIND_STUDENT_ID.equals(StudentIdentifier.classify(typedId).kind)) {
+                tilStudentId.setError(getString(R.string.error_invalid_student_id));
+                Toast.makeText(this, R.string.error_invalid_student_id, Toast.LENGTH_SHORT).show();
+                etStudentId.requestFocus();
+                return;
+            }
+            studentId = typedId;
+        } else {
+            studentId = null;
+        }
+
         // ---- FIREBASE ACCOUNT CREATION ----
         showLoading(true);
 
@@ -264,7 +293,7 @@ public class RegisterActivity extends AppCompatActivity {
                         user.updateProfile(profileUpdates)
                             .addOnCompleteListener(profileTask -> {
                                 user.sendEmailVerification();
-                                saveUserToDatabase(user.getUid(), fullName, email, role);
+                                saveUserToDatabase(user.getUid(), fullName, email, role, studentId);
                             });
                     }
                 } else {
@@ -296,13 +325,17 @@ public class RegisterActivity extends AppCompatActivity {
      *       fullName: "Jane Doe"
      *       email: "user@example.com"
      *       role:  "teacher" | "student"
+     *       universityId:    "21-CS-001"   (students only, as typed)
+     *       universityIdKey: "21-cs-001"   (students only, lowercase, used for lookup)
      *
-     * @param uid      The Firebase UID assigned to the new user
-     * @param fullName The user's full name
-     * @param email    The user's email address
-     * @param role     The selected role ("teacher" or "student")
+     * @param uid       The Firebase UID assigned to the new user
+     * @param fullName  The user's full name
+     * @param email     The user's email address
+     * @param role      The selected role ("teacher" or "student")
+     * @param studentId The student ID / roll number as typed; null for teachers
      */
-    private void saveUserToDatabase(String uid, String fullName, String email, String role) {
+    private void saveUserToDatabase(String uid, String fullName, String email, String role,
+                                    String studentId) {
         // Build the user profile as a Map (lightweight, no model class needed)
         Map<String, Object> userProfile = new HashMap<>();
         userProfile.put("fullName", fullName);
@@ -310,6 +343,9 @@ public class RegisterActivity extends AppCompatActivity {
         userProfile.put("email", email);
         userProfile.put("role", role);
         userProfile.put("emailVerified", false);
+        if (studentId != null) {
+            userProfile.putAll(StudentIdentifier.profileFields(studentId));
+        }
 
         // Write to /users/{uid}
         mDatabase.child("users").child(uid).setValue(userProfile)
@@ -382,6 +418,14 @@ public class RegisterActivity extends AppCompatActivity {
      *
      * @param isLoading true to show loading, false to restore normal state
      */
+    private void updateStudentIdVisibility() {
+        boolean student = rgRole.getCheckedRadioButtonId() == R.id.rbStudent;
+        tilStudentId.setVisibility(student ? View.VISIBLE : View.GONE);
+        if (!student) {
+            tilStudentId.setError(null);
+        }
+    }
+
     private void showLoading(boolean isLoading) {
         progressBar.setVisibility(isLoading ? View.VISIBLE : View.GONE);
         btnRegister.setEnabled(!isLoading);

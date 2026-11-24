@@ -125,6 +125,16 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795516808052
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519364295
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519757786
       }
     ],
     "2.12 Implement the join gate": [
@@ -132,6 +142,11 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795516808090
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519889513
       }
     ],
     "3. Checkpoint - Ensure all tests pass": [
@@ -180,6 +195,16 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795516808312
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519364348
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519758784
       }
     ],
     "4.4 Implement the Java mute twin and the Android teacher bridge": [
@@ -286,6 +311,16 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795516808632
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519364648
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519759402
       }
     ],
     "7.3 Forward all mapped native key codes": [
@@ -293,6 +328,16 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795516808674
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519365678
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519760117
       }
     ],
     "8.1 Implement the `teacher-flow` block in `classroom.html`": [
@@ -317,6 +362,11 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795516808753
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519890068
       }
     ],
     "8.3 Implement the Android teacher-session lifecycle and logging": [
@@ -324,6 +374,16 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795516808792
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519774882
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519883039
       }
     ],
     "8.4 Publish the Jitsi participant id from students": [
@@ -331,6 +391,11 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795516808827
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519890682
       }
     ],
     "9.1 Implement the `join-code` block in `vr_classroom.html` and create the vectors": [
@@ -338,6 +403,16 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795516808865
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519366079
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519760743
       }
     ],
     "9.2 Apply the `join-code` block to the web student page": [
@@ -407,6 +482,16 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795516809171
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519774788
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519883086
       }
     ],
     "10.1 Run the parity script and fix any drift": [
@@ -428,6 +513,20 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795519013827
+      }
+    ],
+    "4. Teacher-side mute writes, roster status and raise-hand display (Requirements 4.1, 4.2, 4.7, 4.8, 4.13, 5.4 to 5.9, 6.6 to 6.10)": [
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519758845
+      }
+    ],
+    "7. Controller input and button mapping (Requirements 2 and 3)": [
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519760168
       }
     ]
   }

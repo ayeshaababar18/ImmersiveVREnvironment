@@ -1460,6 +1460,47 @@
     }
     // </vr-class-fixes:controller>
 
+    // <vr-class-fixes:join-code>
+    var JOIN_CODE_LENGTH = 6;
+    var JOIN_CODE_MESSAGES = Object.freeze({
+      empty:  'Please enter the room code',
+      chars:  'Room code can only contain letters and digits',
+      length: 'Room code must be exactly 6 characters'
+    });
+
+    function trimJoinCode(raw) {
+      return String(raw == null ? '' : raw).replace(/^[\t\n\v\f\r ]+|[\t\n\v\f\r ]+$/g, '');
+    }
+    function asciiUpper(s) {
+      return s.replace(/[a-z]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 32); });
+    }
+    // Trim and uppercase only. Does not validate.
+    function canonicalizeJoinCode(raw) { return asciiUpper(trimJoinCode(raw)); }
+
+    // Returns { ok: true, code: 'K7Q2ZP' }
+    //      or { ok: false, code: null, reason: 'empty' | 'chars' | 'length', message: <exact text> }
+    function validateJoinCode(raw) {
+      var t = trimJoinCode(raw);
+      var reason = t === '' ? 'empty'
+                 : !/^[A-Za-z0-9]+$/.test(t) ? 'chars'      // before case folding
+                 : t.length !== JOIN_CODE_LENGTH ? 'length'
+                 : null;
+      return reason
+        ? { ok: false, code: null, reason: reason, message: JOIN_CODE_MESSAGES[reason] }
+        : { ok: true, code: asciiUpper(t) };
+    }
+
+    // 9.8: the Jitsi room name is lowercase; the Firebase key is the canonical (uppercase) code.
+    function jitsiRoomName(canonicalCode) { return ('vrclassroom_' + canonicalCode).toLowerCase(); }
+
+    // 9.12, 9.14, 9.15: the only way a typed or URL code reaches a database or Jitsi call.
+    function routeJoinCode(raw, onValid, onInvalid) {
+      var r = validateJoinCode(raw);
+      if (r.ok) onValid(r.code); else onInvalid(r);
+      return r;
+    }
+    // </vr-class-fixes:join-code>
+
     // Page state driven by the blocks above.
     var micState = { micOn: false, locked: null };            // the mic starts off; native sends the lock after load
     function applyMicState(next) { micState = next; isMuted = !next.micOn; }
@@ -2067,6 +2108,7 @@
 
     // â”€â”€ Android calls this with the room code â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     function updateRoomCode(code) {
+      code = canonicalizeJoinCode(code);
       if (!code) return;
       pendingCode = code;
       var b = document.getElementById('join-btn'); if (b) b.innerText = 'Join Room ' + code;
@@ -2237,7 +2279,7 @@
     function connectJitsi(code) {
       setStatus('CONNECTING');
       try { JitsiMeetJS.init({ disableAudioLevels: true, enableAnalyticsLogging: false }); } catch (e) { }
-      _jitsiRoomName = ('vrclassroom_' + code).toLowerCase();
+      _jitsiRoomName = jitsiRoomName(code);
       console.log('[VR-JOIN] Room name:', _jitsiRoomName);
       _jitsiServerIdx = 0;
       _doJitsiConnect(false);
@@ -2316,6 +2358,7 @@
         console.log('[VR-AUDIO] Initializing local audio track...');
         initLocalAudio(!isMuted);
         initVRStudentPresence(pendingCode || roomName);
+        publishJitsiId();
       });
       jitsiRoom.on(JitsiMeetJS.events.conference.CONFERENCE_LEFT, function () {
         handleVRExplicitLeave();
@@ -2950,6 +2993,19 @@
         out[k] = (v && v['.sv'] === 'timestamp') ? firebase.database.ServerValue.TIMESTAMP : v;
       });
       db.ref('sessions/' + window._vrRoomCode + '/participants/' + window._vrStudentUid).update(out);
+    }
+
+    // 7.5: publish the Jitsi participant id so the teacher can mute or kick this student.
+    function publishJitsiId() {
+      var id = null;
+      try { id = jitsiRoom && jitsiRoom.myUserId ? jitsiRoom.myUserId() : null; } catch (e) { console.warn('[VR] myUserId error:', e); }
+      if (!id) return;
+      var bridge = window.AndroidBridge;
+      if (bridge && bridge.setJitsiId) {
+        try { bridge.setJitsiId(id); } catch (e) { console.warn('AndroidBridge.setJitsiId error:', e); }
+      } else {
+        pageWriteParticipant({ jitsiId: id });
+      }
     }
 
     // The hand button is never locked by the teacher mute (5.3).

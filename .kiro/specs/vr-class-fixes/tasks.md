@@ -100,7 +100,7 @@ Conventions used by every task:
     - File: `JTEST/StudentIdentifierTest.java`: seeded random cases (at least 100, seed logged on failure) and the `enrollment.json` vectors; exact message strings; `profileFields`
     - _Requirements: 1.1, 1.2, 1.3, 1.5, 1.6, 1.7, 1.8, 8.4_
 
-  - [~] 2.10 Store the student ID at account creation
+  - [x] 2.10 Store the student ID at account creation
     - In `JAVA/RegisterActivity.java`, `RES/layout/activity_register.xml` and `RES/values/strings.xml` add `tilStudentId` / `etStudentId`, visible only while the Student role is selected, validated with `StudentIdentifier` (letters, digits, hyphens, 1 to 64 characters); `saveUserToDatabase` writes `universityId` and `universityIdKey` from `StudentIdentifier.profileFields`
     - In `JAVA/ProfileEditActivity.java` `saveProfileData`, for student profiles validate with the same rule and also write `universityIdKey`; teacher profiles keep the free-text rule and write no key
     - _Requirements: 1.10, 1.1_
@@ -110,7 +110,7 @@ Conventions used by every task:
     - **Property 5: A stored student ID can be found again**
     - **Validates: Requirements 1.10**
 
-  - [~] 2.12 Implement the join gate
+  - [-] 2.12 Implement the join gate
     - Create `JAVA/EnrollmentGate.java` with a pure `canJoin(String classId, Set<String> enrolledUids, String uid)` (true when `classId` is null or empty, otherwise true only if the uid is enrolled) and `check(classId, uid, callback)` that reads `classes/{classId}/enrolledStudents/{uid}`
     - Use it in `JAVA/StudentHomeActivity.java` (`verifyRoomAndJoin`) and call it in `JAVA/JoinSessionActivity.java` before any participant write; on denial write nothing and show `error_class_access_denied`, set to `You are not enrolled in this class` in `RES/values/strings.xml`
     - In `StudentHomeActivity.loadStudentProfile` backfill `universityIdKey` (lowercase of `universityId`) when `universityId` is present and the key is missing
@@ -124,7 +124,7 @@ Conventions used by every task:
 - [~] 3. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 4. Teacher-side mute writes, roster status and raise-hand display (Requirements 4.1, 4.2, 4.7, 4.8, 4.13, 5.4 to 5.9, 6.6 to 6.10)
+- [x] 4. Teacher-side mute writes, roster status and raise-hand display (Requirements 4.1, 4.2, 4.7, 4.8, 4.13, 5.4 to 5.9, 6.6 to 6.10)
   - [x] 4.1 Implement the `mute-writes` and `roster` blocks in `classroom.html`
     - In `WEB/classroom.html` add `mute-writes` (`buildMuteUpdates`, `buildMuteAllUpdates`, `buildLowerHandUpdates`, and `muteAllTargets(participants, muted)`) and `roster` (`rosterStatus`, `sortRoster`, `risingHands`, and a pure `rosterRowModel(p)` returning the status text, the muted-indicator flag from `mutedByTeacher`, and the raised-hand flag)
     - `muteAllTargets(participants, muted)` takes the session's `participants` map and returns a sorted uid list. With `muted == true` it omits participants whose trimmed, lowercased `status` is `left`. With `muted == false` it returns every uid, including `left` nodes, so a lock written before a student left cannot return at rejoin
@@ -137,7 +137,7 @@ Conventions used by every task:
     - In `WEB/dashboard.html` and `WEB/index.html` add the identical `mute-writes` and `roster` blocks and the same rendering, writes (mute all and unmute all choose uids with `muteAllTargets`), lower-hand control and raise alert as 4.1
     - _Requirements: 4.1, 4.2, 4.7, 4.8, 4.13, 5.4, 5.5, 5.6, 5.7, 5.9, 6.6, 6.7, 6.8, 6.10, 8.1, 8.2_
 
-  - [~] 4.3 Apply the blocks to the Android teacher page
+  - [x] 4.3 Apply the blocks to the Android teacher page
     - In `ASSETS/teacher_dashboard.html` add the identical `mute-writes` and `roster` blocks
     - `muteStudent`, `muteAllStudents`, a new unmute-all, a new unmute and the lower-hand control call `window.AndroidBridge.muteStudent / unmuteStudent / muteAll / unmuteAll / lowerHand` when the bridge exists and the shared builders (with `muteAllTargets`) otherwise (fixes D6)
     - Replace "Attending" with `rosterStatus` output and "✋ Hand Raised" with "Has a Question"; add the muted icon, ordering and raise alert; read `mutedByTeacher`, `raisedHandAt`, `inVR`, `jitsiId` from the native JSON payload
@@ -250,7 +250,7 @@ Conventions used by every task:
 - [~] 6. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 7. Controller input and button mapping (Requirements 2 and 3)
+- [x] 7. Controller input and button mapping (Requirements 2 and 3)
   - [x] 7.1 Implement the controller block in `vr_classroom.html`
     - In `ASSETS/vr_classroom.html` add the `controller` block: `CONTROLLER_MAPPING` (gamepadStandard, gamepadOther, gamepadFocus, androidKey as in the design, with Start = `menu` and Select = `recenter`), `mapGamepadButton`, `mapAndroidKey`, `createEdgeDetector`, `createActionGate`, `createControllerDispatcher(handlers, gate, nowFn)` (the design's `onControllerPress` with injected handlers and a 120 ms gate), `pickSelectTarget(laserEl, gazeEl, dpadEl)` (priority laser, gaze, D-pad; null when none), `mapCardboardTap(inVR)` (`'select'` or null), `toggleMenuState(isOpen)`, and `renderHelp(mapping)`
     - Rewrite `pollGamepad()` (keep `setInterval(..., 16)`) to use one edge detector per pad, `mapGamepadButton(index, gp.mapping, !!activeFocusSource)`, skip null pads without throwing, and drop a pad's detector state when it disconnects
@@ -261,11 +261,11 @@ Conventions used by every task:
     - Leave `laser-controls`, `leftHand`, `rightHand` and `setupControllerListeners` unchanged
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 3.9, 8.1, 8.2_
 
-  - [~] 7.2 Apply the controller block to the web student page
+  - [x] 7.2 Apply the controller block to the web student page
     - In `WEB/student.html` add the identical `controller` block, a gamepad poll loop (about 60 per second), `onNativeKey`, DOM key handling and a help overlay; map `mic` to `toggleMute()`, `hand` to `raiseHand()`, `menu` to the help overlay, `select` to a click on the A-Frame cursor's `intersectedEl` (via `pickSelectTarget`); skip focus and console actions whose elements do not exist
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 8.1, 8.2_
 
-  - [~] 7.3 Forward all mapped native key codes
+  - [x] 7.3 Forward all mapped native key codes
     - In `JAVA/StudentSessionActivity.java` `dispatchKeyEvent`, make sure every key code in `CONTROLLER_MAPPING.androidKey` (96, 97, 98, 99, 100, 102, 103, 104, 105, 108, 109, 21, 22, 23, 66, 62, 160, 24, 25) is forwarded to `window.onNativeKey(code, isDown)`; change no other behavior
     - _Requirements: 2.1, 2.3, 3.1, 3.2, 3.3, 3.4_
 
@@ -311,16 +311,16 @@ Conventions used by every task:
     - Persist flow state per room code in `sessionStorage`, restore it on load, skip Web_Login when a valid session exists, treat background and foreground as non-transitions, and log each non-null `flowStep().log` to the console with timestamp and outcome
     - _Requirements: 7.1, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 7.12, 7.13, 8.1, 8.2_
 
-  - [~] 8.2 Apply the `teacher-flow` block to the Android teacher page
+  - [-] 8.2 Apply the `teacher-flow` block to the Android teacher page
     - In `ASSETS/teacher_dashboard.html` add the identical `teacher-flow` block and the same wiring in `initJitsiMeetScreen`; on Android `validSession` is emitted at start because `AndroidBridge` exists; persist and restore state through `AndroidBridge.saveFlowState(json)` / `getFlowState()` and log through `AndroidBridge.logFlow(json)` when the bridge exists; end class uses `buildEndClassPlan(roomCode, participants, Date.now())`, kicks every `kickJitsiIds` entry, calls `hangup`, then calls `AndroidBridge.endClass()` (which writes the `closed` status and keeps its existing `classes/{cid}/status = idle` update)
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 7.12, 7.13, 8.1, 8.2_
 
-  - [~] 8.3 Implement the Android teacher-session lifecycle and logging
+  - [x] 8.3 Implement the Android teacher-session lifecycle and logging
     - In `ANDROID/AndroidManifest.xml` add `android:configChanges="keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize"` to `TeacherSessionActivity`
     - In `JAVA/TeacherSessionActivity.java` add `saveFlowState(String)` / `getFlowState()` (SharedPreferences keyed by room code) and `logFlow(String)` (`Log.i("TEACHER_FLOW", ...)`) to the bridge; add `onConsoleMessage` to the `WebChromeClient` so page logs reach logcat; keep `addJavascriptInterface` before `loadUrl`; keep `endClass()` writing the status `closed` with `closedAt`
     - _Requirements: 7.2, 7.6, 7.11, 7.13_
 
-  - [~] 8.4 Publish the Jitsi participant id from students
+  - [-] 8.4 Publish the Jitsi participant id from students
     - In `JAVA/StudentSessionActivity.java` add `setJitsiId(String)` writing `participants/{uid}/jitsiId`; in `ASSETS/vr_classroom.html` call `AndroidBridge.setJitsiId(jitsiRoom.myUserId())` on `CONFERENCE_JOINED`; in `WEB/student.html` write `jitsiId` directly with the same value
     - _Requirements: 7.5, 7.6_
 
@@ -343,7 +343,7 @@ Conventions used by every task:
     - _Requirements: 7.2_
 
 - [ ] 9. Alphanumeric join code entry (Requirement 9)
-  - [~] 9.1 Implement the `join-code` block in `vr_classroom.html` and create the vectors
+  - [x] 9.1 Implement the `join-code` block in `vr_classroom.html` and create the vectors
     - In `ASSETS/vr_classroom.html` add the `join-code` block exactly as in the design: `JOIN_CODE_LENGTH`, `JOIN_CODE_MESSAGES` (`empty`: `Please enter the room code`, `chars`: `Room code can only contain letters and digits`, `length`: `Room code must be exactly 6 characters`), `trimJoinCode` (removes only U+0009 to U+000D and U+0020), `asciiUpper` (maps `a-z` by subtracting 32, no locale call), `canonicalizeJoinCode`, `validateJoinCode` (order: empty, chars tested before case folding, length), `jitsiRoomName`, and `routeJoinCode`
     - `updateRoomCode(code)` applies `canonicalizeJoinCode(code)` first, and `_jitsiRoomName = jitsiRoomName(code)` replaces the inline `('vrclassroom_' + code).toLowerCase()` expression. This page does not call `routeJoinCode` because the native layer already validated the code
     - Create `JSTEST/vectors/join-code.json` and its copy under `Teacher-Student-Android-App/app/src/test/resources/vectors/` with pinned inputs, outputs and the exact message strings, including at least: `K7Q2ZP`, `k7q2zp`, ` k7Q2zP ` and `\t123456\n` (ok, canonical `K7Q2ZP` / `123456`); empty and whitespace-only strings (`empty`); `K7Q2Z`, `K7Q2ZPA`, `1234567` (`length`); `K7-2ZP`, `K7 2ZP`, `../abc`, `ßßßßßß`, `KıQ2ZP`, `ＫＫＫＫＫＫ` (full-width) and `\u00A0K7Q2ZP` (`chars`); and the `jitsiRoomName` output for the ok cases
@@ -429,7 +429,7 @@ Conventions used by every task:
     - Update the file header (`Verify lowercase handling`: "Code auto-capitalized; entry granted") so the NOTE about numeric-only codes is removed
     - _Requirements: 9.2, 9.3, 9.4, 9.5, 9.6, 9.9, 9.10, 9.11_
 
-  - [~] 9.17 Update `TeacherDashboardActivityTest` (TC21) for both code forms
+  - [x] 9.17 Update `TeacherDashboardActivityTest` (TC21) for both code forms
     - File: `JTEST/TeacherDashboardActivityTest.java`. In `tc21_generateRoomCode_shouldProduceSixDigitCode` keep the numeric generator check (the Android generator is unchanged) and assert that each generated code passes `JoinCodeValidator.validate` with a canonical code equal to the generated string. Add a loop of at least 100 codes built like the web `generateRoomCode()` (6 characters from `ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`) with the same assertions. Update the header comment to "6-character room code generated and displayed"
     - _Requirements: 9.5, 9.6, 9.17_
 
@@ -468,23 +468,19 @@ Conventions used by every task:
 - Property tests validate the universal correctness properties from the design (Properties 1 to 33); each is its own sub-task and its own file.
 - Unit and example tests validate specific examples, messages and timing.
 - Live-server criteria (6.4 `onDisconnect`, 7.4 Jitsi moderator role, 4.3 and 6.9 cross-client timing, 2.5 device poll rate) and 7.14 (the Token_Server issues no Jitsi credentials, so `AgoraTokenServer/server.js` is unchanged) are covered by the manual and emulator checks listed in the design's Testing Strategy, not by tasks here.
-- Within one wave no two tasks edit the same file. `vr_classroom.html` is edited by 5.1 (wave 0), 7.1 (wave 1), 9.1 (wave 2) and 8.4 (wave 3). `student.html` is edited by 5.2, 7.2, 8.4 and 9.2 in waves 1, 2, 3 and 4. `StudentSessionActivity.java` is edited by 5.3, 7.3, 8.4 and 9.6 in waves 1, 2, 3 and 4. `JoinSessionActivity.java` and `StudentHomeActivity.java` are edited by 2.12, 5.4 and 9.5 in waves 3, 4 and 5. `strings.xml` is edited by 9.3, 2.4, 2.10 and 2.12 in waves 0 to 3.
+- The dependency graph lists only the required (non-optional) tasks that are not yet complete, because optional `*` tasks are skipped in this run and a wave only starts after every task of the previous wave is finished. Within one wave no two tasks edit the same file. `vr_classroom.html`: 9.1 (wave 0), 8.4 (wave 1). `student.html`: 7.2 (wave 0), 8.4 (wave 1), 9.2 (wave 2). `StudentSessionActivity.java`: 7.3 (wave 0), 8.4 (wave 1), 9.6 (wave 2). `JoinSessionActivity.java` and `StudentHomeActivity.java`: 2.12 (wave 1), 5.4 (wave 2), 9.5 (wave 3). `teacher_dashboard.html`: 4.3 (wave 0), 8.2 (wave 1). `strings.xml`: 2.10 (wave 0), 2.12 (wave 1). Test file edits 9.16 and 9.17 and the parity run 10.1 come after the code they cover.
 
 ## Task Dependency Graph
 
 ```json
 {
   "waves": [
-    { "id": 0, "tasks": ["1.1", "1.2", "2.1", "2.2", "4.1", "5.1", "9.3"] },
-    { "id": 1, "tasks": ["1.3", "2.3", "2.4", "2.5", "2.6", "2.7", "2.8", "4.2", "4.4", "4.5", "4.6", "4.7", "4.8", "4.11", "5.2", "5.3", "5.5", "5.6", "5.7", "5.8", "5.9", "5.10", "5.12", "7.1", "8.1", "9.4"] },
-    { "id": 2, "tasks": ["2.9", "2.10", "2.11", "4.3", "4.10", "5.11", "7.2", "7.3", "7.4", "7.5", "7.6", "7.7", "7.8", "7.9", "7.10", "8.3", "8.5", "8.6", "8.7", "9.1", "9.11", "9.17"] },
-    { "id": 3, "tasks": ["2.12", "4.9", "8.2", "8.4", "8.8", "9.7", "9.8", "9.9", "9.13"] },
-    { "id": 4, "tasks": ["2.13", "5.4", "9.2", "9.6"] },
-    { "id": 5, "tasks": ["9.5", "9.10", "9.12", "9.14"] },
-    { "id": 6, "tasks": ["9.15", "9.16", "10.1"] },
-    { "id": 7, "tasks": ["10.2", "12.1"] },
-    { "id": 8, "tasks": ["12.2"] },
-    { "id": 9, "tasks": ["12.3"] }
+    { "id": 0, "tasks": ["2.10", "4.3", "7.2", "7.3", "8.3", "9.1", "9.17"] },
+    { "id": 1, "tasks": ["2.12", "8.2", "8.4"] },
+    { "id": 2, "tasks": ["5.4", "9.2", "9.6"] },
+    { "id": 3, "tasks": ["9.5"] },
+    { "id": 4, "tasks": ["9.16"] },
+    { "id": 5, "tasks": ["10.1"] }
   ]
 }
 ```

@@ -101,6 +101,7 @@
 
         <activity
             android:name=".TeacherSessionActivity"
+            android:configChanges="keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="false" />
 
         <activity

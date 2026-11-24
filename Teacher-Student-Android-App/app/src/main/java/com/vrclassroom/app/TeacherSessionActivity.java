@@ -4,6 +4,10 @@ import android.annotation.SuppressLint;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.util.Log;
+import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
@@ -38,6 +42,13 @@ import java.util.List;
 import java.util.Map;
 
 public class TeacherSessionActivity extends AppCompatActivity {
+
+    /** logcat tag for flow-state lines sent by the page through AndroidBridge.logFlow (7.13). */
+    static final String FLOW_LOG_TAG = "TEACHER_FLOW";
+    private static final String WEB_LOG_TAG = "TeacherWebView";
+    private static final String FLOW_PREFS = "teacher_flow_state";
+    private static final String FLOW_KEY_PREFIX = "flow_";
+    private static final int MAX_FLOW_JSON = 16 * 1024;
 
     private WebView webView;
     private String roomCode;
@@ -181,6 +192,18 @@ public class TeacherSessionActivity extends AppCompatActivity {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(() -> request.grant(request.getResources()));
+            }
+
+            // Page console output reaches logcat so the teacher flow can be traced on a device (7.13).
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage msg) {
+                String line = msg.message() + " (" + msg.sourceId() + ":" + msg.lineNumber() + ")";
+                switch (msg.messageLevel()) {
+                    case ERROR: Log.e(WEB_LOG_TAG, line); break;
+                    case WARNING: Log.w(WEB_LOG_TAG, line); break;
+                    default: Log.i(WEB_LOG_TAG, line); break;
+                }
+                return true;
             }
         });
         
@@ -346,9 +369,36 @@ public class TeacherSessionActivity extends AppCompatActivity {
             // Handled locally in Jitsi
         }
 
+        /** Stores the page's flow state JSON for this room code (7.11). */
+        @JavascriptInterface
+        public void saveFlowState(String json) {
+            if (roomCode == null || roomCode.isEmpty() || json == null || json.length() > MAX_FLOW_JSON) return;
+            getSharedPreferences(FLOW_PREFS, Context.MODE_PRIVATE)
+                    .edit().putString(FLOW_KEY_PREFIX + roomCode, json).apply();
+        }
+
+        /** Returns the stored flow state JSON for this room code, or "" when there is none. */
+        @JavascriptInterface
+        public String getFlowState() {
+            if (roomCode == null || roomCode.isEmpty()) return "";
+            SharedPreferences prefs = getSharedPreferences(FLOW_PREFS, Context.MODE_PRIVATE);
+            return prefs.getString(FLOW_KEY_PREFIX + roomCode, "");
+        }
+
+        /** Writes one flow transition line to logcat under the TEACHER_FLOW tag (7.13). */
+        @JavascriptInterface
+        public void logFlow(String json) {
+            if (json == null) return;
+            String line = json.length() > MAX_FLOW_JSON ? json.substring(0, MAX_FLOW_JSON) : json;
+            Log.i(FLOW_LOG_TAG, line);
+        }
+
         @JavascriptInterface
         public void endClass() {
             if (roomCode != null) {
+                // The ended class must not restore its flow state if the room code is reused.
+                getSharedPreferences(FLOW_PREFS, Context.MODE_PRIVATE)
+                        .edit().remove(FLOW_KEY_PREFIX + roomCode).apply();
                 mDatabase.child("sessions").child(roomCode).child("classId").get().addOnSuccessListener(snap -> {
                     String cid = snap.getValue(String.class);
                     Map<String, Object> updates = new HashMap<>();

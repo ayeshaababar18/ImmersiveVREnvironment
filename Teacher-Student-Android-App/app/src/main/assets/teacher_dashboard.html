@@ -829,6 +829,12 @@
             border-color: #f59e0b;
             background: rgba(245, 158, 11, 0.1);
         }
+        .student-item-card.alert-flash { animation: raise-flash 0.6s ease-in-out 4; }
+        @keyframes raise-flash {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+            50% { box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.7); }
+        }
+        .stu-muted-tag { font-size: 11px; color: #f43f5e; margin-left: 6px; font-weight: 600; }
         .student-info-left {
             display: flex;
             align-items: center;
@@ -1683,7 +1689,7 @@
                         <div class="live-sidebar">
                             <div class="live-sidebar-header">
                                 <h4>Students in Session (<span id="live-stu-count">0</span>)</h4>
-                                <button class="btn btn-secondary btn-sm" onclick="muteAllStudents()">
+                                <button class="btn btn-secondary btn-sm" id="btn-live-mute-all" onclick="muteAllStudents()">
                                     Mute All
                                 </button>
                             </div>
@@ -2048,6 +2054,9 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
         let sessionTimerInterval = null;
         let sessionStartTimestamp = null;
         let liveParticipantsMap = {};
+        let raisedPrev = {};          // uid -> raised hand state at the previous roster snapshot (raise alert)
+        let rosterSeeded = false;     // false until the first roster snapshot has seeded raisedPrev
+        let isMutedAllLive = false;   // state of the Mute All / Unmute All toggle
 
         // <session-liveness>
         // Keep in sync with SessionLiveness.java (Android). A session is "stale" when its teacher
@@ -2127,6 +2136,116 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             return current ? undefined : record;
         }
         // </vr-class-fixes:enrollment>
+
+// <vr-class-fixes:mute-writes>
+function buildMuteUpdates(roomCode, uids, muted, nowMs) {
+  var base = 'sessions/' + roomCode;
+  var u = {};
+  uids.forEach(function (uid) {
+    var p = base + '/participants/' + uid;
+    u[p + '/isMuted'] = muted;
+    u[p + '/mutedByTeacher'] = muted;
+    if (muted) {
+      u[p + '/muteNoticeAt'] = nowMs;
+    } else {
+      u[p + '/unmutedByTeacher'] = true;   // kept for existing readers
+      u[p + '/raisedHand'] = false;        // 5.6
+      u[p + '/raisedHandAt'] = null;
+    }
+  });
+  return u;
+}
+function buildMuteAllUpdates(roomCode, studentUids, muted, nowMs) {
+  var u = buildMuteUpdates(roomCode, studentUids, muted, nowMs);
+  u['sessions/' + roomCode + '/isMuted'] = muted;       // Session_Mute_Flag
+  return u;
+}
+function buildLowerHandUpdates(roomCode, uid) {          // 5.7
+  var u = {};
+  u['sessions/' + roomCode + '/participants/' + uid + '/raisedHand'] = false;
+  u['sessions/' + roomCode + '/participants/' + uid + '/raisedHandAt'] = null;
+  return u;
+}
+// participants: the `participants` map of the session snapshot, { uid: node }.
+// Mute all skips students who already left; unmute all covers every node so that
+// a lock written before a student left cannot survive an unmute-all and come back on rejoin.
+function muteAllTargets(participants, muted) {
+  return Object.keys(participants || {}).filter(function (uid) {
+    var p = participants[uid] || {};
+    var left = String(p.status || '').trim().toLowerCase() === 'left';
+    return muted ? !left : true;
+  }).sort();
+}
+// </vr-class-fixes:mute-writes>
+// <vr-class-fixes:roster>
+function rosterStatus(p) {                       // 6.6, 6.7, 6.8
+  if (p && p.raisedHand === true) return { text: 'Has a Question', raised: true, vrBadge: p.inVR === true };
+  return { text: (p && p.inVR === true) ? 'Active in VR' : 'Active', raised: false, vrBadge: false };
+}
+
+function sortRoster(list) {                      // 5.9, stable
+  var withIdx = list.map(function (p, i) { return { p: p, i: i }; });
+  withIdx.sort(function (a, b) {
+    var ar = a.p.raisedHand === true, br = b.p.raisedHand === true;
+    if (ar !== br) return ar ? -1 : 1;
+    if (ar && br) {
+      var d = (a.p.raisedHandAt || 0) - (b.p.raisedHandAt || 0);
+      if (d !== 0) return d;
+    }
+    return a.i - b.i;
+  });
+  return withIdx.map(function (x) { return x.p; });
+}
+
+// prevRaised: { uid: bool }. Returns the uids whose hand just went up. First call seeds and returns [].
+function risingHands(prevRaised, list, isFirst) {
+  var rising = [];
+  list.forEach(function (p) {
+    if (!isFirst && p.raisedHand === true && prevRaised[p.id] !== true) rising.push(p.id);
+    prevRaised[p.id] = p.raisedHand === true;
+  });
+  return rising;
+}
+
+// The data a row renders, so that the renderers of every copy draw the same thing (4.13, 5.4).
+function rosterRowModel(p) {
+  var s = rosterStatus(p);
+  return { statusText: s.text, raisedHandIndicator: s.raised, vrBadge: s.vrBadge, mutedIndicator: !!(p && p.mutedByTeacher === true) };
+}
+// </vr-class-fixes:roster>
+// <vr-class-fixes:teacher-flow>
+var FLOW_TRANSITIONS = {
+  APP_START:           { noSession: 'WEB_LOGIN', validSession: 'JITSI_LOGIN' },
+  WEB_LOGIN:           { webOk: 'JITSI_LOGIN', webFail: 'WEB_LOGIN_FAILED' },
+  WEB_LOGIN_FAILED:    { retryWeb: 'WEB_LOGIN' },
+  JITSI_LOGIN:         { joined: 'ROOM_JOINED', jitsiFail: 'JITSI_FAILED', timeout: 'JITSI_TIMEOUT' },
+  JITSI_FAILED:        { retryJitsi: 'JITSI_LOGIN' },
+  JITSI_TIMEOUT:       { retryJitsi: 'JITSI_LOGIN' },
+  ROOM_JOINED:         { moderator: 'MODERATOR_CONFIRMED', noModerator: 'NO_MODERATOR' },
+  NO_MODERATOR:        { retryJitsi: 'JITSI_LOGIN' },
+  MODERATOR_CONFIRMED: { endClass: 'ENDED' },
+  ENDED:               {}
+};
+
+// Pure: returns { state, log } where log is null for ignored events (background / foreground, unknown events).
+function flowStep(state, eventName, nowMs, detail) {
+  var next = FLOW_TRANSITIONS[state] && FLOW_TRANSITIONS[state][eventName];
+  if (!next) return { state: state, log: null };
+  return { state: next, log: { at: nowMs, from: state, event: eventName, to: next, outcome: detail || 'ok' } };
+}
+function actionsEnabled(state) { return state === 'MODERATOR_CONFIRMED'; }   // 7.5, 7.10
+
+// 7.6: `ended` is implemented as the existing status value `closed`. participants is the session's participants map.
+function buildEndClassPlan(roomCode, participants, nowMs) {
+  var kickJitsiIds = Object.keys(participants || {}).sort()
+    .map(function (uid) { return (participants[uid] || {}).jitsiId; })
+    .filter(function (id) { return typeof id === 'string' && id !== ''; });
+  var updates = {};
+  updates['sessions/' + roomCode + '/status'] = 'closed';
+  updates['sessions/' + roomCode + '/closedAt'] = nowMs;
+  return { kickJitsiIds: kickJitsiIds, updates: updates };
+}
+// </vr-class-fixes:teacher-flow>
 
         let classesQueryRef = null;
         let classesQueryHandler = null;
@@ -3219,6 +3338,10 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
         function launchLiveInterface(classId, roomCode, className) {
             activeLiveClassId = classId;
             activeLiveRoomCode = roomCode;
+            raisedPrev = {};
+            rosterSeeded = false;
+            isMutedAllLive = false;
+            updateMuteAllButton();
 
             switchTab('live');
             document.getElementById('live-idle-state').style.display = 'none';
@@ -3402,12 +3525,107 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             });
         }
 
+        // Short WebAudio tone plus a card highlight, once per uid that just raised a hand (5.5). No sound file needed.
+        let raiseAlertCtx = null;
+        function playRaiseAlert(uids) {
+            try {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (Ctx) {
+                    if (!raiseAlertCtx) raiseAlertCtx = new Ctx();
+                    if (raiseAlertCtx.state === 'suspended') raiseAlertCtx.resume();
+                    const osc = raiseAlertCtx.createOscillator();
+                    const gain = raiseAlertCtx.createGain();
+                    const t = raiseAlertCtx.currentTime;
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, t);
+                    osc.frequency.setValueAtTime(1175, t + 0.12);
+                    gain.gain.setValueAtTime(0.0001, t);
+                    gain.gain.exponentialRampToValueAtTime(0.2, t + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+                    osc.connect(gain);
+                    gain.connect(raiseAlertCtx.destination);
+                    osc.start(t);
+                    osc.stop(t + 0.4);
+                }
+            } catch (e) { /* autoplay policy or no audio support: the visual alert still runs */ }
+            uids.forEach(uid => {
+                document.querySelectorAll('.student-item-card').forEach(card => {
+                    if (card.getAttribute('data-uid') === uid) {
+                        card.classList.add('alert-flash');
+                        setTimeout(() => card.classList.remove('alert-flash'), 2500);
+                    }
+                });
+            });
+        }
+
+        // Draws the live roster from normalized rows { id, name, raisedHand, raisedHandAt, inVR, mutedByTeacher }.
+        // Both data sources (native payload, Firebase listener) go through here so they draw the same thing.
+        function renderRosterRows(students) {
+            const list = document.getElementById('live-students-list');
+            if (!list) return;
+
+            // Forget uids that left, so a student who rejoins and raises a hand again raises the alert again.
+            const present = {};
+            students.forEach(s => { present[s.id] = true; });
+            Object.keys(raisedPrev).forEach(uid => { if (!present[uid]) delete raisedPrev[uid]; });
+
+            // Alert once per rising edge. The first snapshot only seeds the previous state (5.5).
+            const rising = risingHands(raisedPrev, students, !rosterSeeded);
+            rosterSeeded = true;
+
+            const sorted = sortRoster(students);
+            list.innerHTML = '';
+            document.getElementById('live-stu-count').innerText = sorted.length;
+            if (sorted.length === 0) {
+                list.innerHTML = '<div class="table-empty">Waiting for students to join with Room Code...</div>';
+                return;
+            }
+
+            const roomArg = activeLiveRoomCode || '';
+            sorted.forEach(s => {
+                const row = rosterRowModel(s);
+                const name = s.name || 'Student';
+                const statusHtml = row.raisedHandIndicator
+                    ? '<span style="color:#f59e0b; font-weight:600;">✋ ' + escapeHtml(row.statusText) + '</span>'
+                        + (row.vrBadge ? ' <span title="In VR" aria-label="In VR">🥽</span>' : '')
+                    : escapeHtml(row.statusText);
+                const lowerHandBtn = row.raisedHandIndicator
+                    ? `<button class="btn btn-secondary btn-sm btn-icon" onclick="lowerHand('${s.id}')" title="Lower hand">✋↓</button>`
+                    : '';
+                const card = document.createElement('div');
+                card.className = `student-item-card ${row.raisedHandIndicator ? 'hand-raised' : ''}`;
+                card.setAttribute('data-uid', s.id);
+                card.innerHTML = `
+                    <div class="student-info-left">
+                        <div class="stu-avatar">${escapeHtml(name.charAt(0).toUpperCase())}</div>
+                        <div>
+                            <div class="stu-name">${escapeHtml(name)}${row.mutedIndicator ? '<span class="stu-muted-tag">🔇 Muted</span>' : ''}</div>
+                            <div class="stu-status-indicator">
+                                ${statusHtml}
+                            </div>
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:6px;">
+                        ${lowerHandBtn}
+                        <button class="btn btn-secondary btn-sm btn-icon" onclick="muteStudent('${roomArg}', '${s.id}', ${!row.mutedIndicator})" title="${row.mutedIndicator ? 'Unmute Student' : 'Mute Student'}">
+                            ${row.mutedIndicator ? '🔇' : '🔊'}
+                        </button>
+                        <button class="btn btn-danger btn-sm btn-icon" onclick="kickStudent('${roomArg}', '${s.id}')" title="Remove from class">
+                            ✕
+                        </button>
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+
+            if (rising.length > 0) playRaiseAlert(rising);
+        }
+
         function renderLiveStudentsList() {
             const list = document.getElementById('live-students-list');
             if (!list) return;
-            list.innerHTML = '';
             const now = Date.now();
-            let count = 0;
+            const rows = [];
 
             for (let studentUid in liveParticipantsMap) {
                 const p = liveParticipantsMap[studentUid];
@@ -3422,35 +3640,17 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
                     continue; // Inactive or stale heartbeat!
                 }
 
-                count++;
-                const card = document.createElement('div');
-                card.className = `student-item-card ${p.raisedHand ? 'hand-raised' : ''}`;
-                card.innerHTML = `
-                    <div class="student-info-left">
-                        <div class="stu-avatar">${(p.displayName || 'S').charAt(0).toUpperCase()}</div>
-                        <div>
-                            <div class="stu-name">${p.displayName || 'Student'}</div>
-                            <div class="stu-status-indicator">
-                                ${p.raisedHand ? '✋ Hand Raised' : 'Attending'}
-                            </div>
-                        </div>
-                    </div>
-                    <div style="display:flex; gap:6px;">
-                        <button class="btn btn-secondary btn-sm btn-icon" onclick="muteStudent('${activeLiveRoomCode || ''}', '${studentUid}', ${!p.isMuted})" title="Mute Student">
-                            ${p.isMuted ? '🔇' : '🔊'}
-                        </button>
-                        <button class="btn btn-danger btn-sm btn-icon" onclick="kickStudent('${activeLiveRoomCode || ''}', '${studentUid}')" title="Remove from class">
-                            ✕
-                        </button>
-                    </div>
-                `;
-                list.appendChild(card);
+                rows.push({
+                    id: studentUid,
+                    name: p.displayName,
+                    raisedHand: p.raisedHand === true,
+                    raisedHandAt: p.raisedHandAt,
+                    inVR: p.inVR === true,
+                    mutedByTeacher: p.mutedByTeacher === true
+                });
             }
 
-            document.getElementById('live-stu-count').innerText = count;
-            if (count === 0) {
-                list.innerHTML = '<div class="table-empty">Waiting for students to join with Room Code...</div>';
-            }
+            renderRosterRows(rows);
         }
 
         function listenToLiveParticipants(roomCode) {
@@ -3465,11 +3665,28 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             liveParticipantsPollInterval = setInterval(renderLiveStudentsList, 5000);
         }
 
+        // In the Android app the page has no signed-in Firebase user, so the native bridge does every
+        // authoritative write (one atomic update each). The shared builders serve the browser only.
         function muteStudent(roomCode, studentUid, shouldMute) {
-            db.ref(`sessions/${roomCode}/participants/${studentUid}`).update({
-                isMuted: shouldMute,
-                mutedByTeacher: shouldMute
-            });
+            if (window.AndroidBridge) {
+                if (shouldMute) window.AndroidBridge.muteStudent(studentUid);
+                else window.AndroidBridge.unmuteStudent(studentUid);
+                return;
+            }
+            db.ref().update(buildMuteUpdates(roomCode, [studentUid], !!shouldMute, Date.now()));
+        }
+
+        function unmuteStudent(roomCode, studentUid) {
+            muteStudent(roomCode, studentUid, false);
+        }
+
+        // 5.7: teacher lowers a student's hand from the roster
+        function lowerHand(studentUid) {
+            if (window.AndroidBridge) {
+                window.AndroidBridge.lowerHand(studentUid);
+            } else if (activeLiveRoomCode) {
+                db.ref().update(buildLowerHandUpdates(activeLiveRoomCode, studentUid));
+            }
         }
 
         function kickStudent(roomCode, studentUid) {
@@ -3485,15 +3702,39 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             );
         }
 
+        function updateMuteAllButton() {
+            const btn = document.getElementById('btn-live-mute-all');
+            if (btn) btn.textContent = isMutedAllLive ? 'Unmute All' : 'Mute All';
+        }
+
+        // The "Mute All" button toggles: the first press mutes every student, the next one lifts every lock (4.2, 4.8).
         function muteAllStudents() {
             if (!activeLiveRoomCode) return;
-            const updates = {};
-            for (let uid in liveParticipantsMap) {
-                updates[`sessions/${activeLiveRoomCode}/participants/${uid}/isMuted`] = true;
-                updates[`sessions/${activeLiveRoomCode}/participants/${uid}/mutedByTeacher`] = true;
+            if (isMutedAllLive) { unmuteAllStudents(); return; }
+            isMutedAllLive = true;
+            updateMuteAllButton();
+            if (window.AndroidBridge) {
+                window.AndroidBridge.muteAll();
+                showToast('Muted all students', 'info');
+                return;
             }
-            db.ref().update(updates)
+            const targets = muteAllTargets(liveParticipantsMap, true);
+            db.ref().update(buildMuteAllUpdates(activeLiveRoomCode, targets, true, Date.now()))
                 .then(() => showToast('Muted all students', 'info'));
+        }
+
+        function unmuteAllStudents() {
+            if (!activeLiveRoomCode) return;
+            isMutedAllLive = false;
+            updateMuteAllButton();
+            if (window.AndroidBridge) {
+                window.AndroidBridge.unmuteAll();
+                showToast('Unmuted all students', 'info');
+                return;
+            }
+            const targets = muteAllTargets(liveParticipantsMap, false);
+            db.ref().update(buildMuteAllUpdates(activeLiveRoomCode, targets, false, Date.now()))
+                .then(() => showToast('Unmuted all students', 'info'));
         }
 
         function confirmEndSession() {
@@ -4023,37 +4264,17 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
             try {
                 let students = typeof studentsJson === 'string' ? JSON.parse(studentsJson) : studentsJson;
                 if (!Array.isArray(students)) return;
-                const list = document.getElementById('live-students-list');
-                list.innerHTML = '';
-                document.getElementById('live-stu-count').innerText = students.length;
-                if (students.length === 0) {
-                    list.innerHTML = '<div class="table-empty">Waiting for students to join with Room Code...</div>';
-                    return;
-                }
-                students.forEach(s => {
-                    const card = document.createElement('div');
-                    card.className = `student-item-card ${s.isHandRaised ? 'hand-raised' : ''}`;
-                    card.innerHTML = `
-                        <div class="student-info-left">
-                            <div class="stu-avatar">${(s.name || 'S').charAt(0).toUpperCase()}</div>
-                            <div>
-                                <div class="stu-name">${s.name || 'Student'}</div>
-                                <div class="stu-status-indicator">
-                                    ${s.isHandRaised ? '✋ Hand Raised' : 'Attending'}
-                                </div>
-                            </div>
-                        </div>
-                        <div style="display:flex; gap:6px;">
-                            <button class="btn btn-secondary btn-sm btn-icon" onclick="muteStudent('${activeLiveRoomCode}', '${s.id}', ${!s.isMuted})" title="Mute Student">
-                                ${s.isMuted ? '🔇' : '🔊'}
-                            </button>
-                            <button class="btn btn-danger btn-sm btn-icon" onclick="kickStudent('${activeLiveRoomCode}', '${s.id}')" title="Remove from class">
-                                ✕
-                            </button>
-                        </div>
-                    `;
-                    list.appendChild(card);
-                });
+                // The native payload carries isHandRaised, mutedByTeacher, raisedHandAt, inVR and jitsiId.
+                // The Teacher_Mute_Lock is mutedByTeacher; the legacy isMuted flag is not used for the indicator.
+                renderRosterRows(students.map(s => ({
+                    id: s.id,
+                    name: s.name,
+                    raisedHand: s.raisedHand === true || s.isHandRaised === true,
+                    raisedHandAt: s.raisedHandAt,
+                    inVR: s.inVR === true,
+                    mutedByTeacher: s.mutedByTeacher === true,
+                    jitsiId: s.jitsiId
+                })));
             } catch(e) {
                 console.warn('syncStudents parse error:', e);
             }

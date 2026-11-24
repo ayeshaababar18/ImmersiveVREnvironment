@@ -43,6 +43,9 @@ Please verify your email via the link sent to your inbox before logging in.</str
     <string name="label_select_role">I am a:</string>
     <string name="role_teacher">Teacher</string>
     <string name="role_student">Student</string>
+    <string name="hint_student_id">Student ID / Roll Number</string>
+    <string name="error_empty_student_id">Please enter your student ID / roll number</string>
+    <string name="error_invalid_student_id">Student ID can only contain letters, digits and hyphens (1 to 64 characters)</string>
     <string name="btn_register">Register</string>
     <string name="link_have_account">Already have an account? <b>Login</b></string>
     <string name="error_password_short">Password must be at least 6 characters</string>
@@ -221,7 +224,7 @@ Please verify your email via the link sent to your inbox before logging in.</str
     <string name="label_students_enrolled">%1$d Enrolled</string>
     <string name="label_teacher_name">Teacher: %1$s</string>
     <string name="no_classes_found">No classes found</string>
-    <string name="error_class_access_denied">This is a private class session. Ask the teacher to enroll you first.</string>
+    <string name="error_class_access_denied">You are not enrolled in this class</string>
     <string name="btn_announcement">Announcement</string>
     <string name="btn_schedule">Schedule</string>
     <string name="dialog_announcement_title">Post Class Announcement</string>

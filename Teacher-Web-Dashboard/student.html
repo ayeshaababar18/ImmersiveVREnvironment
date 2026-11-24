@@ -347,6 +347,123 @@
     }
     // </vr-class-fixes:vr-presence>
 
+    // <vr-class-fixes:controller>
+    // One table, one action per input (3.1).
+    var CONTROLLER_MAPPING = Object.freeze({
+      // navigator.getGamepads() with gamepad.mapping === 'standard' (3.6)
+      gamepadStandard: Object.freeze({
+        0: 'select', 1: 'hand', 2: 'focus-screen', 3: 'focus-board', 4: 'mic', 5: 'hand',
+        8: 'recenter', 9: 'menu', 12: 'look-up', 13: 'look-down', 14: 'nav-prev', 15: 'nav-next'
+      }),
+      // any other gamepad.mapping: only index 0 is honored (3.7)
+      gamepadOther: Object.freeze({ 0: 'select' }),
+      // while a focus view is open (standard layout)
+      gamepadFocus: Object.freeze({
+        0: 'exit-focus', 1: 'exit-focus', 6: 'exit-focus', 7: 'exit-focus',
+        2: 'focus-screen', 3: 'focus-board', 4: 'mic'
+      }),
+      // android.view.KeyEvent codes from window.onNativeKey
+      androidKey: Object.freeze({
+        96: 'select', 98: 'select', 23: 'select', 66: 'select', 62: 'select', 160: 'select', 104: 'select', 105: 'select',
+        97: 'hand', 103: 'hand', 25: 'hand', 99: 'focus-screen', 100: 'focus-board',
+        102: 'mic', 24: 'mic', 109: 'recenter', 108: 'menu', 21: 'nav-prev', 22: 'nav-next'
+      })
+    });
+
+    function mapGamepadButton(index, mappingName, inFocusView) {
+      var table = inFocusView && mappingName === 'standard' ? CONTROLLER_MAPPING.gamepadFocus
+                : mappingName === 'standard' ? CONTROLLER_MAPPING.gamepadStandard
+                : CONTROLLER_MAPPING.gamepadOther;
+      return Object.prototype.hasOwnProperty.call(table, index) ? table[index] : null;
+    }
+
+    function mapAndroidKey(code) {
+      return Object.prototype.hasOwnProperty.call(CONTROLLER_MAPPING.androidKey, code)
+        ? CONTROLLER_MAPPING.androidKey[code] : null;
+    }
+
+    // Rising-edge detector. Feed it the pressed flags for one pad on each poll; it returns the indices that
+    // went from released to pressed. A held button produces one rise (2.6).
+    function createEdgeDetector() {
+      var prev = [];
+      return function (pressedFlags) {
+        var rises = [];
+        for (var i = 0; i < pressedFlags.length; i++) {
+          if (pressedFlags[i] && !prev[i]) rises.push(i);
+          prev[i] = !!pressedFlags[i];
+        }
+        return rises;
+      };
+    }
+
+    // One physical press can reach the page through several sources (Gamepad API, native key, DOM keydown, touch).
+    // The gate drops a repeat of the same action inside the window.
+    function createActionGate(windowMs) {
+      var last = {};
+      return function accept(action, nowMs) {
+        if (last[action] !== undefined && nowMs - last[action] < windowMs) return false;
+        last[action] = nowMs;
+        return true;
+      };
+    }
+
+    // handlers: { action: function (source) }. Returns dispatch(action, source) -> true when a handler ran.
+    function createControllerDispatcher(handlers, gate, nowFn) {
+      return function dispatch(action, source) {
+        if (!action || !Object.prototype.hasOwnProperty.call(handlers, action)) return false;
+        if (!gate(action, nowFn())) return false;                     // 2.6 across sources
+        handlers[action](source);
+        return true;
+      };
+    }
+
+    // Select target priority: laser controller, then the gaze cursor, then the D-pad selected HUD button.
+    // Returns null when none exists, so nothing is clicked (2.2).
+    function pickSelectTarget(laserEl, gazeEl, dpadEl) {
+      if (laserEl != null) return laserEl;
+      if (gazeEl != null) return gazeEl;
+      if (dpadEl != null) return dpadEl;
+      return null;
+    }
+
+    // In VR_Mode the Cardboard button taps a fixed screen point, so a tap is a Select press at the reticle (2.3).
+    function mapCardboardTap(inVR) { return inVR ? 'select' : null; }
+
+    function toggleMenuState(isOpen) { return !isOpen; }
+
+    var CONTROLLER_ACTION_LABELS = Object.freeze({
+      'select': 'Click what you look at', 'mic': 'Microphone on / off', 'hand': 'Raise / lower hand',
+      'menu': 'Open / close this help', 'recenter': 'Recenter the view', 'focus-screen': 'Screen full view',
+      'focus-board': 'Board full view', 'exit-focus': 'Exit full view', 'nav-prev': 'Previous button',
+      'nav-next': 'Next button', 'look-up': 'Look up', 'look-down': 'Look down'
+    });
+    var CONTROLLER_BUTTON_NAMES = Object.freeze({
+      0: 'A', 1: 'B', 2: 'X', 3: 'Y', 4: 'L1', 5: 'R1', 6: 'L2', 7: 'R2', 8: 'Select', 9: 'Start',
+      12: 'D-pad up', 13: 'D-pad down', 14: 'D-pad left', 15: 'D-pad right'
+    });
+
+    // Help text for the menu (3.8): one line per action, built from the mapping table so it cannot drift.
+    function renderHelp(mapping) {
+      var order = ['select', 'mic', 'hand', 'menu', 'recenter', 'focus-screen', 'focus-board',
+                   'nav-prev', 'nav-next', 'look-up', 'look-down', 'exit-focus'];
+      var byAction = {};
+      [mapping.gamepadStandard, mapping.gamepadFocus].forEach(function (table) {
+        Object.keys(table).forEach(function (k) {
+          var a = table[k];
+          var name = CONTROLLER_BUTTON_NAMES[k] || ('Button ' + k);
+          byAction[a] = byAction[a] || [];
+          if (byAction[a].indexOf(name) === -1 && (a === 'exit-focus' || table === mapping.gamepadStandard)) byAction[a].push(name);
+        });
+      });
+      var lines = [];
+      order.forEach(function (a) {
+        if (byAction[a]) lines.push(CONTROLLER_ACTION_LABELS[a] + ': ' + byAction[a].join(' / '));
+      });
+      lines.push('Other gamepads: button 0 = ' + CONTROLLER_ACTION_LABELS[mapping.gamepadOther[0]]);
+      return lines;
+    }
+    // </vr-class-fixes:controller>
+
       // Page state driven by the blocks above.
       let micState = { micOn: false, locked: null };            // the mic starts off; the first participant snapshot sets the lock
       function applyMicState(next) { micState = next; isAudioMuted = !next.micOn; }
@@ -753,6 +870,7 @@
           jitsiRoom.on(JitsiMeetJS.events.conference.CONFERENCE_JOINED, () => {
               updateStatus('IN CLASS');
               updateParticipantCount(jitsiRoom.getParticipantCount() + 1);
+              publishJitsiId();
 
               JitsiMeetJS.createLocalTracks({ devices: ['audio'] }).then((tracks) => {
                   if (tracks && tracks.length > 0) {
@@ -1063,6 +1181,14 @@
           db.ref('sessions/' + currentRoomCode + '/participants/' + _stuStudentUid).update(out);
       }
 
+      // 7.5: publish the Jitsi participant id so the teacher can mute or kick this student.
+      function publishJitsiId() {
+          let id = null;
+          try { id = jitsiRoom && jitsiRoom.myUserId ? jitsiRoom.myUserId() : null; } catch (e) { console.warn('[VR] myUserId error:', e); }
+          if (!id) return;
+          pageWriteParticipant({ jitsiId: id });
+      }
+
       // The hand button is never locked by the teacher mute (5.3). The name stays raiseHand() (Requirement 8.2).
       function raiseHand() {
           const plan = toggleHandPlan(isHandRaised);
@@ -1125,6 +1251,177 @@
               window.location.href = "about:blank";
           }
       }
+
+      // --- MAIN CONTROLLER INPUT (Bluetooth gamepad, Cardboard remote, keyboard, native keys) ---
+      // The mapping table and helpers come from the controller block above. This page has no 3D console,
+      // focus views or D-pad selection, so only the actions whose targets exist here have a handler.
+      let isMenuOpen = false;
+
+      // 2.1, 2.2: click the element under the gaze cursor, or do nothing when it targets none.
+      function selectGazeTarget() {
+          const cursorEl = document.querySelector('a-cursor');
+          const cursor = cursorEl && cursorEl.components && cursorEl.components.cursor;
+          const target = pickSelectTarget(null, (cursor && cursor.intersectedEl) || null, null);
+          if (!target) return;
+          target.emit('click', { intersectedEl: target, cursorEl: cursorEl });
+      }
+
+      function renderHelpOverlay(lines) {
+          const list = document.getElementById('vr-help-list');
+          if (!list) return;
+          list.textContent = '';
+          lines.forEach((line) => {
+              const li = document.createElement('li');
+              li.textContent = line;
+              list.appendChild(li);
+          });
+      }
+
+      // 3.3, 3.8: the menu is the controller help overlay, built from the mapping table.
+      function toggleMenu() {
+          isMenuOpen = toggleMenuState(isMenuOpen);
+          let overlay = document.getElementById('vr-help-overlay');
+          if (!overlay) {
+              overlay = document.createElement('div');
+              overlay.id = 'vr-help-overlay';
+              overlay.setAttribute('role', 'dialog');
+              overlay.setAttribute('aria-label', 'Controller help');
+              overlay.style.cssText = 'display:none;position:fixed;inset:0;z-index:100000;background:rgba(2,6,23,0.92);color:#e2e8f0;flex-direction:column;align-items:center;justify-content:center;font-family:Inter,sans-serif;padding:16px;overflow:auto;';
+              const title = document.createElement('h2');
+              title.textContent = 'Controller help';
+              title.style.cssText = 'color:#7dd3fc;margin-bottom:12px;font-size:20px;';
+              const list = document.createElement('ul');
+              list.id = 'vr-help-list';
+              list.style.cssText = 'list-style:none;font-size:15px;line-height:1.7;max-width:520px;padding:0;';
+              const close = document.createElement('button');
+              close.id = 'vr-help-close';
+              close.type = 'button';
+              close.textContent = 'Close';
+              close.style.cssText = 'margin-top:14px;min-height:44px;padding:8px 24px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:700;cursor:pointer;';
+              close.addEventListener('click', () => toggleMenu());
+              overlay.appendChild(title);
+              overlay.appendChild(list);
+              overlay.appendChild(close);
+              document.body.appendChild(overlay);
+          }
+          if (isMenuOpen) renderHelpOverlay(renderHelp(CONTROLLER_MAPPING));
+          overlay.style.display = isMenuOpen ? 'flex' : 'none';
+      }
+
+      // Every source (Gamepad API, native key, DOM keydown, Cardboard tap) ends here. The 120 ms gate drops the
+      // repeat when one physical press reaches the page through more than one source (2.6).
+      const controllerDispatch = createControllerDispatcher({
+          'select': () => selectGazeTarget(),            // 2.1, 2.2, 2.3
+          'mic': () => toggleMute(),                     // same function as the Mic_Button (3.2, 3.5)
+          'hand': () => raiseHand(),                     // same function as the Hand_Button (3.4)
+          'menu': () => toggleMenu(),                    // 3.3
+          'recenter': () => fixScreen()
+      }, createActionGate(120), () => performance.now());
+
+      // DOM keyboard shortcuts (and a Bluetooth keyboard / remote that reports key names)
+      window.addEventListener('keydown', (e) => {
+          const key = (e.key || '').toLowerCase();
+          if (isMenuOpen && key === 'escape') {
+              e.preventDefault();
+              toggleMenu();
+              return;
+          }
+          const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+          if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+          let action = null;
+          if (key === 'm') action = 'mic';
+          else if (key === 'h') action = 'hand';
+          else if (key === 'r') action = 'recenter';
+          else if (key === 'f1') action = 'menu';
+          else if ((key === 'enter' || key === ' ') && tag !== 'button') action = 'select';
+          if (!action) return;
+          e.preventDefault();
+          if (e.repeat) return;                          // 2.6: a held key is one press
+          controllerDispatch(action, 'keyboard');
+      });
+
+      // Gamepad API polling: one rising-edge detector per pad (2.5, 2.6)
+      const _padEdgeDetectors = {};   // pad index -> edge detector
+      const _knownPads = {};          // pad index -> id string, for connect / disconnect notices
+      let activeController = null;    // { index, id } of the most recently connected pad, or null
+
+      // 2.4: update the active controller at once and show the notice for 3 seconds.
+      function noteGamepadConnected(gp) {
+          if (!gp || _knownPads[gp.index] !== undefined) return;
+          const padId = gp.id || ('gamepad ' + gp.index);
+          _knownPads[gp.index] = padId;
+          activeController = { index: gp.index, id: padId };
+          showNotice('Controller connected: ' + padId, 3000);
+      }
+
+      function noteGamepadDisconnected(index) {
+          if (_knownPads[index] === undefined) return;
+          const padId = _knownPads[index];
+          delete _knownPads[index];
+          delete _padEdgeDetectors[index];               // a reconnected pad starts with no held buttons
+          if (activeController && String(activeController.index) === String(index)) {
+              const rest = Object.keys(_knownPads);
+              activeController = rest.length ? { index: Number(rest[rest.length - 1]), id: _knownPads[rest[rest.length - 1]] } : null;
+          }
+          showNotice('Controller disconnected: ' + padId, 3000);
+      }
+
+      window.addEventListener('gamepadconnected', (e) => noteGamepadConnected(e.gamepad));
+      window.addEventListener('gamepaddisconnected', (e) => { if (e.gamepad) noteGamepadDisconnected(e.gamepad.index); });
+
+      function pollGamepad() {
+          const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
+          const present = {};
+          for (let gi = 0; gi < gamepads.length; gi++) {
+              const gp = gamepads[gi];
+              if (!gp) continue;                         // empty slot: nothing to read
+              present[gp.index] = true;
+              noteGamepadConnected(gp);                  // polling fallback when the event is missed
+              const detect = _padEdgeDetectors[gp.index] || (_padEdgeDetectors[gp.index] = createEdgeDetector());
+              const flags = [];
+              for (let bi = 0; bi < gp.buttons.length; bi++) flags.push(!!(gp.buttons[bi] && gp.buttons[bi].pressed));
+              const rises = detect(flags);
+              for (let ri = 0; ri < rises.length; ri++) {
+                  controllerDispatch(mapGamepadButton(rises[ri], gp.mapping, false), 'gamepad');
+              }
+          }
+          // Polling fallback for a disconnect whose event was missed
+          Object.keys(_knownPads).forEach((k) => { if (!present[k]) noteGamepadDisconnected(k); });
+      }
+      setInterval(pollGamepad, 16);                      // about 60 polls per second (2.5)
+
+      // Native key codes forwarded by the Android WebView host. A down for a code that went down less than
+      // 700 ms ago with no up in between is a repeat, so a held key is one press (2.6).
+      const _nativeKeyLastDown = {};
+      window.onNativeKey = function (code, isDown) {
+          if (!isDown) { delete _nativeKeyLastDown[code]; return; }
+          const nowMs = performance.now();
+          const lastDown = _nativeKeyLastDown[code];
+          _nativeKeyLastDown[code] = nowMs;
+          if (lastDown !== undefined && nowMs - lastDown < 700) return;
+          // Back (4) and Escape (111) close the menu
+          if (isMenuOpen && (code === 4 || code === 111)) {
+              toggleMenu();
+              return;
+          }
+          controllerDispatch(mapAndroidKey(code), 'native');
+      };
+
+      // 2.3: in VR_Mode the Cardboard button taps a fixed screen point that has no relation to the gaze point,
+      // so a tap is a Select press at the reticle. The click the browser synthesizes after a touch is dropped,
+      // so one press is one select (2.6). Outside VR_Mode taps keep their normal behavior.
+      let _lastTouchStartAt = -Infinity;
+      function onScreenTap(e) {
+          if (e.target && e.target.closest && e.target.closest('.hud-bottom-bar, #vr-help-overlay')) return;
+          const cardboardAction = mapCardboardTap(isInVRMode());
+          if (!cardboardAction) return;
+          const tapNow = performance.now();
+          if (e.type === 'touchstart') _lastTouchStartAt = tapNow;
+          else if (e.type === 'click' && tapNow - _lastTouchStartAt < 1000) return;
+          controllerDispatch(cardboardAction, 'cardboard');
+      }
+      window.addEventListener('touchstart', onScreenTap, { passive: true });
+      window.addEventListener('click', onScreenTap);
 
       // Read room code on load from URL param or evaluateJavascript
       window.addEventListener('load', () => {

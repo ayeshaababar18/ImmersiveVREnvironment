@@ -261,6 +261,17 @@ public class ProfileEditActivity extends AppCompatActivity {
             return;
         }
 
+        // Students: the ID must be searchable by the teacher's enrollment lookup, so it
+        // follows the student ID rule (letters, digits, hyphens, 1 to 64 characters).
+        // Teachers keep the free-text rule above.
+        if (!isTeacherProfile && !StudentIdentifier.KIND_STUDENT_ID.equals(
+                StudentIdentifier.classify(registrationId).kind)) {
+            tilRegistrationId.setError(getString(R.string.error_invalid_student_id));
+            Toast.makeText(this, R.string.error_invalid_student_id, Toast.LENGTH_SHORT).show();
+            etRegistrationId.requestFocus();
+            return;
+        }
+
         if (TextUtils.isEmpty(department) || DEFAULT_DEPARTMENT.equals(department)) {
             tilDepartment.setError(getString(R.string.error_empty_department));
             Toast.makeText(this, R.string.error_empty_department, Toast.LENGTH_SHORT).show();
@@ -296,7 +307,12 @@ public class ProfileEditActivity extends AppCompatActivity {
         Map<String, Object> updates = new HashMap<>();
         updates.put("fullName", fullName);
         updates.put("displayName", fullName);
-        updates.put("universityId", registrationId);
+        if (isTeacherProfile) {
+            updates.put("universityId", registrationId);
+        } else {
+            // universityId (as typed) and universityIdKey (lowercase, for lookup)
+            updates.putAll(StudentIdentifier.profileFields(registrationId));
+        }
         updates.put("department", department);
         if (!isTeacherProfile) {
             updates.put("avatarId", avatarId);

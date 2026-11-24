@@ -360,6 +360,16 @@ public class StudentSessionActivity extends AppCompatActivity {
             }
         }
 
+        /** 7.5: the teacher uses this id to mute or kick the right Jitsi participant. */
+        @JavascriptInterface
+        public void setJitsiId(String jitsiId) {
+            FirebaseUser user = mAuth.getCurrentUser();
+            if (user != null && roomCode != null && jitsiId != null && !jitsiId.isEmpty()) {
+                mDatabase.child("sessions").child(roomCode).child("participants")
+                        .child(user.getUid()).child("jitsiId").setValue(jitsiId);
+            }
+        }
+
         @JavascriptInterface
         public void toggleMute() {
             FirebaseUser user = mAuth.getCurrentUser();

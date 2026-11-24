@@ -354,11 +354,18 @@ public class StudentHomeActivity extends AppCompatActivity {
                         }
 
                         String classId = snapshot.child("classId").getValue(String.class);
-                        if (!TextUtils.isEmpty(classId) && currentUser != null) {
-                            mDatabase.child("classes").child(classId).child("enrolledStudents")
-                                    .child(currentUser.getUid()).get()
-                                    .addOnSuccessListener(enrollment -> {
-                                        if (!enrollment.exists()) {
+                        if (!TextUtils.isEmpty(classId) && currentUser == null) {
+                            showLoading(false);
+                            Toast.makeText(StudentHomeActivity.this,
+                                    R.string.error_not_authenticated, Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        EnrollmentGate.check(classId,
+                                currentUser != null ? currentUser.getUid() : null,
+                                new EnrollmentGate.Callback() {
+                                    @Override
+                                    public void onResult(boolean allowed) {
+                                        if (!allowed) {
                                             showLoading(false);
                                             clearVerifiedRoomUi();
                                             Toast.makeText(StudentHomeActivity.this,
@@ -367,15 +374,15 @@ public class StudentHomeActivity extends AppCompatActivity {
                                             return;
                                         }
                                         continueVerifiedSession(roomCode, teacherId);
-                                    })
-                                    .addOnFailureListener(error -> {
+                                    }
+
+                                    @Override
+                                    public void onError(@NonNull Exception error) {
                                         showLoading(false);
                                         Toast.makeText(StudentHomeActivity.this,
                                                 R.string.error_db, Toast.LENGTH_SHORT).show();
-                                    });
-                        } else {
-                            continueVerifiedSession(roomCode, teacherId);
-                        }
+                                    }
+                                });
                     }
 
                     @Override
@@ -878,6 +885,16 @@ public class StudentHomeActivity extends AppCompatActivity {
                 }
                 tvStudentAvatar.setText(getString(R.string.label_selected_avatar) + ": " + avatarId);
                 ivHero.setImageResource(getAvatarIcon(avatarId));
+
+                // Profiles saved before universityIdKey existed have only universityId.
+                // Add the lowercase lookup key so the teacher can enroll by student ID.
+                String universityId = snapshot.child("universityId").getValue(String.class);
+                String universityIdKey = snapshot.child("universityIdKey").getValue(String.class);
+                if (!TextUtils.isEmpty(universityId) && !universityId.trim().isEmpty()
+                        && TextUtils.isEmpty(universityIdKey)) {
+                    Object key = StudentIdentifier.profileFields(universityId).get("universityIdKey");
+                    mDatabase.child("users").child(uid).child("universityIdKey").setValue(key);
+                }
             }
 
             @Override

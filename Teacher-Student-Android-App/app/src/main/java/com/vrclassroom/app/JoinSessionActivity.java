@@ -100,8 +100,39 @@ public class JoinSessionActivity extends AppCompatActivity {
                     return;
                 }
 
-                final String uid = currentUser.getUid();
                 final Boolean sessionMuted = snapshot.child("isMuted").getValue(Boolean.class);
+                final String classId = snapshot.child("classId").getValue(String.class);
+
+                // Join gate (Requirements 1.11, 1.12): no participant write happens until the
+                // student's enrollment in the session's class is confirmed.
+                EnrollmentGate.check(classId, currentUser.getUid(), new EnrollmentGate.Callback() {
+                    @Override
+                    public void onResult(boolean allowed) {
+                        if (!allowed) {
+                            Toast.makeText(JoinSessionActivity.this,
+                                    R.string.error_class_access_denied, Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        joinAsParticipant(code, currentUser, sessionMuted);
+                    }
+
+                    @Override
+                    public void onError(@NonNull Exception error) {
+                        Toast.makeText(JoinSessionActivity.this, R.string.error_db, Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+                Toast.makeText(JoinSessionActivity.this, R.string.error_db, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void joinAsParticipant(final String code, final FirebaseUser currentUser,
+                                   final Boolean sessionMuted) {
+                final String uid = currentUser.getUid();
 
                 // Fetch the real name from the users database node
                 mDatabase.child("users").child(uid).addListenerForSingleValueEvent(new ValueEventListener() {
@@ -193,13 +224,6 @@ public class JoinSessionActivity extends AppCompatActivity {
                         Toast.makeText(JoinSessionActivity.this, R.string.error_db, Toast.LENGTH_SHORT).show();
                     }
                 });
-            }
-
-            @Override
-            public void onCancelled(@NonNull DatabaseError error) {
-                Toast.makeText(JoinSessionActivity.this, R.string.error_db, Toast.LENGTH_SHORT).show();
-            }
-        });
     }
 
     private boolean isSessionActive(String status) {

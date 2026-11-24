@@ -4,7 +4,8 @@ package com.vrclassroom.app;
 // TeacherDashboardActivityTest.java — Unit Tests for Room Code Generation (E2-US1)
 // =============================================================================
 // Test Cases from FYP Mids PDF:
-//   TC21 (E2-US1-TC1): Verify standard code generation (6-digit)
+//   TC21 (E2-US1-TC1): Verify standard code generation
+//                      (6-character room code generated and displayed)
 //   TC22 (E2-US1-TC2): Verify offline failure handling
 //   TC23 (E2-US1-TC3): Verify concurrent generation uniqueness
 // =============================================================================
@@ -72,6 +73,34 @@ public class TeacherDashboardActivityTest {
                     6, codeStr.length());
             assertTrue("Code should be >= 100000", code >= 100000);
             assertTrue("Code should be <= 999999", code <= 999999);
+
+            // Numeric codes from the Android generator must pass the join code rule
+            JoinCodeValidator.Result r = JoinCodeValidator.validate(codeStr);
+            assertTrue("Numeric code should be a valid join code: " + codeStr, r.ok);
+            assertEquals("Canonical code should equal the generated string",
+                    codeStr, r.code);
+        }
+    }
+
+    @Test
+    public void tc21_webStyleAlphanumericCode_shouldPassJoinCodeValidation() {
+        // The web dashboard builds codes from 6 characters of A-Z0-9.
+        // Both forms must stay valid.
+        final String alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        Random random = new Random();
+        for (int i = 0; i < 100; i++) {
+            StringBuilder sb = new StringBuilder();
+            for (int j = 0; j < 6; j++) {
+                sb.append(alphabet.charAt(random.nextInt(alphabet.length())));
+            }
+            String codeStr = sb.toString();
+
+            assertEquals("Generated code should be exactly 6 characters",
+                    6, codeStr.length());
+            JoinCodeValidator.Result r = JoinCodeValidator.validate(codeStr);
+            assertTrue("Alphanumeric code should be a valid join code: " + codeStr, r.ok);
+            assertEquals("Canonical code should equal the generated string",
+                    codeStr, r.code);
         }
     }
 

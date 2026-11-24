@@ -1,0 +1,57 @@
+{
+  "_format": "Each case: name, args (positional arguments of the function), expected (its return value). null means JSON null. validateJoinCode returns { ok, code } on success and { ok: false, code: null, reason, message } on failure; reason is one of empty, chars, length. Non-ASCII and control characters are written as \\u escapes. Trimming removes only U+0009 to U+000D and U+0020.",
+  "messages": {
+    "empty": "Please enter the room code",
+    "chars": "Room code can only contain letters and digits",
+    "length": "Room code must be exactly 6 characters"
+  },
+  "validateJoinCode": [
+    { "name": "canonical uppercase code", "args": ["K7Q2ZP"], "expected": { "ok": true, "code": "K7Q2ZP" } },
+    { "name": "lowercase code is folded", "args": ["k7q2zp"], "expected": { "ok": true, "code": "K7Q2ZP" } },
+    { "name": "mixed case with padding spaces", "args": [" k7Q2zP "], "expected": { "ok": true, "code": "K7Q2ZP" } },
+    { "name": "digits with tab and newline padding", "args": ["\t123456\n"], "expected": { "ok": true, "code": "123456" } },
+    { "name": "six digits (teacher code)", "args": ["123456"], "expected": { "ok": true, "code": "123456" } },
+    { "name": "all six ASCII whitespace characters as padding", "args": ["\u0009\u000A\u000B\u000C\u000D k7q2zp \u0009\u000A\u000B\u000C\u000D"], "expected": { "ok": true, "code": "K7Q2ZP" } },
+    { "name": "letters a and z at the edges of the fold range", "args": ["azAZ09"], "expected": { "ok": true, "code": "AZAZ09" } },
+
+    { "name": "empty string", "args": [""], "expected": { "ok": false, "code": null, "reason": "empty", "message": "Please enter the room code" } },
+    { "name": "null input", "args": [null], "expected": { "ok": false, "code": null, "reason": "empty", "message": "Please enter the room code" } },
+    { "name": "spaces only", "args": ["   "], "expected": { "ok": false, "code": null, "reason": "empty", "message": "Please enter the room code" } },
+    { "name": "every ASCII whitespace character only", "args": ["\u0009\u000A\u000B\u000C\u000D "], "expected": { "ok": false, "code": null, "reason": "empty", "message": "Please enter the room code" } },
+
+    { "name": "five characters", "args": ["K7Q2Z"], "expected": { "ok": false, "code": null, "reason": "length", "message": "Room code must be exactly 6 characters" } },
+    { "name": "seven characters", "args": ["K7Q2ZPA"], "expected": { "ok": false, "code": null, "reason": "length", "message": "Room code must be exactly 6 characters" } },
+    { "name": "seven digits", "args": ["1234567"], "expected": { "ok": false, "code": null, "reason": "length", "message": "Room code must be exactly 6 characters" } },
+    { "name": "single character", "args": ["K"], "expected": { "ok": false, "code": null, "reason": "length", "message": "Room code must be exactly 6 characters" } },
+    { "name": "whole alphabet", "args": ["ABCDEFGHIJKLMNOPQRSTUVWXYZ"], "expected": { "ok": false, "code": null, "reason": "length", "message": "Room code must be exactly 6 characters" } },
+
+    { "name": "hyphen inside", "args": ["K7-2ZP"], "expected": { "ok": false, "code": null, "reason": "chars", "message": "Room code can only contain letters and digits" } },
+    { "name": "interior space", "args": ["K7 2ZP"], "expected": { "ok": false, "code": null, "reason": "chars", "message": "Room code can only contain letters and digits" } },
+    { "name": "path traversal text", "args": ["../abc"], "expected": { "ok": false, "code": null, "reason": "chars", "message": "Room code can only contain letters and digits" } },
+    { "name": "sharp s uppercases to SS", "args": ["\u00DF\u00DF\u00DF\u00DF\u00DF\u00DF"], "expected": { "ok": false, "code": null, "reason": "chars", "message": "Room code can only contain letters and digits" } },
+    { "name": "dotless i uppercases to I", "args": ["K\u0131Q2ZP"], "expected": { "ok": false, "code": null, "reason": "chars", "message": "Room code can only contain letters and digits" } },
+    { "name": "long s uppercases to S", "args": ["\u017F\u017F\u017F\u017F\u017F\u017F"], "expected": { "ok": false, "code": null, "reason": "chars", "message": "Room code can only contain letters and digits" } },
+    { "name": "full-width letters", "args": ["\uFF2B\uFF2B\uFF2B\uFF2B\uFF2B\uFF2B"], "expected": { "ok": false, "code": null, "reason": "chars", "message": "Room code can only contain letters and digits" } },
+    { "name": "leading no-break space is not trimmed", "args": ["\u00A0K7Q2ZP"], "expected": { "ok": false, "code": null, "reason": "chars", "message": "Room code can only contain letters and digits" } },
+    { "name": "trailing byte order mark is not trimmed", "args": ["K7Q2ZP\uFEFF"], "expected": { "ok": false, "code": null, "reason": "chars", "message": "Room code can only contain letters and digits" } },
+    { "name": "non-ASCII character at wrong length reports chars first", "args": ["ab\u00DF"], "expected": { "ok": false, "code": null, "reason": "chars", "message": "Room code can only contain letters and digits" } },
+    { "name": "short code with a hyphen reports chars first", "args": ["ab-"], "expected": { "ok": false, "code": null, "reason": "chars", "message": "Room code can only contain letters and digits" } },
+    { "name": "emoji (surrogate pair)", "args": ["\uD83D\uDE00"], "expected": { "ok": false, "code": null, "reason": "chars", "message": "Room code can only contain letters and digits" } }
+  ],
+  "canonicalizeJoinCode": [
+    { "name": "lowercase code", "args": ["k7q2zp"], "expected": "K7Q2ZP" },
+    { "name": "padding and mixed case", "args": [" k7Q2zP "], "expected": "K7Q2ZP" },
+    { "name": "tab and newline padding", "args": ["\t123456\n"], "expected": "123456" },
+    { "name": "empty string", "args": [""], "expected": "" },
+    { "name": "null input", "args": [null], "expected": "" },
+    { "name": "does not validate: wrong length is kept", "args": ["k7q2"], "expected": "K7Q2" },
+    { "name": "does not fold sharp s", "args": ["\u00DF\u00DF"], "expected": "\u00DF\u00DF" },
+    { "name": "does not fold dotless i", "args": ["k\u0131q"], "expected": "K\u0131Q" },
+    { "name": "does not trim no-break space", "args": ["\u00A0k7"], "expected": "\u00A0K7" }
+  ],
+  "jitsiRoomName": [
+    { "name": "letters and digits", "args": ["K7Q2ZP"], "expected": "vrclassroom_k7q2zp" },
+    { "name": "digits only", "args": ["123456"], "expected": "vrclassroom_123456" },
+    { "name": "mixed", "args": ["AZAZ09"], "expected": "vrclassroom_azaz09" }
+  ]
+}
