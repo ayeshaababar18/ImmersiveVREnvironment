@@ -30,7 +30,7 @@ Conventions used by every task:
 
 ## Tasks
 
-- [ ] 1. Test and parity infrastructure
+- [x] 1. Test and parity infrastructure
   - [x] 1.1 Create the JavaScript test harness
     - Create `JSTEST/package.json` (devDependency `fast-check`, script `node --test`), and `JSTEST/helpers/blocks.js` exporting `extractBlock(file, name)`, `loadBlocks(files, names)` that read an HTML file, extract the text between the markers and evaluate it in a `node:vm` context, and `extractFunction(file, name)` (brace-matched text of a named page function that lives outside a block, for example `readRoomParam`, `showJoinCodeError` and `updateRoomCode` in `student.html`)
     - Create the empty directory `JSTEST/vectors/` (a `.gitkeep` file)
@@ -42,7 +42,7 @@ Conventions used by every task:
     - Create the directory `Teacher-Student-Android-App/app/src/test/resources/vectors/` (a `.gitkeep` file)
     - _Requirements: 8.4_
 
-  - [-] 1.3 Write the parity script `scripts/check-parity.js`
+  - [x] 1.3 Write the parity script `scripts/check-parity.js`
     - Node, no dependencies. Driven by a table of block name to file list: `enrollment` (`WEB/dashboard.html`, `WEB/index.html`, `ASSETS/teacher_dashboard.html`); `mute-writes` and `roster` (`WEB/classroom.html`, `ASSETS/teacher_dashboard.html`, `WEB/dashboard.html`, `WEB/index.html`); `controller`, `mic-lock`, `hand-state`, `vr-presence`, `join-data`, `join-code` (`ASSETS/vr_classroom.html`, `WEB/student.html`); `teacher-flow` (`ASSETS/teacher_dashboard.html`, `WEB/classroom.html`)
     - Check 1: the text of each block is byte-identical in every listed file that contains the markers, and fail when a listed file lacks a block that is required once the block has been added to any copy
     - Check 2: for each modified HTML file, every `id="..."` and `onclick="..."` name in the git `HEAD` version is still present
@@ -65,7 +65,7 @@ Conventions used by every task:
     - Create `JSTEST/vectors/enrollment.json` and its copy in `Teacher-Student-Android-App/app/src/test/resources/vectors/enrollment.json` with pinned inputs and expected outputs for `classifyIdentifier`, `resolveStudent` and `buildEnrollmentWrites`
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 8.1, 8.2, 8.3_
 
-  - [-] 2.3 Apply the enrollment block to the Android teacher page
+  - [x] 2.3 Apply the enrollment block to the Android teacher page
     - In `ASSETS/teacher_dashboard.html` add the identical `enrollment` block (copy the text from `WEB/dashboard.html`) and the same lookup flow and messages, if the page has an enrollment control; keep all element ids
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.6, 1.7, 1.8, 1.9, 8.1, 8.2_
 
@@ -143,7 +143,7 @@ Conventions used by every task:
     - Replace "Attending" with `rosterStatus` output and "✋ Hand Raised" with "Has a Question"; add the muted icon, ordering and raise alert; read `mutedByTeacher`, `raisedHandAt`, `inVR`, `jitsiId` from the native JSON payload
     - _Requirements: 4.1, 4.2, 4.7, 4.8, 4.13, 5.4, 5.5, 5.6, 5.7, 5.9, 6.6, 6.7, 6.8, 6.10, 8.1, 8.2_
 
-  - [-] 4.4 Implement the Java mute twin and the Android teacher bridge
+  - [x] 4.4 Implement the Java mute twin and the Android teacher bridge
     - Create `JAVA/MuteWrites.java` (twin of `buildMuteUpdates`, `buildMuteAllUpdates`, `buildLowerHandUpdates` and `muteAllTargets`)
     - In `JAVA/TeacherSessionActivity.java` `WebAppInterface` implement `muteStudent`, `unmuteStudent`, `muteAll`, `unmuteAll` and `lowerHand(uid)` each as one `updateChildren`; `muteAll` and `unmuteAll` read `participants` once with `get()` and pick uids with `MuteWrites.muteAllTargets(participants, muted)`: `muteAll` skips `status == "left"`, `unmuteAll` covers every node including `left` nodes; both set the Session_Mute_Flag; extend the JSON payload sent to the page with `mutedByTeacher`, `raisedHandAt`, `inVR`, `jitsiId` (the payload keeps its existing filter that leaves out `left` participants)
     - _Requirements: 4.1, 4.2, 4.7, 4.8, 5.6, 5.7, 8.4_
@@ -197,7 +197,7 @@ Conventions used by every task:
     - In `WEB/student.html` add the identical `mic-lock`, `join-data`, `hand-state` and `vr-presence` blocks and wire them to the mic, hand (`raiseHand()` keeps its name and writes `raisedHand` and `raisedHandAt`), notice and VR-state handling that exist on that page; write `inVR` with `db.ref().update(buildInVRUpdate(room, uid, value))` and register `onDisconnect().set(false)` on the `inVR` path; use `buildJoinData` where the page writes its participant node; skip HUD parts whose elements do not exist
     - _Requirements: 4.4, 4.5, 4.9, 4.10, 4.11, 5.1, 5.2, 5.3, 6.1, 6.2, 6.4, 6.5, 8.1, 8.2_
 
-  - [-] 5.3 Implement the Java student lock twin and the Android student bridge
+  - [x] 5.3 Implement the Java student lock twin and the Android student bridge
     - Create `JAVA/MuteLock.java` with `initialFor(DataSnapshot existing, Boolean sessionMuted)` (twin of `buildJoinData`'s lock rule) and `leaveUpdates(roomCode, uid)` (twin of `buildLeaveUpdates`)
     - In `JAVA/StudentSessionActivity.java`: stop writing `mutedByTeacher=false` in `attachModerationListeners` (fixes D1); on every participant change call `webView.evaluateJavascript("setTeacherMuteLock(" + locked + ")")` and `setHandState(...)`; keep the last known lock and a `volatile teacherMuteLocked` on listener errors; guard `setMuteState(false)` and `toggleMute()` while locked and re-send `setTeacherMuteLock(true)`; stop the session-level `isMuted` listener from calling `forceMute()` or showing a toast on unrelated session changes (fixes D4)
     - Add `setHandRaised(boolean)` (one `updateChildren` of `raisedHand` and `raisedHandAt` with `ServerValue.TIMESTAMP` / `null`, keeping `isHandRaised` in sync), and `setInVR(boolean)` (`inVR` write; `onDisconnect().setValue(false)` when true, `onDisconnect().cancel()` when false)
@@ -304,7 +304,7 @@ Conventions used by every task:
     - _Requirements: 2.4, 2.5, 3.9_
 
 - [ ] 8. Reliable teacher flow with moderator rights (Requirement 7)
-  - [-] 8.1 Implement the `teacher-flow` block in `classroom.html`
+  - [x] 8.1 Implement the `teacher-flow` block in `classroom.html`
     - In `WEB/classroom.html` add the `teacher-flow` block: `FLOW_TRANSITIONS`, `flowStep`, `actionsEnabled`, and `buildEndClassPlan(roomCode, participants, nowMs)` returning `{ kickJitsiIds, updates }`. `kickJitsiIds` lists, sorted by uid, the non-empty `jitsiId` of every participant, each once. `updates` sets `sessions/{room}/status` to `closed` and `sessions/{room}/closedAt` to `nowMs`. `ended` in Requirement 7.6 is implemented as the stored status `closed`; do not write `ended` anywhere
     - Wire the flow: `webOk` starts Jitsi in the same tick; register `videoConferenceJoined`, `participantRoleChanged` and the failure events before the join completes (check names and payloads against the `external_api.js` version in use); 30 s timer cleared by `joined` emits `timeout`; 5 s timer after `joined` emits `noModerator`; show the failure reason in `#login-error` and a Jitsi-only retry action; show "Moderator rights not granted" and disable mute, kick and end-class when `actionsEnabled` is false
     - With rights confirmed, mute calls `executeCommand('muteRemoteParticipant', jitsiId)`, kick calls `kickParticipant`, end class calls `buildEndClassPlan(roomCode, participants, Date.now())`, kicks every `kickJitsiIds` entry, then `hangup`, then applies `plan.updates` with one `db.ref().update`; skip the Jitsi call when `jitsiId` is missing but still write the Firebase flags

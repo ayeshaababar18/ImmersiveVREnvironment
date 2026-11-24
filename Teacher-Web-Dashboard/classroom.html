@@ -487,12 +487,33 @@
         }
         .modal-full-profile-btn:hover { background: #e0e7ff; }
 
+        /* --- TEACHER FLOW BANNER (Jitsi login / moderator status) --- */
+        #flow-banner {
+            display: none; position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+            z-index: 3000; max-width: 90%; padding: 10px 16px; border-radius: 12px;
+            background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(255,255,255,0.2);
+            color: #fff; font-size: 14px; align-items: center; gap: 12px; pointer-events: auto;
+        }
+        #flow-banner.show { display: flex; }
+        #flow-banner.error { border-color: #f43f5e; }
+        #flow-banner button {
+            background: var(--primary); color: #fff; border: none; border-radius: 8px;
+            padding: 6px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+        }
+        .btn-control:disabled, .modal-action-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
     </style>
 </head>
 <body>
 
     <!-- Toast Notification Container -->
     <div id="toast-container" class="toast-container"></div>
+
+    <!-- Teacher flow status: Jitsi login progress, failure reason and Jitsi-only retry -->
+    <div id="flow-banner" role="status" aria-live="polite">
+        <span id="flow-banner-msg"></span>
+        <button id="flow-retry-btn" onclick="retryJitsiLogin()" style="display:none;">Retry Jitsi login</button>
+    </div>
 
     <!-- 360 Degree VR Environment Background -->
     <div id="vr-background">
@@ -630,7 +651,7 @@
             <div style="width: 1px; height: 32px; background: rgba(255,255,255,0.1); margin: 0 8px;"></div>
             
             <button class="btn-control btn-mute-all" id="btn-mute-all" onclick="muteAll()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-3px; margin-right:6px;"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg> Mute All Students</button>
-            <button class="btn-control btn-end" onclick="endClass()">End Class</button>
+            <button class="btn-control btn-end" id="btn-end-class" onclick="endClass()">End Class</button>
         </div>
         
         
@@ -841,6 +862,287 @@ function rosterRowModel(p) {
   return { statusText: s.text, raisedHandIndicator: s.raised, vrBadge: s.vrBadge, mutedIndicator: !!(p && p.mutedByTeacher === true) };
 }
 // </vr-class-fixes:roster>
+// <vr-class-fixes:teacher-flow>
+var FLOW_TRANSITIONS = {
+  APP_START:           { noSession: 'WEB_LOGIN', validSession: 'JITSI_LOGIN' },
+  WEB_LOGIN:           { webOk: 'JITSI_LOGIN', webFail: 'WEB_LOGIN_FAILED' },
+  WEB_LOGIN_FAILED:    { retryWeb: 'WEB_LOGIN' },
+  JITSI_LOGIN:         { joined: 'ROOM_JOINED', jitsiFail: 'JITSI_FAILED', timeout: 'JITSI_TIMEOUT' },
+  JITSI_FAILED:        { retryJitsi: 'JITSI_LOGIN' },
+  JITSI_TIMEOUT:       { retryJitsi: 'JITSI_LOGIN' },
+  ROOM_JOINED:         { moderator: 'MODERATOR_CONFIRMED', noModerator: 'NO_MODERATOR' },
+  NO_MODERATOR:        { retryJitsi: 'JITSI_LOGIN' },
+  MODERATOR_CONFIRMED: { endClass: 'ENDED' },
+  ENDED:               {}
+};
+
+// Pure: returns { state, log } where log is null for ignored events (background / foreground, unknown events).
+function flowStep(state, eventName, nowMs, detail) {
+  var next = FLOW_TRANSITIONS[state] && FLOW_TRANSITIONS[state][eventName];
+  if (!next) return { state: state, log: null };
+  return { state: next, log: { at: nowMs, from: state, event: eventName, to: next, outcome: detail || 'ok' } };
+}
+function actionsEnabled(state) { return state === 'MODERATOR_CONFIRMED'; }   // 7.5, 7.10
+
+// 7.6: `ended` is implemented as the existing status value `closed`. participants is the session's participants map.
+function buildEndClassPlan(roomCode, participants, nowMs) {
+  var kickJitsiIds = Object.keys(participants || {}).sort()
+    .map(function (uid) { return (participants[uid] || {}).jitsiId; })
+    .filter(function (id) { return typeof id === 'string' && id !== ''; });
+  var updates = {};
+  updates['sessions/' + roomCode + '/status'] = 'closed';
+  updates['sessions/' + roomCode + '/closedAt'] = nowMs;
+  return { kickJitsiIds: kickJitsiIds, updates: updates };
+}
+// </vr-class-fixes:teacher-flow>
+
+        // --- TEACHER FLOW CONTROLLER (Requirement 7) ---
+        // Web_Login and Jitsi_Login stay separate steps (7.1). The pure rules live in the teacher-flow block above.
+        const JITSI_LOGIN_TIMEOUT_MS = 30000;   // 7.9
+        const MODERATOR_WAIT_MS = 5000;         // 7.10
+        let flowState = 'APP_START';
+        let flowLog = [];
+        let flowReason = '';
+        let jitsiLoginTimer = null;
+        let moderatorTimer = null;
+        let jitsiGen = 0;               // bumped on every Jitsi start so stale iframe events are ignored
+        let jitsiLocalId = null;
+        let jitsiRoles = {};            // participant id -> last role seen, kept because the role event can precede videoConferenceJoined
+        let jitsiRoomName = null;
+
+        function flowStorageKey(code) { return 'vrcf_flow_' + code; }
+
+        function saveFlowState() {
+            if (!currentRoomCode) return;
+            try { sessionStorage.setItem(flowStorageKey(currentRoomCode), JSON.stringify({ state: flowState, at: Date.now() })); } catch (e) { /* storage unavailable */ }
+        }
+
+        function readSavedFlowState(code) {
+            try {
+                const saved = JSON.parse(sessionStorage.getItem(flowStorageKey(code)) || 'null');
+                return saved && typeof saved.state === 'string' && FLOW_TRANSITIONS[saved.state] ? saved.state : null;
+            } catch (e) { return null; }
+        }
+
+        // Applies an event, records the log line (7.13) and refreshes the UI. Returns true when the state changed.
+        function flowEmit(eventName, detail) {
+            const r = flowStep(flowState, eventName, Date.now(), detail);
+            if (!r.log) {
+                console.debug('[TEACHER_FLOW] ignored "' + eventName + '" in ' + flowState);   // background / foreground land here (7.11)
+                return false;
+            }
+            flowState = r.state;
+            flowLog.push(r.log);
+            flowReason = (eventName === 'webFail' || eventName === 'jitsiFail' || eventName === 'timeout' || eventName === 'noModerator') ? String(detail || '') : '';
+            console.log('[TEACHER_FLOW] ' + new Date(r.log.at).toISOString() + ' ' + r.log.from + ' --' + r.log.event + '--> ' + r.log.to + ' (' + r.log.outcome + ')');
+            saveFlowState();
+            renderFlow();
+            return true;
+        }
+
+        function renderFlow() {
+            const banner = document.getElementById('flow-banner');
+            const msgEl = document.getElementById('flow-banner-msg');
+            const retryBtn = document.getElementById('flow-retry-btn');
+            let text = '', isError = false;
+            switch (flowState) {
+                case 'JITSI_LOGIN': if (currentRoomCode) text = 'Signing in to Jitsi...'; break;
+                case 'ROOM_JOINED': text = 'Joined the room. Confirming moderator rights...'; break;
+                case 'JITSI_FAILED': text = 'Jitsi login failed: ' + (flowReason || 'unknown error'); isError = true; break;
+                case 'JITSI_TIMEOUT': text = 'Jitsi login timed out after 30 seconds.'; isError = true; break;
+                case 'NO_MODERATOR': text = 'Moderator rights not granted'; isError = true; break;
+                default: break;
+            }
+            const jitsiStep = ['JITSI_LOGIN', 'JITSI_FAILED', 'JITSI_TIMEOUT', 'ROOM_JOINED', 'NO_MODERATOR', 'MODERATOR_CONFIRMED'].indexOf(flowState) !== -1;
+            if (jitsiStep) document.getElementById('login-error').innerText = isError ? text : '';
+            msgEl.innerText = text;
+            banner.classList.toggle('show', text !== '');
+            banner.classList.toggle('error', isError);
+            retryBtn.style.display = isError ? '' : 'none';   // Jitsi-only retry (7.8)
+
+            const enabled = actionsEnabled(flowState);
+            ['btn-mute-all', 'btn-end-class'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) { el.disabled = !enabled; el.title = enabled ? '' : (flowState === 'NO_MODERATOR' ? 'Moderator rights not granted' : 'Waiting for moderator rights'); }
+            });
+        }
+
+        // Guard for mute, kick and end class (7.5, 7.10)
+        function requireModerator() {
+            if (actionsEnabled(flowState)) return true;
+            showToast(flowState === 'NO_MODERATOR' ? 'Moderator rights not granted' : 'Waiting for Jitsi moderator rights...', 'error');
+            return false;
+        }
+
+        function isValidWebSession(user) { return !!(user && user.emailVerified); }
+
+        function clearFlowTimers() {
+            if (jitsiLoginTimer) { clearTimeout(jitsiLoginTimer); jitsiLoginTimer = null; }
+            if (moderatorTimer) { clearTimeout(moderatorTimer); moderatorTimer = null; }
+        }
+
+        function disposeJitsi() {
+            jitsiGen++;
+            clearFlowTimers();
+            if (jitsiApi) { try { jitsiApi.dispose(); } catch (e) { console.warn('Jitsi dispose failed', e); } }
+            jitsiApi = null;
+            jitsiRoomName = null;
+        }
+
+        function confirmModerator() {
+            if (moderatorTimer) { clearTimeout(moderatorTimer); moderatorTimer = null; }
+            flowEmit('moderator', 'role=moderator');   // 7.4
+        }
+
+        // Event names and payloads checked against jitsi-meet external_api.js (events map) and the iframe handbook:
+        // videoConferenceJoined {id}, participantRoleChanged {id, role}, errorOccurred {name, message, type, isFatal}, passwordRequired.
+        function registerJitsiEvents(api, gen) {
+            const on = (name, fn) => {
+                const handler = (payload) => { if (gen === jitsiGen) fn(payload || {}); };
+                if (typeof api.on === 'function') api.on(name, handler); else api.addEventListener(name, handler);
+            };
+            on('videoConferenceJoined', (e) => {
+                jitsiLocalId = e.id || null;
+                if (jitsiLoginTimer) { clearTimeout(jitsiLoginTimer); jitsiLoginTimer = null; }
+                if (flowEmit('joined', 'room ' + (e.roomName || jitsiRoomName))) {
+                    moderatorTimer = setTimeout(() => {
+                        moderatorTimer = null;
+                        if (gen === jitsiGen) flowEmit('noModerator', 'no moderator role within ' + (MODERATOR_WAIT_MS / 1000) + ' s');
+                    }, MODERATOR_WAIT_MS);
+                    if (jitsiLocalId && jitsiRoles[jitsiLocalId] === 'moderator') confirmModerator();
+                }
+            });
+            on('participantRoleChanged', (e) => {
+                if (!e.id) return;
+                jitsiRoles[e.id] = e.role;
+                if (e.role === 'moderator' && jitsiLocalId && e.id === jitsiLocalId) confirmModerator();
+            });
+            // Failures only end the login attempt; an error after the join does not tear down a running meeting.
+            on('errorOccurred', (e) => {
+                if (flowState !== 'JITSI_LOGIN') return;
+                if (e.isFatal === true || e.type === 'CONNECTION') {
+                    disposeJitsi();
+                    flowEmit('jitsiFail', e.message || e.name || 'connection error');
+                }
+            });
+            on('passwordRequired', () => {
+                if (flowState !== 'JITSI_LOGIN') return;
+                disposeJitsi();
+                flowEmit('jitsiFail', 'the room is password protected');
+            });
+        }
+
+        // Starts the Jitsi_Login attempt for currentRoomCode. Listeners are registered right after the iframe API object
+        // is created, before the join can complete.
+        function startJitsi() {
+            const code = currentRoomCode;
+            disposeJitsi();
+            jitsiLocalId = null;
+            jitsiRoles = {};
+            jitsiRoomName = ('vrclassroom_' + code).toLowerCase();   // lowercase room name shared with the student apps
+
+            const params = new URLSearchParams(window.location.search);
+            const teacherEmail = params.get('email') || "teacher@vrclassroom.com";
+            let teacherName = "Teacher";
+            if (teacherEmail.includes('@')) {
+                teacherName = teacherEmail.split('@')[0].split('.').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+            }
+
+            const options = {
+                roomName: jitsiRoomName,
+                width: '100%',
+                height: '100%',
+                parentNode: document.querySelector('#meet-container'),
+                userInfo: { displayName: teacherName, email: teacherEmail },
+                configOverwrite: { 
+                    startWithAudioMuted: false, 
+                    startWithVideoMuted: false,
+                    prejoinConfig: { enabled: false },
+                    p2p: { enabled: false },
+                    openBridgeChannel: true,
+                    disableDeepLinking: true,
+                    toolbarButtons: [], 
+                    mainToolbarButtons: [],
+                    disableInviteFunctions: true,
+                    hideConferenceSubject: true,
+                    hideConferenceTimer: true,
+                    hideParticipantsStats: true,
+                    chromeExtensionBanner: null,
+                    brandingRoomAlias: null,
+                    disableThirdPartyRequests: true,
+                    subject: ' '
+                },
+                interfaceConfigOverwrite: { 
+                    TOOLBAR_BUTTONS: [], 
+                    SHOW_JITSI_WATERMARK: false,
+                    SHOW_WATERMARK_FOR_GUESTS: false,
+                    SHOW_BRAND_WATERMARK: false,
+                    SHOW_POWERED_BY: false,
+                    HIDE_INVITE_MORE_HEADER: true,
+                    RECENT_LIST_ENABLED: false,
+                    DISABLE_JOIN_LEAVE_NOTIFICATIONS: true,
+                    DEFAULT_LOGO_URL: '',
+                    DEFAULT_WELCOME_PAGE_LOGO_URL: '',
+                    HIDE_DEEP_LINKING_LOGO: true,
+                    DISPLAY_WELCOME_FOOTER: false,
+                    JITSI_WATERMARK_LINK: '',
+                    BRAND_WATERMARK_LINK: ''
+                }
+            };
+
+            const gen = jitsiGen;
+            try {
+                if (typeof JitsiMeetExternalAPI === 'undefined') throw new Error('the Jitsi API script did not load');
+                jitsiApi = new JitsiMeetExternalAPI(domain, options);
+                registerJitsiEvents(jitsiApi, gen);
+            } catch (e) {
+                console.error('Jitsi start failed', e);
+                disposeJitsi();
+                flowEmit('jitsiFail', (e && e.message) || 'could not start the Jitsi meeting');
+                return;
+            }
+            // 7.9: stop the attempt when the room is not joined within 30 s
+            jitsiLoginTimer = setTimeout(() => {
+                jitsiLoginTimer = null;
+                if (gen !== jitsiGen) return;
+                disposeJitsi();
+                flowEmit('timeout', 'no join within ' + (JITSI_LOGIN_TIMEOUT_MS / 1000) + ' s');
+            }, JITSI_LOGIN_TIMEOUT_MS);
+        }
+
+        // Jitsi-only retry (7.8): never goes back to the Web_Login step.
+        function retryJitsiLogin() {
+            if (!currentRoomCode) return;
+            if (flowEmit('retryJitsi', 'user retry')) startJitsi();
+        }
+
+        // Called at the end of updateRoomCode, once the room code is known.
+        function bootFlowForRoom(code) {
+            if (flowState === 'APP_START') flowEmit('validSession', window.AndroidBridge ? 'native sign-in' : 'existing web session');
+            const roomName = ('vrclassroom_' + code).toLowerCase();
+            if (jitsiApi && jitsiRoomName === roomName && ['JITSI_LOGIN', 'ROOM_JOINED', 'MODERATOR_CONFIRMED'].indexOf(flowState) !== -1) return;   // already running: do not rejoin
+
+            // 7.11 / 7.12: resume the step that was active before a reload; a completed login is not repeated.
+            const saved = readSavedFlowState(code);
+            // Only a start that came from an existing session (not a fresh sign-in) resumes saved state.
+            const lastEvent = flowLog.length ? flowLog[flowLog.length - 1].event : null;
+            if (flowState === 'JITSI_LOGIN' && lastEvent === 'validSession' && !jitsiApi && saved) {
+                if (saved === 'JITSI_FAILED' || saved === 'JITSI_TIMEOUT' || saved === 'NO_MODERATOR') {
+                    const from = flowState;
+                    flowState = saved;
+                    flowReason = 'the previous attempt did not complete';
+                    flowLog.push({ at: Date.now(), from: from, event: 'restore', to: saved, outcome: 'resumed after reload' });
+                    console.log('[TEACHER_FLOW] ' + new Date().toISOString() + ' restored ' + saved + ' after reload');
+                    renderFlow();
+                    return;
+                }
+            }
+            if (flowState === 'JITSI_LOGIN') {
+                saveFlowState();
+                renderFlow();
+                startJitsi();
+            }
+        }
 
         // --- STARTUP LOGIC ---
         
@@ -866,12 +1168,43 @@ function rosterRowModel(p) {
         window.onload = function() {
             const params = new URLSearchParams(window.location.search);
             const urlCode = params.get('code');
-            if (urlCode) {
-                document.getElementById('setup-overlay').style.display = 'none';
-                updateRoomCode(urlCode);
-            } else if (!window.AndroidBridge) {
-                document.getElementById('setup-overlay').style.display = 'flex';
+            const overlay = document.getElementById('setup-overlay');
+
+            // 7.11: backgrounding and returning are not transitions; the state is left as it was.
+            document.addEventListener('visibilitychange', () => flowEmit(document.hidden ? 'background' : 'foreground'));
+            renderFlow();
+
+            if (window.AndroidBridge) {
+                // Native Firebase sign-in already ran, so the Web_Login step is complete (7.12)
+                flowEmit('validSession', 'native sign-in');
+                if (urlCode) {
+                    overlay.style.display = 'none';
+                    updateRoomCode(urlCode);
+                }
+                return;
             }
+
+            if (urlCode) document.getElementById('room-input').value = urlCode;
+            overlay.style.display = 'flex';
+            let authHandled = false;
+            auth.onAuthStateChanged((user) => {
+                if (authHandled) return;
+                authHandled = true;
+                if (isValidWebSession(user)) {
+                    // 7.12: valid Web_Login session, so the Web_Login step is skipped
+                    flowEmit('validSession', 'existing web session');
+                    if (urlCode) {
+                        overlay.style.display = 'none';
+                        updateRoomCode(urlCode);
+                    } else {
+                        // Only the room code is still needed
+                        document.getElementById('teacher-email').style.display = 'none';
+                        document.getElementById('teacher-pass').style.display = 'none';
+                    }
+                } else {
+                    flowEmit('noSession', 'no valid web session');
+                }
+            });
         };
 
         const TRUSTED_DOMAINS = ['gmail.com', 'outlook.com', 'hotmail.com', 'yahoo.com', 'icloud.com', 'live.com', 'msn.com'];
@@ -901,14 +1234,48 @@ function rosterRowModel(p) {
             const pass = document.getElementById('teacher-pass').value.trim();
             const code = document.getElementById('room-input').value.trim();
             const btn = document.getElementById('login-btn');
+            // A valid web session needs no credentials again (7.12)
+            const reuseSession = isValidWebSession(auth.currentUser) && !email && !pass;
             
-            if (code.length < 4 || !email || !pass) {
+            if (code.length < 4 || (!reuseSession && (!email || !pass))) {
                 document.getElementById('login-error').innerText = "Please fill in all fields.";
                 return;
             }
 
-            if (!isValidEmail(email)) {
+            if (!reuseSession && !isValidEmail(email)) {
                 document.getElementById('login-error').innerText = "Please enter a valid email address (e.g. name@domain.com)";
+                return;
+            }
+
+            // 7.7: a failed Web_Login is retried from this same screen without restarting
+            if (flowState === 'WEB_LOGIN_FAILED') flowEmit('retryWeb', 'user retry');
+
+            // Shows the failure reason and records webFail; the form stays available for another attempt
+            const webFail = (message) => {
+                btn.innerText = "Login & Launch Dashboard";
+                document.getElementById('login-error').innerText = message;
+                flowEmit('webFail', message);
+            };
+            const checkSessionAndLaunch = () => {
+                db.ref('sessions/' + code).once('value').then(snapshot => {
+                    if (snapshot.exists() && snapshot.val().status === 'active') {
+                        document.getElementById('setup-overlay').style.display = 'none';
+                        document.getElementById('login-error').innerText = '';
+                        showToast("Login Successful! Welcome to your Virtual Classroom.", "success");
+                        flowEmit('webOk', 'web login ok');   // 7.3: Jitsi_Login starts in the same tick, from updateRoomCode
+                        updateRoomCode(code);
+                    } else {
+                        webFail("Invalid Room Code or Session is not active.");
+                        showToast("Invalid Room Code", "error");
+                    }
+                }).catch(err => {
+                    webFail("Database Error: " + err.message);
+                });
+            };
+
+            if (reuseSession) {
+                btn.innerText = "Launching...";
+                checkSessionAndLaunch();
                 return;
             }
 
@@ -916,30 +1283,15 @@ function rosterRowModel(p) {
             auth.signInWithEmailAndPassword(email, pass)
                 .then((userCredential) => {
                     if (userCredential.user && !userCredential.user.emailVerified) {
-                        btn.innerText = "Login & Launch Dashboard";
-                        document.getElementById('login-error').innerText = "Email is not verified. Please verify your email before launching the classroom.";
                         auth.signOut();
+                        webFail("Email is not verified. Please verify your email before launching the classroom.");
                         return;
                     }
-                    db.ref('sessions/' + code).once('value').then(snapshot => {
-                        if (snapshot.exists() && snapshot.val().status === 'active') {
-                            document.getElementById('setup-overlay').style.display = 'none';
-                            showToast("Login Successful! Welcome to your Virtual Classroom.", "success");
-                            updateRoomCode(code);
-                        } else {
-                            btn.innerText = "Login & Launch Dashboard";
-                            document.getElementById('login-error').innerText = "Invalid Room Code or Session is not active.";
-                            showToast("Invalid Room Code", "error");
-                        }
-                    }).catch(err => {
-                        btn.innerText = "Login & Launch Dashboard";
-                        document.getElementById('login-error').innerText = "Database Error: " + err.message;
-                    });
+                    checkSessionAndLaunch();
                 })
                 .catch((error) => {
-                    btn.innerText = "Login & Launch Dashboard";
                     const errMsg = formatFirebaseError(error);
-                    document.getElementById('login-error').innerText = errMsg;
+                    webFail(errMsg);
                     showToast(errMsg, 'error');
                 });
         }
@@ -1012,61 +1364,8 @@ function rosterRowModel(p) {
                 });
             }
 
-            // 3. Launch Jitsi Virtual Screen
-            // Standard lowercase room name matching Android app and student VR
-            const roomName = ('vrclassroom_' + code).toLowerCase();
-            
-            const params = new URLSearchParams(window.location.search);
-            const teacherEmail = params.get('email') || "teacher@vrclassroom.com";
-            let teacherName = "Teacher";
-            if (teacherEmail.includes('@')) {
-                teacherName = teacherEmail.split('@')[0].split('.').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-            }
-
-            const options = {
-                roomName: roomName,
-                width: '100%',
-                height: '100%',
-                parentNode: document.querySelector('#meet-container'),
-                userInfo: { displayName: teacherName, email: teacherEmail },
-                configOverwrite: { 
-                    startWithAudioMuted: false, 
-                    startWithVideoMuted: false,
-                    prejoinConfig: { enabled: false },
-                    p2p: { enabled: false },
-                    openBridgeChannel: true,
-                    disableDeepLinking: true,
-                    toolbarButtons: [], 
-                    mainToolbarButtons: [],
-                    disableInviteFunctions: true,
-                    hideConferenceSubject: true,
-                    hideConferenceTimer: true,
-                    hideParticipantsStats: true,
-                    chromeExtensionBanner: null,
-                    brandingRoomAlias: null,
-                    disableThirdPartyRequests: true,
-                    subject: ' '
-                },
-                interfaceConfigOverwrite: { 
-                    TOOLBAR_BUTTONS: [], 
-                    SHOW_JITSI_WATERMARK: false,
-                    SHOW_WATERMARK_FOR_GUESTS: false,
-                    SHOW_BRAND_WATERMARK: false,
-                    SHOW_POWERED_BY: false,
-                    HIDE_INVITE_MORE_HEADER: true,
-                    RECENT_LIST_ENABLED: false,
-                    DISABLE_JOIN_LEAVE_NOTIFICATIONS: true,
-                    DEFAULT_LOGO_URL: '',
-                    DEFAULT_WELCOME_PAGE_LOGO_URL: '',
-                    HIDE_DEEP_LINKING_LOGO: true,
-                    DISPLAY_WELCOME_FOOTER: false,
-                    JITSI_WATERMARK_LINK: '',
-                    BRAND_WATERMARK_LINK: ''
-                }
-            };
-            
-            if (jitsiApi) jitsiApi.dispose();
-            jitsiApi = new JitsiMeetExternalAPI(domain, options);
+            // 3. Launch the Jitsi Virtual Screen through the teacher flow (login, 30 s timeout, moderator check)
+            bootFlowForRoom(code);
         }
 
         // --- ANDROID DATA INJECTION ---
@@ -1287,6 +1586,7 @@ function rosterRowModel(p) {
 
         let isMutedAll = false;
         function muteAll() {
+            if (!requireModerator()) return;
             isMutedAll = !isMutedAll;
             const btn = document.getElementById('btn-mute-all');
             if (isMutedAll) {
@@ -1309,7 +1609,11 @@ function rosterRowModel(p) {
 
         // isCurrentlyMuted is the Teacher_Mute_Lock state of the student (mutedByTeacher)
         function toggleStudentMute(studentId, isCurrentlyMuted) {
+            if (!requireModerator()) return;
             const newState = !isCurrentlyMuted;
+            // Jitsi can mute a remote participant but cannot unmute one, so only the mute direction calls it (7.5)
+            const jid = participantJitsiId(studentId);
+            if (newState && jid && jitsiApi) jitsiApi.executeCommand('muteRemoteParticipant', jid);
             if (window.AndroidBridge) {
                 if (newState) window.AndroidBridge.muteStudent(studentId);
                 else window.AndroidBridge.unmuteStudent(studentId);
@@ -1318,9 +1622,29 @@ function rosterRowModel(p) {
             }
         }
         
+        // The Jitsi participant id a student published (participants/{uid}/jitsiId), or null when unknown
+        function participantJitsiId(uid) {
+            const p = latestParticipants[uid];
+            if (p && typeof p.jitsiId === 'string' && p.jitsiId !== '') return p.jitsiId;
+            const s = currentStudentsArray.find(x => x.id === uid);
+            return s && typeof s.jitsiId === 'string' && s.jitsiId !== '' ? s.jitsiId : null;
+        }
+
+        // Participants map for buildEndClassPlan: the Firebase map on the web, the native payload otherwise
+        function participantsForPlan() {
+            if (Object.keys(latestParticipants).length > 0) return latestParticipants;
+            const m = {};
+            currentStudentsArray.forEach(s => { m[s.id] = { jitsiId: s.jitsiId }; });
+            return m;
+        }
+
         function kickStudent(studentId) {
+            if (!requireModerator()) return;
             if (confirm("Are you sure you want to kick this student?")) {
                 closeStudentModal();
+                // Without a jitsiId the Firebase flag below still applies and the Jitsi call is skipped
+                const jid = participantJitsiId(studentId);
+                if (jid && jitsiApi) jitsiApi.executeCommand('kickParticipant', jid);
                 if (window.AndroidBridge) window.AndroidBridge.kickStudent(studentId);
                 else if (currentRoomCode) db.ref('sessions/' + currentRoomCode + '/participants/' + studentId + '/kicked').set(true);
             }
@@ -1341,9 +1665,11 @@ function rosterRowModel(p) {
                 ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>'
                 : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>';
             
+            // 7.10: mute and kick are disabled unless moderator rights are confirmed
+            const modOff = actionsEnabled(flowState) ? '' : ' disabled title="' + (flowState === 'NO_MODERATOR' ? 'Moderator rights not granted' : 'Waiting for moderator rights') + '"';
             const actionsGrid = document.getElementById('modal-actions');
             actionsGrid.innerHTML = `
-                <button class="modal-action-btn color-blue" onclick="toggleStudentMute('${student.id}', ${isMuted}); closeStudentModal();">
+                <button class="modal-action-btn color-blue"${modOff} onclick="toggleStudentMute('${student.id}', ${isMuted}); closeStudentModal();">
                     ${muteIcon}
                     <span>${isMuted ? 'Unmute' : 'Mute'}</span>
                 </button>${lowerHandBtn}
@@ -1351,7 +1677,7 @@ function rosterRowModel(p) {
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
                     <span>Message</span>
                 </button>
-                <button class="modal-action-btn color-red" onclick="kickStudent('${student.id}')">
+                <button class="modal-action-btn color-red"${modOff} onclick="kickStudent('${student.id}')">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                     <span>Remove</span>
                 </button>
@@ -1476,31 +1802,49 @@ function rosterRowModel(p) {
         }
 
         function endClass() {
+            if (!requireModerator()) return;
             if (confirm("Are you sure you want to end the session for everyone?")) {
+                const roomCode = currentRoomCode;
+                const plan = buildEndClassPlan(roomCode, participantsForPlan(), Date.now());   // 7.6: status 'closed' is the stored "ended" value
+                flowEmit('endClass', 'teacher ended the class');
+
+                // Remove everyone from the Jitsi room first, then hang up after the kick requests have been sent
+                if (jitsiApi) plan.kickJitsiIds.forEach(id => jitsiApi.executeCommand('kickParticipant', id));
+
+                let writeDone;
                 if (window.AndroidBridge) {
                     window.AndroidBridge.endClass();
-                } else if (currentRoomCode) {
-                    db.ref('sessions/' + currentRoomCode).once('value').then(snap => {
-                        const sData = snap.val();
-                        const updates = {};
-                        updates['sessions/' + currentRoomCode + '/status'] = 'closed';
-                        updates['sessions/' + currentRoomCode + '/closedAt'] = Date.now();
-                        updates['sessions/' + currentRoomCode + '/screenShare'] = null; // cleanup screen share state
-                        if (sData && sData.classId) {
-                            updates['classes/' + sData.classId + '/status'] = 'idle';
-                            updates['classes/' + sData.classId + '/activeSessionCode'] = null;
-                        }
-                        db.ref().update(updates);
-                    });
+                    writeDone = Promise.resolve();
+                } else if (roomCode) {
+                    // One multi-path update: the plan plus the existing cleanup of screen share and the class record
+                    writeDone = db.ref('sessions/' + roomCode).once('value')
+                        .then(snap => snap.val())
+                        .catch(() => null)
+                        .then(sData => {
+                            const updates = Object.assign({}, plan.updates);
+                            updates['sessions/' + roomCode + '/screenShare'] = null; // cleanup screen share state
+                            if (sData && sData.classId) {
+                                updates['classes/' + sData.classId + '/status'] = 'idle';
+                                updates['classes/' + sData.classId + '/activeSessionCode'] = null;
+                            }
+                            return db.ref().update(updates);
+                        })
+                        .catch(e => console.error('End class write failed', e));
+                } else {
+                    writeDone = Promise.resolve();
                 }
-                
-                if (jitsiApi) jitsiApi.dispose();
-                document.getElementById('vr-background').style.display = 'none';
-                document.body.innerHTML = '<div style="display:flex; height:100vh; justify-content:center; align-items:center; color:white; font-size:24px;">Class Ended Successfully. Redirecting...</div>';
-                
-                setTimeout(() => {
-                    window.location.href = 'index.html';
-                }, 2000);
+
+                writeDone.then(() => new Promise(resolve => setTimeout(resolve, 600))).then(() => {
+                    if (jitsiApi) { try { jitsiApi.executeCommand('hangup'); } catch (e) { /* already closed */ } }
+                    setTimeout(() => {
+                        disposeJitsi();
+                        document.getElementById('vr-background').style.display = 'none';
+                        document.body.innerHTML = '<div style="display:flex; height:100vh; justify-content:center; align-items:center; color:white; font-size:24px;">Class Ended Successfully. Redirecting...</div>';
+                        setTimeout(() => {
+                            window.location.href = 'index.html';
+                        }, 2000);
+                    }, 400);
+                });
             }
         }
 

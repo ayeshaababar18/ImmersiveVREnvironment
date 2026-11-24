@@ -163,6 +163,7 @@ public class StudentSessionActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         markStudentLeft();
+        detachModerationListeners();
         super.onDestroy();
         android.media.AudioManager audioManager = (android.media.AudioManager) getSystemService(android.content.Context.AUDIO_SERVICE);
         if (audioManager != null) {
@@ -474,6 +475,21 @@ public class StudentSessionActivity extends AppCompatActivity {
             }
         };
         ref.addValueEventListener(participantListener);
+    }
+
+    private void detachModerationListeners() {
+        listenerRetryHandler.removeCallbacks(participantRetryRunnable);
+        FirebaseUser user = mAuth != null ? mAuth.getCurrentUser() : null;
+        if (user == null || roomCode == null) return;
+        if (sessionListener != null) {
+            mDatabase.child("sessions").child(roomCode).removeEventListener(sessionListener);
+            sessionListener = null;
+        }
+        if (participantListener != null) {
+            mDatabase.child("sessions").child(roomCode).child("participants").child(user.getUid())
+                    .removeEventListener(participantListener);
+            participantListener = null;
+        }
     }
 
     /** True when an unmute must be refused: the lock is on, or it is not known yet (same rule as micReducer). */

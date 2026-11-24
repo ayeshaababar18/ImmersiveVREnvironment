@@ -45,6 +45,11 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795518314486
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519013711
       }
     ],
     "2.1 Add database indexes": [
@@ -91,6 +96,11 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795518314567
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519013791
       }
     ],
     "2.4 Implement the Java enrollment twin and the Android enroll dialog": [
@@ -182,6 +192,11 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795518314615
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519013661
       }
     ],
     "5.1 Implement the student blocks in `vr_classroom.html`": [
@@ -228,6 +243,11 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795518314835
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519013915
       }
     ],
     "5.4 Preserve the lock and reset presence fields on join": [
@@ -285,6 +305,11 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795518315247
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519014342
       }
     ],
     "8.2 Apply the `teacher-flow` block to the Android teacher page": [
@@ -396,6 +421,13 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795516809252
+      }
+    ],
+    "1. Test and parity infrastructure": [
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795519013827
       }
     ]
   }
