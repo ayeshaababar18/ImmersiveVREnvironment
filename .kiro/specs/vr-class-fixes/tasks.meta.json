@@ -147,6 +147,11 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795519889513
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795520501708
       }
     ],
     "3. Checkpoint - Ensure all tests pass": [
@@ -154,6 +159,16 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795516808137
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795521794013
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795522069375
       }
     ],
     "4.1 Implement the `mute-writes` and `roster` blocks in `classroom.html`": [
@@ -280,6 +295,16 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795516808512
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795520511329
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795520737163
       }
     ],
     "6. Checkpoint - Ensure all tests pass": [
@@ -287,6 +312,11 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795516808548
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795522070389
       }
     ],
     "7.1 Implement the controller block in `vr_classroom.html`": [
@@ -367,6 +397,11 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795519890068
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795520501106
       }
     ],
     "8.3 Implement the Android teacher-session lifecycle and logging": [
@@ -396,6 +431,11 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795519890682
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795520501411
       }
     ],
     "9.1 Implement the `join-code` block in `vr_classroom.html` and create the vectors": [
@@ -420,6 +460,16 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795516808899
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795520512016
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795520737427
       }
     ],
     "9.3 Update layouts and strings for the join code fields": [
@@ -461,6 +511,16 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795516809036
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795520747066
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795520886831
       }
     ],
     "9.6 Validate the room code extra in the student session": [
@@ -468,6 +528,16 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795516809082
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795520512668
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795520738145
       }
     ],
     "9.16 Update `JoinSessionActivityTest` (TC24, TC25, TC26) for alphanumeric codes": [
@@ -475,6 +545,16 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795516809131
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795520895853
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795521321887
       }
     ],
     "9.17 Update `TeacherDashboardActivityTest` (TC21) for both code forms": [
@@ -499,6 +579,16 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795516809208
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795521328527
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795521775502
       }
     ],
     "11. Final checkpoint - Ensure all tests pass": [
@@ -506,6 +596,11 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795516809252
+      },
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795522071067
       }
     ],
     "1. Test and parity infrastructure": [
@@ -527,6 +622,41 @@
         "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
         "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
         "timestamp": 1795519760168
+      }
+    ],
+    "8. Reliable teacher flow with moderator rights (Requirement 7)": [
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795520501477
+      }
+    ],
+    "2. Enrollment by email or student ID (Requirement 1)": [
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795520501757
+      }
+    ],
+    "5. Student mute lock, raise hand and VR presence (Requirements 4.3 to 4.12, 5.1 to 5.3, 5.6 to 5.8, 6.1 to 6.5)": [
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795520737224
+      }
+    ],
+    "9. Alphanumeric join code entry (Requirement 9)": [
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795521321967
+      }
+    ],
+    "10. Consistency across copies (Requirement 8)": [
+      {
+        "executionId": "805aa432-b42e-4617-b9d9-90ac9704c02b",
+        "chatSessionId": "sess_e05ef866-0caa-445e-9124-2c5db5133d05",
+        "timestamp": 1795521775613
       }
     ]
   }

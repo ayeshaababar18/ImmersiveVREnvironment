@@ -51,7 +51,7 @@ Conventions used by every task:
     - Print a readable report and exit non-zero on any failure
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 9.17_
 
-- [ ] 2. Enrollment by email or student ID (Requirement 1)
+- [x] 2. Enrollment by email or student ID (Requirement 1)
   - [x] 2.1 Add database indexes
     - In `Teacher-Student-Android-App/database.rules.json` set `users/.indexOn` to `["email", "universityIdKey", "universityId"]`
     - Change no other rule
@@ -110,7 +110,7 @@ Conventions used by every task:
     - **Property 5: A stored student ID can be found again**
     - **Validates: Requirements 1.10**
 
-  - [-] 2.12 Implement the join gate
+  - [x] 2.12 Implement the join gate
     - Create `JAVA/EnrollmentGate.java` with a pure `canJoin(String classId, Set<String> enrolledUids, String uid)` (true when `classId` is null or empty, otherwise true only if the uid is enrolled) and `check(classId, uid, callback)` that reads `classes/{classId}/enrolledStudents/{uid}`
     - Use it in `JAVA/StudentHomeActivity.java` (`verifyRoomAndJoin`) and call it in `JAVA/JoinSessionActivity.java` before any participant write; on denial write nothing and show `error_class_access_denied`, set to `You are not enrolled in this class` in `RES/values/strings.xml`
     - In `StudentHomeActivity.loadStudentProfile` backfill `universityIdKey` (lowercase of `universityId`) when `universityId` is present and the key is missing
@@ -121,7 +121,7 @@ Conventions used by every task:
     - **Property 6: The join gate matches the enrollment table**
     - **Validates: Requirements 1.11, 1.12**
 
-- [~] 3. Checkpoint - Ensure all tests pass
+- [x] 3. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [x] 4. Teacher-side mute writes, roster status and raise-hand display (Requirements 4.1, 4.2, 4.7, 4.8, 4.13, 5.4 to 5.9, 6.6 to 6.10)
@@ -182,7 +182,7 @@ Conventions used by every task:
     - **Property 27: Mute all skips students who left, unmute all clears every node**
     - **Validates: Requirements 4.2, 4.8**
 
-- [ ] 5. Student mute lock, raise hand and VR presence (Requirements 4.3 to 4.12, 5.1 to 5.3, 5.6 to 5.8, 6.1 to 6.5)
+- [x] 5. Student mute lock, raise hand and VR presence (Requirements 4.3 to 4.12, 5.1 to 5.3, 5.6 to 5.8, 6.1 to 6.5)
   - [x] 5.1 Implement the student blocks in `vr_classroom.html`
     - In `ASSETS/vr_classroom.html` add the blocks `mic-lock` (`micReducer`, `micToggleNotice`, `micViewModel`), `join-data` (`buildJoinData`), `hand-state` (`toggleHandPlan(handRaised)` returning the next state and the write payload, and `buildLeaveUpdates(room, uid, nowMs)` setting `raisedHand` false, `raisedHandAt` null, `inVR` false), and `vr-presence` (`vrPresenceReducer(state, event)` over join, enterVR, exitVR, leave, disconnect; `shouldSyncVR(lastWritten, now)`; and `buildInVRUpdate(roomCode, uid, inVR)` returning the single entry `sessions/{room}/participants/{uid}/inVR`)
     - `toggleMute()` becomes the only function that turns the mic on and goes through `micReducer`; `updateMuteState` and `forceMute` also go through it; initial state `{ micOn: false, locked: null }`
@@ -204,7 +204,7 @@ Conventions used by every task:
     - Add `raisedHand=false`, `raisedHandAt=null` and `inVR=false` to `markStudentLeft` and the existing `onDisconnect` update (the same fields as `MuteLock.leaveUpdates`)
     - _Requirements: 4.3, 4.5, 4.6, 4.9, 4.12, 5.1, 5.2, 5.6, 5.7, 5.8, 6.1, 6.2, 6.3, 6.4, 8.4_
 
-  - [~] 5.4 Preserve the lock and reset presence fields on join
+  - [x] 5.4 Preserve the lock and reset presence fields on join
     - In `JAVA/StudentHomeActivity.java` (`autoJoinAsParticipant`): `get()` the participant node first, build the join data with `MuteLock.initialFor` (stop hard-coding `mutedByTeacher=false`), set `raisedHand=false`, `raisedHandAt=null`, `inVR=false`, and make the raise-hand button write `raisedHand` and `raisedHandAt` together
     - In `JAVA/JoinSessionActivity.java` merge the existing participant node and the session `isMuted` flag the same way instead of replacing the node with `setValue`
     - _Requirements: 4.10, 5.1, 5.2, 6.5, 8.4_
@@ -247,7 +247,7 @@ Conventions used by every task:
     - File: `JSTEST/examples-mute-lock.test.js` with a fake clock: a lock event turns the mic off within 2 s (4.3), a refused toggle shows `Muted by teacher` for 3000 ms (4.11), `Checking mute status…` while the lock is unknown, the lock is kept through a fake-database error followed by a value (4.12)
     - _Requirements: 4.3, 4.11, 4.12_
 
-- [~] 6. Checkpoint - Ensure all tests pass
+- [x] 6. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [x] 7. Controller input and button mapping (Requirements 2 and 3)
@@ -303,7 +303,7 @@ Conventions used by every task:
     - File: `JSTEST/examples-controller.test.js`: connect and disconnect notice lasts 3000 ms with a fake clock (2.4); a simulated one-second run of `pollGamepad` makes at least 30 polls (2.5); the `laser-controls`, `leftHand`, `rightHand` entities and `setupControllerListeners` text equal their `git HEAD` text (3.9)
     - _Requirements: 2.4, 2.5, 3.9_
 
-- [ ] 8. Reliable teacher flow with moderator rights (Requirement 7)
+- [x] 8. Reliable teacher flow with moderator rights (Requirement 7)
   - [x] 8.1 Implement the `teacher-flow` block in `classroom.html`
     - In `WEB/classroom.html` add the `teacher-flow` block: `FLOW_TRANSITIONS`, `flowStep`, `actionsEnabled`, and `buildEndClassPlan(roomCode, participants, nowMs)` returning `{ kickJitsiIds, updates }`. `kickJitsiIds` lists, sorted by uid, the non-empty `jitsiId` of every participant, each once. `updates` sets `sessions/{room}/status` to `closed` and `sessions/{room}/closedAt` to `nowMs`. `ended` in Requirement 7.6 is implemented as the stored status `closed`; do not write `ended` anywhere
     - Wire the flow: `webOk` starts Jitsi in the same tick; register `videoConferenceJoined`, `participantRoleChanged` and the failure events before the join completes (check names and payloads against the `external_api.js` version in use); 30 s timer cleared by `joined` emits `timeout`; 5 s timer after `joined` emits `noModerator`; show the failure reason in `#login-error` and a Jitsi-only retry action; show "Moderator rights not granted" and disable mute, kick and end-class when `actionsEnabled` is false
@@ -311,7 +311,7 @@ Conventions used by every task:
     - Persist flow state per room code in `sessionStorage`, restore it on load, skip Web_Login when a valid session exists, treat background and foreground as non-transitions, and log each non-null `flowStep().log` to the console with timestamp and outcome
     - _Requirements: 7.1, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 7.12, 7.13, 8.1, 8.2_
 
-  - [-] 8.2 Apply the `teacher-flow` block to the Android teacher page
+  - [x] 8.2 Apply the `teacher-flow` block to the Android teacher page
     - In `ASSETS/teacher_dashboard.html` add the identical `teacher-flow` block and the same wiring in `initJitsiMeetScreen`; on Android `validSession` is emitted at start because `AndroidBridge` exists; persist and restore state through `AndroidBridge.saveFlowState(json)` / `getFlowState()` and log through `AndroidBridge.logFlow(json)` when the bridge exists; end class uses `buildEndClassPlan(roomCode, participants, Date.now())`, kicks every `kickJitsiIds` entry, calls `hangup`, then calls `AndroidBridge.endClass()` (which writes the `closed` status and keeps its existing `classes/{cid}/status = idle` update)
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 7.12, 7.13, 8.1, 8.2_
 
@@ -320,7 +320,7 @@ Conventions used by every task:
     - In `JAVA/TeacherSessionActivity.java` add `saveFlowState(String)` / `getFlowState()` (SharedPreferences keyed by room code) and `logFlow(String)` (`Log.i("TEACHER_FLOW", ...)`) to the bridge; add `onConsoleMessage` to the `WebChromeClient` so page logs reach logcat; keep `addJavascriptInterface` before `loadUrl`; keep `endClass()` writing the status `closed` with `closedAt`
     - _Requirements: 7.2, 7.6, 7.11, 7.13_
 
-  - [-] 8.4 Publish the Jitsi participant id from students
+  - [x] 8.4 Publish the Jitsi participant id from students
     - In `JAVA/StudentSessionActivity.java` add `setJitsiId(String)` writing `participants/{uid}/jitsiId`; in `ASSETS/vr_classroom.html` call `AndroidBridge.setJitsiId(jitsiRoom.myUserId())` on `CONFERENCE_JOINED`; in `WEB/student.html` write `jitsiId` directly with the same value
     - _Requirements: 7.5, 7.6_
 
@@ -342,14 +342,14 @@ Conventions used by every task:
     - File: `JTEST/TeacherSessionActivityLoadTest.java`: `addJavascriptInterface` is called before `loadUrl`
     - _Requirements: 7.2_
 
-- [ ] 9. Alphanumeric join code entry (Requirement 9)
+- [x] 9. Alphanumeric join code entry (Requirement 9)
   - [x] 9.1 Implement the `join-code` block in `vr_classroom.html` and create the vectors
     - In `ASSETS/vr_classroom.html` add the `join-code` block exactly as in the design: `JOIN_CODE_LENGTH`, `JOIN_CODE_MESSAGES` (`empty`: `Please enter the room code`, `chars`: `Room code can only contain letters and digits`, `length`: `Room code must be exactly 6 characters`), `trimJoinCode` (removes only U+0009 to U+000D and U+0020), `asciiUpper` (maps `a-z` by subtracting 32, no locale call), `canonicalizeJoinCode`, `validateJoinCode` (order: empty, chars tested before case folding, length), `jitsiRoomName`, and `routeJoinCode`
     - `updateRoomCode(code)` applies `canonicalizeJoinCode(code)` first, and `_jitsiRoomName = jitsiRoomName(code)` replaces the inline `('vrclassroom_' + code).toLowerCase()` expression. This page does not call `routeJoinCode` because the native layer already validated the code
     - Create `JSTEST/vectors/join-code.json` and its copy under `Teacher-Student-Android-App/app/src/test/resources/vectors/` with pinned inputs, outputs and the exact message strings, including at least: `K7Q2ZP`, `k7q2zp`, ` k7Q2zP ` and `\t123456\n` (ok, canonical `K7Q2ZP` / `123456`); empty and whitespace-only strings (`empty`); `K7Q2Z`, `K7Q2ZPA`, `1234567` (`length`); `K7-2ZP`, `K7 2ZP`, `../abc`, `ßßßßßß`, `KıQ2ZP`, `ＫＫＫＫＫＫ` (full-width) and `\u00A0K7Q2ZP` (`chars`); and the `jitsiRoomName` output for the ok cases
     - _Requirements: 9.2, 9.5, 9.6, 9.8, 9.9, 9.10, 9.11, 9.17, 8.1, 8.2_
 
-  - [~] 9.2 Apply the `join-code` block to the web student page
+  - [x] 9.2 Apply the `join-code` block to the web student page
     - In `WEB/student.html` add the identical `join-code` block (copy the text from `ASSETS/vr_classroom.html`) before `updateRoomCode`, and the page-specific functions outside the block: `readRoomParam()` (the `room` query parameter, otherwise the hash after `decodeURIComponent`, falling back to the raw hash when decoding throws) and `showJoinCodeError(result)` (sets `textContent` of the new element `#join-code-error` to `result.message` and shows it, and resets `#room-code` to `Room ID: -`; never use `innerHTML`)
     - Add the element `<div id="join-code-error">` next to `#room-code`, hidden by default
     - Change the `load` handler from `if (roomFromUrl) { updateRoomCode(roomFromUrl); }` to `var raw = readRoomParam(); if (raw) routeJoinCode(raw, updateRoomCode, showJoinCodeError);`
@@ -368,14 +368,14 @@ Conventions used by every task:
     - Create `JAVA/JoinCodeInputFilter.java`, an `InputFilter` that changes only ASCII `a-z` to `A-Z` (no locale call), keeps every other character, and returns `null` when nothing changes. Do not use `InputFilter.AllCaps`
     - _Requirements: 9.2, 9.3, 9.4, 9.5, 9.6, 9.8, 9.9, 9.10, 9.11, 9.17_
 
-  - [~] 9.5 Use the validator in the two Android join screens
+  - [x] 9.5 Use the validator in the two Android join screens
     - In `JAVA/JoinSessionActivity.java` and `JAVA/StudentHomeActivity.java`, in `onCreate` install `etRoomCode.setFilters(new InputFilter[] { new JoinCodeInputFilter(), new InputFilter.LengthFilter(6) })`
     - Replace the `trim()` and `length() != 6` test in `attemptJoin()` and `verifyRoomCode()` with `JoinCodeValidator.validate(...)`. On failure show `getString(JoinCodeValidator.messageResId(r.reason))` with the screen's existing mechanism (`etRoomCode.setError` in `JoinSessionActivity`, `tilRoomCode.setError` in `StudentHomeActivity`) and a toast, call `etRoomCode.requestFocus()`, leave the field text unchanged, and return before any `mDatabase` call
     - On success use only `r.code` for the `sessions/{code}` lookup (keep the "Room code not found" message), `currentRoomCode` and the "different room" comparison, `rememberSession` (`last_room_code`), `autoJoinAsParticipant`, the `participants`, `participantHistory` and `attendance/{code}/{uid}` writes and their `onDisconnect` updates, the `roomCode` intent extra, and the room code sent to the `issueAgoraToken` Cloud Function. A value restored from `last_room_code` goes through `etRoomCode.setText` and `verifyRoomCode`, so it is validated again
     - Keep the existing enrollment gate (2.12) and the lock-preserving join (5.4) intact
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.9, 9.10, 9.11, 9.12, 9.13, 9.17_
 
-  - [~] 9.6 Validate the room code extra in the student session
+  - [x] 9.6 Validate the room code extra in the student session
     - In `JAVA/StudentSessionActivity.java` `onCreate`, run `JoinCodeValidator.validate(getIntent().getStringExtra("roomCode"))`. On failure show a toast with the validation message and call `finish()` before any database or JavaScript call. On success store `r.code`, so the string passed to `evaluateJavascript("updateRoomCode('" + roomCode + "');")` contains only `A-Z0-9`
     - _Requirements: 9.7, 9.9, 9.10, 9.11_
 
@@ -421,7 +421,7 @@ Conventions used by every task:
     - File: `JTEST/JoinCodeEntryTest.java`: inflate `activity_join_session.xml` and `activity_student_home.xml` and assert the `etRoomCode` input type class is text and not number, `maxLength` is 6 and `textAllCaps` is true (9.1, 9.4); the hint, helper and error strings contain no "6-digit" and the helper reads `6-character room code (letters and digits)` (9.16); with the filter chain installed `setText("k7q2zp")` gives `K7Q2ZP`, every `A-Za-z0-9` character is kept, and under `Locale("tr")` `i` becomes `I` (9.2, 9.3); with a mocked database, entering ` k7q2zp ` and submitting uses `K7Q2ZP` in every recorded path (`sessions`, `participants`, `participantHistory`, `attendance`), the `roomCode` extra, `last_room_code` and the Cloud Function argument (9.7); after an invalid submit the text is unchanged, `hasFocus()` is true and the database mock has no calls (9.12); a missing `sessions/K7Q2ZP` node gives `Room code not found` (9.13); an extra of `K7Q2'ZP` finishes `StudentSessionActivity` without calling `evaluateJavascript`; stored numeric (`123456`) and alphanumeric `last_room_code` values both restore and verify
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.7, 9.12, 9.13, 9.16_
 
-  - [~] 9.16 Update `JoinSessionActivityTest` (TC24, TC25, TC26) for alphanumeric codes
+  - [x] 9.16 Update `JoinSessionActivityTest` (TC24, TC25, TC26) for alphanumeric codes
     - File: `JTEST/JoinSessionActivityTest.java`. This task is required because tc26c would otherwise fail: the 6-character length filter now cuts `"  123456  "` to `"  1234"`
     - TC24: in `tc24_enterValidActiveCode_shouldPassValidation` keep `123456` and add `K7Q2ZP` and `k7q2zp` cases that leave `etRoomCode.getError()` null; in `tc24b_verifyStudentHomeRoomCodeValidation` add a `K7Q2ZP` case that leaves `tilRoomCode.getError()` null; update the comments that say "6-digit" to "6-character"
     - TC25: `tc25b` (`123`) asserts the error text equals `getString(R.string.error_room_code_length)`; `tc25c` (empty) asserts `error_room_code_empty`; `tc25d` (`999` in `StudentHomeActivity`) asserts the `tilRoomCode` error equals the length message; add a case with `K7-2ZP` asserting `error_room_code_chars`; update the "< 6 digits" comments
@@ -433,8 +433,8 @@ Conventions used by every task:
     - File: `JTEST/TeacherDashboardActivityTest.java`. In `tc21_generateRoomCode_shouldProduceSixDigitCode` keep the numeric generator check (the Android generator is unchanged) and assert that each generated code passes `JoinCodeValidator.validate` with a canonical code equal to the generated string. Add a loop of at least 100 codes built like the web `generateRoomCode()` (6 characters from `ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`) with the same assertions. Update the header comment to "6-character room code generated and displayed"
     - _Requirements: 9.5, 9.6, 9.17_
 
-- [ ] 10. Consistency across copies (Requirement 8)
-  - [~] 10.1 Run the parity script and fix any drift
+- [x] 10. Consistency across copies (Requirement 8)
+  - [x] 10.1 Run the parity script and fix any drift
     - Run `node scripts/check-parity.js`; fix every block mismatch (including `join-code` between `ASSETS/vr_classroom.html` and `WEB/student.html`), missing id or `onclick` name, missing path template, and vector-copy mismatch (all five vector files) it reports in the files named in Tasks 2 to 9
     - _Requirements: 8.1, 8.2, 8.3, 8.4_
 
@@ -443,7 +443,7 @@ Conventions used by every task:
     - **Property 26: Web and Android copies produce identical writes**
     - **Validates: Requirements 8.4**
 
-- [~] 11. Final checkpoint - Ensure all tests pass
+- [x] 11. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 12. Optional server-side backstop (not in the baseline)

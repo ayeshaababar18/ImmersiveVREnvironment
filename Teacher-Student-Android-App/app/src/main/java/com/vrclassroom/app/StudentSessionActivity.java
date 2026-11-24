@@ -110,6 +110,8 @@ public class StudentSessionActivity extends AppCompatActivity {
 
     private void markStudentLeft() {
         heartbeatHandler.removeCallbacks(heartbeatRunnable);
+        // mAuth is still null when onCreate rejected the room code and called finish().
+        if (mAuth == null) return;
         FirebaseUser user = mAuth.getCurrentUser();
         if (user != null && roomCode != null) {
             Map<String, Object> leaveUpdate = new HashMap<>();
@@ -131,14 +133,25 @@ public class StudentSessionActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        
+
+        // 9.7, 9.9 to 9.11: the intent extra is validated again here, before any database or JavaScript
+        // call. Only the canonical code (A-Z0-9) is kept, so it is safe inside the JavaScript string below.
+        JoinCodeValidator.Result codeResult =
+                JoinCodeValidator.validate(getIntent().getStringExtra("roomCode"));
+        if (!codeResult.ok) {
+            Toast.makeText(this, getString(JoinCodeValidator.messageResId(codeResult.reason)),
+                    Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        roomCode = codeResult.code;
+
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         enterImmersiveMode();
         
         mAuth = FirebaseAuth.getInstance();
         mDatabase = FirebaseDatabase.getInstance().getReference();
         
-        roomCode = getIntent().getStringExtra("roomCode");
         attachPresence();
         
         // Explicitly check and request OS-level RECORD_AUDIO permission before entering VR activity

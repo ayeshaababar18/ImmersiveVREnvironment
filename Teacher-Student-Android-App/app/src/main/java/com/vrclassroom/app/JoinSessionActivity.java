@@ -2,6 +2,7 @@ package com.vrclassroom.app;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.InputFilter;
 import android.text.TextUtils;
 import android.widget.EditText;
 import android.widget.Toast;
@@ -42,6 +43,10 @@ public class JoinSessionActivity extends AppCompatActivity {
 
         etRoomCode = findViewById(R.id.etRoomCode);
         btnJoin = findViewById(R.id.btnJoin);
+        // 9.3, 9.4: uppercase ASCII letters, at most 6 characters. setFilters replaces the filter that
+        // android:maxLength creates, so the length filter is added explicitly.
+        etRoomCode.setFilters(new InputFilter[] {
+                new JoinCodeInputFilter(), new InputFilter.LengthFilter(JoinCodeValidator.LENGTH) });
 
         mAuth = FirebaseAuth.getInstance();
         mDatabase = FirebaseDatabase.getInstance().getReference();
@@ -50,14 +55,17 @@ public class JoinSessionActivity extends AppCompatActivity {
     }
 
     private void attemptJoin() {
-        String code = etRoomCode.getText().toString().trim();
-
-        if (TextUtils.isEmpty(code) || code.length() != 6) {
-            etRoomCode.setError(getString(R.string.error_invalid_room_code));
-            Toast.makeText(this, R.string.error_invalid_room_code, Toast.LENGTH_SHORT).show();
+        // 9.5, 9.9 to 9.12: validate before any database call. On failure the typed text is kept and
+        // the field gets focus back. Only the canonical code (r.code) is used from here on.
+        JoinCodeValidator.Result r = JoinCodeValidator.validate(etRoomCode.getText().toString());
+        if (!r.ok) {
+            String message = getString(JoinCodeValidator.messageResId(r.reason));
+            etRoomCode.setError(message);
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
             etRoomCode.requestFocus();
             return;
         }
+        final String code = r.code;
 
         mDatabase.child("sessions").child(code).addListenerForSingleValueEvent(new ValueEventListener() {
             @Override
@@ -153,23 +161,36 @@ public class JoinSessionActivity extends AppCompatActivity {
                             name = "Student";
                         }
 
+                        final String joinName = name;
+                        // 4.10: read the participant node as it is now, so a rejoin keeps the lock.
+                        mDatabase.child("sessions").child(code).child("participants").child(uid).get()
+                                .addOnCompleteListener(existingTask -> {
+                        if (!existingTask.isSuccessful()) {
+                            Toast.makeText(JoinSessionActivity.this, R.string.error_join_failed, Toast.LENGTH_LONG).show();
+                            return;
+                        }
+
                         Map<String, Object> participantData = new HashMap<>();
-                        participantData.put("displayName", name);
+                        participantData.put("displayName", joinName);
                         participantData.put("avatarId", userSnapshot.child("avatarId").getValue(String.class));
-                        participantData.put("isMuted", sessionMuted != null && sessionMuted);
                         participantData.put("studentMuted", false);
-                        participantData.put("mutedByTeacher", sessionMuted != null && sessionMuted);
-                        participantData.put("raisedHand", false);
-                        participantData.put("lastSeenAt", System.currentTimeMillis());
+                        // isMuted, mutedByTeacher, raisedHand, raisedHandAt, inVR
+                        participantData.putAll(MuteLock.initialFor(existingTask.getResult(), sessionMuted));
                         participantData.put("joinedAt", System.currentTimeMillis());
                         participantData.put("status", "active");
                         participantData.put("leftAt", null);
                         participantData.put("lastSeen", com.google.firebase.database.ServerValue.TIMESTAMP);
                         participantData.put("lastSeenAt", System.currentTimeMillis());
 
+                        // Merge into the participant node instead of replacing it. The kick
+                        // marker is cleared because the join gate already honoured it.
+                        Map<String, Object> participantMerge = new HashMap<>(participantData);
+                        participantMerge.put("kicked", null);
+                        participantMerge.put("kickedAt", null);
+
                         // Keep permanent attendance even when the active participant
                         // later leaves. Both records must succeed or fail together.
-                        mDatabase.child("sessions").child(code).child("participants").child(uid).setValue(participantData)
+                        mDatabase.child("sessions").child(code).child("participants").child(uid).updateChildren(participantMerge)
                                 .addOnCompleteListener(task -> {
                                     if (task.isSuccessful()) {
                                             // Admission succeeded; persist history/attendance without blocking entry.
@@ -216,6 +237,7 @@ public class JoinSessionActivity extends AppCompatActivity {
                                     } else {
                                         Toast.makeText(JoinSessionActivity.this, R.string.error_join_failed, Toast.LENGTH_LONG).show();
                                     }
+                                });
                                 });
                     }
 

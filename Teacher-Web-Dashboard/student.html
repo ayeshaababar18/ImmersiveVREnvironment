@@ -132,6 +132,7 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
         <span id="room-code">Room: Loading...</span>
       </div>
+      <div id="join-code-error" role="alert" style="display:none;color:#f87171;font-size:12px;font-weight:600;margin:2px 0 6px;"></div>
       <div class="info-row">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
         <span id="status">CONNECTING...</span>
@@ -660,8 +661,68 @@
       let camTrk = null;
       let videoTex = null;
 
+    // <vr-class-fixes:join-code>
+    var JOIN_CODE_LENGTH = 6;
+    var JOIN_CODE_MESSAGES = Object.freeze({
+      empty:  'Please enter the room code',
+      chars:  'Room code can only contain letters and digits',
+      length: 'Room code must be exactly 6 characters'
+    });
+
+    function trimJoinCode(raw) {
+      return String(raw == null ? '' : raw).replace(/^[\t\n\v\f\r ]+|[\t\n\v\f\r ]+$/g, '');
+    }
+    function asciiUpper(s) {
+      return s.replace(/[a-z]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 32); });
+    }
+    // Trim and uppercase only. Does not validate.
+    function canonicalizeJoinCode(raw) { return asciiUpper(trimJoinCode(raw)); }
+
+    // Returns { ok: true, code: 'K7Q2ZP' }
+    //      or { ok: false, code: null, reason: 'empty' | 'chars' | 'length', message: <exact text> }
+    function validateJoinCode(raw) {
+      var t = trimJoinCode(raw);
+      var reason = t === '' ? 'empty'
+                 : !/^[A-Za-z0-9]+$/.test(t) ? 'chars'      // before case folding
+                 : t.length !== JOIN_CODE_LENGTH ? 'length'
+                 : null;
+      return reason
+        ? { ok: false, code: null, reason: reason, message: JOIN_CODE_MESSAGES[reason] }
+        : { ok: true, code: asciiUpper(t) };
+    }
+
+    // 9.8: the Jitsi room name is lowercase; the Firebase key is the canonical (uppercase) code.
+    function jitsiRoomName(canonicalCode) { return ('vrclassroom_' + canonicalCode).toLowerCase(); }
+
+    // 9.12, 9.14, 9.15: the only way a typed or URL code reaches a database or Jitsi call.
+    function routeJoinCode(raw, onValid, onInvalid) {
+      var r = validateJoinCode(raw);
+      if (r.ok) onValid(r.code); else onInvalid(r);
+      return r;
+    }
+    // </vr-class-fixes:join-code>
+
+      // 9.14, 9.15: the raw room value from the URL. The query parameter wins, otherwise the hash.
+      function readRoomParam() {
+          const q = new URLSearchParams(window.location.search).get('room');
+          if (q !== null && q !== '') return q;
+          const h = window.location.hash.replace(/^#/, '');
+          try { return decodeURIComponent(h); } catch (e) { return h; }   // "#%20k7q2zp%20" is trimmed, not rejected
+      }
+
+      // result.message is one of JOIN_CODE_MESSAGES. textContent only, never innerHTML.
+      function showJoinCodeError(result) {
+          const el = document.getElementById('join-code-error');
+          if (el) { el.textContent = result.message; el.style.display = 'block'; }
+          const rEl = document.getElementById('room-code');
+          if (rEl) rEl.innerText = "Room ID: -";
+      }
+
       function updateRoomCode(code) {
           if (!code) return;
+          const v = validateJoinCode(code);
+          if (!v.ok) { showJoinCodeError(v); return; }
+          code = v.code;
           currentRoomCode = code;
           const rEl = document.getElementById('room-code');
           if (rEl) rEl.innerText = "Room ID: " + code;
@@ -818,7 +879,7 @@
           updateStatus('CONNECTING...');
           try { JitsiMeetJS.init({ disableAudioLevels: true }); } catch(e){}
 
-          const roomName = ('vrclassroom_' + code).toLowerCase();
+          const roomName = jitsiRoomName(code);
           const cfg = window.config || {};
           const hosts = (cfg.hosts && cfg.hosts.domain) ? Object.assign({}, cfg.hosts) : {
               domain: 'meet.jit.si',
@@ -1426,11 +1487,8 @@
       // Read room code on load from URL param or evaluateJavascript
       window.addEventListener('load', () => {
           updateMicUI(); // shows the "lock not known yet" state until the first participant snapshot arrives
-          const urlParams = new URLSearchParams(window.location.search);
-          const roomFromUrl = urlParams.get('room') || window.location.hash.replace('#', '');
-          if (roomFromUrl) {
-              updateRoomCode(roomFromUrl);
-          }
+          var raw = readRoomParam();
+          if (raw) routeJoinCode(raw, updateRoomCode, showJoinCodeError);
 
           const scene = document.querySelector('a-scene');
           if (scene) {

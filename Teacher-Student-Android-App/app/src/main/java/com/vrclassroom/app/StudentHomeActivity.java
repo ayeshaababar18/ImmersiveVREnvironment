@@ -9,6 +9,7 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputFilter;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.ImageView;
@@ -153,6 +154,10 @@ public class StudentHomeActivity extends AppCompatActivity {
         mDatabase = FirebaseDatabase.getInstance().getReference();
 
         initViews();
+        // 9.3, 9.4: uppercase ASCII letters, at most 6 characters. setFilters replaces the filter that
+        // android:maxLength creates, so the length filter is added explicitly.
+        etRoomCode.setFilters(new InputFilter[] {
+                new JoinCodeInputFilter(), new InputFilter.LengthFilter(JoinCodeValidator.LENGTH) });
         setupClickListeners();
         loadWelcomeMessage();
         loadEnrolledClasses();
@@ -276,18 +281,23 @@ public class StudentHomeActivity extends AppCompatActivity {
     // =========================================================================
 
     private void verifyRoomCode() {
-        if (!NetworkUtils.isOnline(this)) {
-            Toast.makeText(this, R.string.error_offline, Toast.LENGTH_SHORT).show();
+        tilRoomCode.setError(null);
+
+        // 9.5, 9.9 to 9.12: validate before any database call. On failure the typed text is kept and
+        // the field gets focus back. Only the canonical code (r.code) is used from here on.
+        JoinCodeValidator.Result r = JoinCodeValidator.validate(
+                etRoomCode.getText() != null ? etRoomCode.getText().toString() : "");
+        if (!r.ok) {
+            String message = getString(JoinCodeValidator.messageResId(r.reason));
+            tilRoomCode.setError(message);
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+            etRoomCode.requestFocus();
             return;
         }
+        final String roomCode = r.code;
 
-        tilRoomCode.setError(null);
-        String roomCode = etRoomCode.getText() != null ? etRoomCode.getText().toString().trim() : "";
-
-        if (TextUtils.isEmpty(roomCode) || roomCode.length() != 6) {
-            tilRoomCode.setError(getString(R.string.error_invalid_room_code));
-            Toast.makeText(this, R.string.error_invalid_room_code, Toast.LENGTH_SHORT).show();
-            etRoomCode.requestFocus();
+        if (!NetworkUtils.isOnline(this)) {
+            Toast.makeText(this, R.string.error_offline, Toast.LENGTH_SHORT).show();
             return;
         }
 
@@ -455,23 +465,27 @@ public class StudentHomeActivity extends AppCompatActivity {
                     name = "Student";
                 }
 
+                final String joinName = name;
+                // 4.10: read the existing node and the session mute flag first, so a rejoin keeps the lock.
+                loadJoinLockFields(roomCode, currentUser.getUid(), new JoinLockCallback() {
+                    @Override
+                    public void onReady(@NonNull Map<String, Object> lockFields) {
                 Map<String, Object> participantData = new HashMap<>();
-                participantData.put("displayName", name);
+                participantData.put("displayName", joinName);
                 participantData.put("avatarId", userSnapshot.child("avatarId").getValue(String.class));
                 participantData.put("avatarUrl", userSnapshot.child("avatarUrl").getValue(String.class));
-                participantData.put("isMuted", false);
                 participantData.put("studentMuted", false);
-                participantData.put("mutedByTeacher", false);
-                participantData.put("raisedHand", false);
+                participantData.putAll(lockFields); // isMuted, mutedByTeacher, raisedHand, raisedHandAt, inVR
                 participantData.put("lastSeenAt", System.currentTimeMillis());
                 participantData.put("joinedAt", System.currentTimeMillis());
                 participantData.put("status", "active");
                 participantData.put("leftAt", null);
                 participantData.put("lastSeen", com.google.firebase.database.ServerValue.TIMESTAMP);
+                isHandRaised = false;
 
                 // Record the active participant and permanent attendance in one
                 // atomic write. Leaving only changes the active participant node.
-                mDatabase.child("sessions").child(roomCode).child("participants").child(currentUser.getUid()).setValue(participantData)
+                writeParticipantNode(roomCode, currentUser.getUid(), participantData)
                         .addOnCompleteListener(task -> {
                             showLoading(false);
                             if (task.isSuccessful()) {
@@ -492,11 +506,61 @@ public class StudentHomeActivity extends AppCompatActivity {
                                 Toast.makeText(StudentHomeActivity.this, R.string.error_join_failed, Toast.LENGTH_SHORT).show();
                             }
                         });
+                    }
+
+                    @Override
+                    public void onFailure() {
+                        showLoading(false);
+                        Toast.makeText(StudentHomeActivity.this, R.string.error_join_failed, Toast.LENGTH_SHORT).show();
+                    }
+                });
             }
 
             @Override
             public void onCancelled(@NonNull DatabaseError error) { }
         });
+    }
+
+    /** Receives the lock and presence fields a join must write (see MuteLock.initialFor). */
+    private interface JoinLockCallback {
+        void onReady(@NonNull Map<String, Object> lockFields);
+        void onFailure();
+    }
+
+    /**
+     * 4.10: reads the participant node and the session mute flag, then hands back the
+     * lock and presence fields. A failed read aborts the join, because writing without
+     * knowing the lock could clear it.
+     */
+    private void loadJoinLockFields(String roomCode, String uid, JoinLockCallback callback) {
+        DatabaseReference sessionRef = mDatabase.child("sessions").child(roomCode);
+        sessionRef.child("participants").child(uid).get().addOnCompleteListener(nodeTask -> {
+            if (!nodeTask.isSuccessful()) {
+                callback.onFailure();
+                return;
+            }
+            DataSnapshot existing = nodeTask.getResult();
+            sessionRef.child("isMuted").get().addOnCompleteListener(flagTask -> {
+                if (!flagTask.isSuccessful()) {
+                    callback.onFailure();
+                    return;
+                }
+                Boolean sessionMuted = flagTask.getResult().getValue(Boolean.class);
+                callback.onReady(MuteLock.initialFor(existing, sessionMuted));
+            });
+        });
+    }
+
+    /**
+     * Merges the join data into the participant node. Fields the join does not own are
+     * kept; the kick marker is cleared because the join gate already honoured it.
+     */
+    private com.google.android.gms.tasks.Task<Void> writeParticipantNode(String roomCode, String uid,
+                                                                       Map<String, Object> participantData) {
+        Map<String, Object> merge = new HashMap<>(participantData);
+        merge.put("kicked", null);
+        merge.put("kickedAt", null);
+        return mDatabase.child("sessions").child(roomCode).child("participants").child(uid).updateChildren(merge);
     }
 
     // =========================================================================
@@ -534,18 +598,26 @@ public class StudentHomeActivity extends AppCompatActivity {
                         name = "Student";
                     }
 
+                    final String joinName = name;
+                    final String joinRoomCode = currentRoomCode;
+                    // 4.10: same rule as autoJoinAsParticipant; a rejoin keeps the lock.
+                    loadJoinLockFields(joinRoomCode, currentUser.getUid(), new JoinLockCallback() {
+                        @Override
+                        public void onReady(@NonNull Map<String, Object> lockFields) {
                     Map<String, Object> participantData = new HashMap<>();
-                    participantData.put("displayName", name);
+                    participantData.put("displayName", joinName);
                     participantData.put("avatarId", userSnapshot.child("avatarId").getValue(String.class));
                     participantData.put("avatarUrl", userSnapshot.child("avatarUrl").getValue(String.class));
-                    participantData.put("isMuted", false);
                     participantData.put("studentMuted", false);
-                    participantData.put("mutedByTeacher", false);
-                    participantData.put("raisedHand", isHandRaised);
+                    participantData.putAll(lockFields); // isMuted, mutedByTeacher, raisedHand, raisedHandAt, inVR
                     participantData.put("lastSeenAt", System.currentTimeMillis());
                     participantData.put("joinedAt", System.currentTimeMillis());
+                    participantData.put("status", "active");
+                    participantData.put("leftAt", null);
+                    participantData.put("lastSeen", com.google.firebase.database.ServerValue.TIMESTAMP);
+                    isHandRaised = false;
 
-                    mDatabase.child("sessions").child(currentRoomCode).child("participants").child(currentUser.getUid()).setValue(participantData)
+                    writeParticipantNode(joinRoomCode, currentUser.getUid(), participantData)
                             .addOnCompleteListener(task -> {
                                 if (task.isSuccessful()) {
                                         // Admission succeeded; persist history/attendance without blocking entry.
@@ -564,6 +636,14 @@ public class StudentHomeActivity extends AppCompatActivity {
                                             R.string.error_join_failed, Toast.LENGTH_SHORT).show();
                                 }
                             });
+                        }
+
+                        @Override
+                        public void onFailure() {
+                            Toast.makeText(StudentHomeActivity.this,
+                                    R.string.error_join_failed, Toast.LENGTH_SHORT).show();
+                        }
+                    });
                 }
 
                 @Override
@@ -609,9 +689,13 @@ public class StudentHomeActivity extends AppCompatActivity {
         isHandRaised = !isHandRaised;
         if (btnEnterVrClassroom != null) btnEnterVrClassroom.setEnabled(false);
         btnRaiseHand.setEnabled(false);
+        // 5.1, 5.2: raisedHand and raisedHandAt are written together in one update.
+        Map<String, Object> handUpdate = new HashMap<>();
+        handUpdate.put("raisedHand", isHandRaised);
+        handUpdate.put("raisedHandAt", isHandRaised ? com.google.firebase.database.ServerValue.TIMESTAMP : null);
         mDatabase.child("sessions").child(currentRoomCode).child("participants")
-                .child(currentUser.getUid()).child("raisedHand")
-                .setValue(isHandRaised)
+                .child(currentUser.getUid())
+                .updateChildren(handUpdate)
                 .addOnCompleteListener(task -> {
                     btnRaiseHand.setEnabled(true);
                     btnRaiseHand.setText(isHandRaised ? R.string.btn_lower_hand : R.string.btn_raise_hand);
@@ -738,7 +822,14 @@ public class StudentHomeActivity extends AppCompatActivity {
     private void restorePreviousSessionIfActive() {
         String roomCode = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(PREF_ROOM_CODE, "");
         if (TextUtils.isEmpty(roomCode)) return;
-        etRoomCode.setText(roomCode);
+        // A stored value that is not a valid join code (for example from an older version) is dropped
+        // without an error, because the student did not type it.
+        JoinCodeValidator.Result stored = JoinCodeValidator.validate(roomCode);
+        if (!stored.ok) {
+            clearStoredSession();
+            return;
+        }
+        etRoomCode.setText(stored.code);
         verifyRoomCode();
         Toast.makeText(this, R.string.session_restored, Toast.LENGTH_SHORT).show();
     }
@@ -1316,7 +1407,14 @@ public class StudentHomeActivity extends AppCompatActivity {
     private void joinFromClass(String sessionCode) {
         if (!TextUtils.isEmpty(sessionCode)) {
             switchStudentTab(true);
-            etRoomCode.setText(sessionCode);
+            // The class record is not trusted: the length filter would cut a long value to 6
+            // characters and could turn it into a different, valid code.
+            JoinCodeValidator.Result r = JoinCodeValidator.validate(sessionCode);
+            if (!r.ok) {
+                Toast.makeText(this, JoinCodeValidator.messageResId(r.reason), Toast.LENGTH_SHORT).show();
+                return;
+            }
+            etRoomCode.setText(r.code);
             verifyRoomCode();
         }
     }
