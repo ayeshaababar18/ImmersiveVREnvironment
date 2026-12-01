@@ -1,2 +1,0 @@
-"using UnityEngine;\nusing TMPro;\nusing Firebase.Database;\nusing Firebase.Auth;\nusing UnityEngine.SceneManagement;\n\npublic class DashboardManager : MonoBehaviour\n{\n\t[Header(\"UI References\")]\n\tpublic TextMeshProUGUI welcomeText;\n\tpublic TextMe
-<truncated 1946 bytes>

@@ -43,6 +43,7 @@ public class StudentHomeActivity extends AppCompatActivity {
 
     private static final String PREFS_NAME = "vr_classroom_session";
     private static final String PREF_ROOM_CODE = "last_room_code";
+    private static final long KICK_COOLDOWN_MS = 300000L;
     private static final int DEFAULT_MAX_PARTICIPANTS = 30;
 
     private FirebaseAuth mAuth;
@@ -100,6 +101,9 @@ public class StudentHomeActivity extends AppCompatActivity {
     private String lastSessionStatus = null;
     private DatabaseReference currentSessionRef;
     private ValueEventListener sessionListener;
+    private DatabaseReference rejoinRequestRef;
+    private ValueEventListener rejoinRequestListener;
+    private AlertDialog rejoinWaitingDialog;
 
     // Class enrollment fields
     private LinearLayout llMyClasses;
@@ -319,18 +323,7 @@ public class StudentHomeActivity extends AppCompatActivity {
                             return;
                         }
 
-                        FirebaseUser currentUserForKick = mAuth.getCurrentUser();
-                if (currentUserForKick != null) {
-                    DataSnapshot participant = snapshot.child("participants").child(currentUserForKick.getUid());
-                    Boolean kicked = participant.child("kicked").getValue(Boolean.class);
-                    Long kickedAt = participant.child("kickedAt").getValue(Long.class);
-                    if (Boolean.TRUE.equals(kicked) && (kickedAt == null || System.currentTimeMillis() - kickedAt < 300000L)) {
-                        Toast.makeText(StudentHomeActivity.this, "You were temporarily removed from this class.", Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                }
-
-                String status = snapshot.child("status").getValue(String.class);
+                        String status = snapshot.child("status").getValue(String.class);
                         if (!isSessionActive(status)
                                 || SessionLiveness.isStale(snapshot, System.currentTimeMillis())) {
                             showLoading(false);
@@ -339,10 +332,31 @@ public class StudentHomeActivity extends AppCompatActivity {
                             return;
                         }
 
+                        FirebaseUser currentUser = mAuth.getCurrentUser();
+                        boolean needsTeacherRejoinPermission = false;
+                        if (currentUser != null) {
+                            DataSnapshot participant = snapshot.child("participants").child(currentUser.getUid());
+                            Boolean kicked = participant.child("kicked").getValue(Boolean.class);
+                            if (Boolean.TRUE.equals(kicked)) {
+                                Long kickedAt = participant.child("kickedAt").getValue(Long.class);
+                                Long leftAt = participant.child("leftAt").getValue(Long.class);
+                                Long effectiveKickedAt = kickedAt != null ? kickedAt : leftAt;
+                                if (effectiveKickedAt != null && System.currentTimeMillis() - effectiveKickedAt < KICK_COOLDOWN_MS) {
+                                    showLoading(false);
+                                    clearVerifiedRoomUi();
+                                    Toast.makeText(StudentHomeActivity.this, "You were temporarily removed from this class.", Toast.LENGTH_LONG).show();
+                                    return;
+                                }
+                                String rejoinStatus = participant.child("rejoinStatus").getValue(String.class);
+                                if (!"approved".equals(rejoinStatus)) {
+                                    needsTeacherRejoinPermission = true;
+                                }
+                            }
+                        }
+
                         long participantCount = countActiveParticipants(snapshot.child("participants"));
                         Integer maxParticipants = snapshot.child("maxParticipants").getValue(Integer.class);
                         int max = maxParticipants != null ? maxParticipants : DEFAULT_MAX_PARTICIPANTS;
-                        FirebaseUser currentUser = mAuth.getCurrentUser();
                         boolean alreadyJoined = currentUser != null
                                 && snapshot.child("participants").child(currentUser.getUid()).exists();
                         if (!alreadyJoined && participantCount >= max) {
@@ -370,6 +384,7 @@ public class StudentHomeActivity extends AppCompatActivity {
                                     R.string.error_not_authenticated, Toast.LENGTH_SHORT).show();
                             return;
                         }
+                        final boolean askRejoinPermission = needsTeacherRejoinPermission;
                         EnrollmentGate.check(classId,
                                 currentUser != null ? currentUser.getUid() : null,
                                 new EnrollmentGate.Callback() {
@@ -383,7 +398,11 @@ public class StudentHomeActivity extends AppCompatActivity {
                                                     Toast.LENGTH_LONG).show();
                                             return;
                                         }
-                                        continueVerifiedSession(roomCode, teacherId);
+                                        if (askRejoinPermission && currentUser != null) {
+                                            requestRejoinPermission(roomCode, teacherId, currentUser);
+                                        } else {
+                                            continueVerifiedSession(roomCode, teacherId);
+                                        }
                                     }
 
                                     @Override
@@ -403,6 +422,97 @@ public class StudentHomeActivity extends AppCompatActivity {
                                 Toast.LENGTH_SHORT).show();
                     }
                 });
+    }
+
+    private void detachRejoinListener() {
+        if (rejoinRequestRef != null && rejoinRequestListener != null) {
+            rejoinRequestRef.removeEventListener(rejoinRequestListener);
+        }
+        rejoinRequestRef = null;
+        rejoinRequestListener = null;
+        if (rejoinWaitingDialog != null && rejoinWaitingDialog.isShowing()) {
+            rejoinWaitingDialog.dismiss();
+        }
+        rejoinWaitingDialog = null;
+    }
+
+    private void requestRejoinPermission(String roomCode, String teacherId, FirebaseUser currentUser) {
+        detachRejoinListener();
+        final String uid = currentUser.getUid();
+        mDatabase.child("users").child(uid).addListenerForSingleValueEvent(new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot userSnapshot) {
+                String name = userSnapshot.exists() ? userSnapshot.child("fullName").getValue(String.class) : null;
+                if (TextUtils.isEmpty(name)) name = currentUser.getDisplayName();
+                if (TextUtils.isEmpty(name)) name = currentUser.getEmail();
+                if (TextUtils.isEmpty(name)) name = "Student";
+
+                Map<String, Object> req = new HashMap<>();
+                req.put("displayName", name);
+                req.put("rejoinStatus", "pending");
+                req.put("rejoinRequestedAt", System.currentTimeMillis());
+
+                DatabaseReference partRef = mDatabase.child("sessions").child(roomCode).child("participants").child(uid);
+                partRef.updateChildren(req).addOnCompleteListener(task -> {
+                    showLoading(false);
+                    if (!task.isSuccessful()) {
+                        Toast.makeText(StudentHomeActivity.this, R.string.error_join_failed, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (isFinishing() || isDestroyed()) return;
+
+                    rejoinWaitingDialog = new AlertDialog.Builder(StudentHomeActivity.this)
+                            .setTitle("Permission Required")
+                            .setMessage("You were previously removed from this class. Waiting for the teacher to allow you to rejoin...")
+                            .setCancelable(false)
+                            .setNegativeButton("Cancel", (d, w) -> {
+                                detachRejoinListener();
+                                partRef.child("rejoinStatus").setValue(null);
+                                clearVerifiedRoomUi();
+                            })
+                            .show();
+
+                    rejoinRequestRef = partRef;
+                    rejoinRequestListener = new ValueEventListener() {
+                        @Override
+                        public void onDataChange(@NonNull DataSnapshot snap) {
+                            Boolean kickedNow = snap.child("kicked").getValue(Boolean.class);
+                            String statusNow = snap.child("rejoinStatus").getValue(String.class);
+                            if (!Boolean.TRUE.equals(kickedNow) || "approved".equals(statusNow)) {
+                                detachRejoinListener();
+                                Toast.makeText(StudentHomeActivity.this, "Teacher allowed you to rejoin!", Toast.LENGTH_SHORT).show();
+                                showLoading(true);
+                                continueVerifiedSession(roomCode, teacherId);
+                            } else if ("denied".equals(statusNow)) {
+                                detachRejoinListener();
+                                clearVerifiedRoomUi();
+                                Toast.makeText(StudentHomeActivity.this, "Teacher does not allow you to join this class.", Toast.LENGTH_LONG).show();
+                                if (!isFinishing() && !isDestroyed()) {
+                                    new AlertDialog.Builder(StudentHomeActivity.this)
+                                            .setTitle("Access Denied")
+                                            .setMessage("Teacher does not allow you to join this class.")
+                                            .setPositiveButton("OK", null)
+                                            .show();
+                                }
+                            }
+                        }
+
+                        @Override
+                        public void onCancelled(@NonNull DatabaseError error) {
+                            detachRejoinListener();
+                            Toast.makeText(StudentHomeActivity.this, R.string.error_db, Toast.LENGTH_SHORT).show();
+                        }
+                    };
+                    partRef.addValueEventListener(rejoinRequestListener);
+                });
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+                showLoading(false);
+                Toast.makeText(StudentHomeActivity.this, R.string.error_db, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void continueVerifiedSession(String roomCode, String teacherId) {
@@ -560,6 +670,8 @@ public class StudentHomeActivity extends AppCompatActivity {
         Map<String, Object> merge = new HashMap<>(participantData);
         merge.put("kicked", null);
         merge.put("kickedAt", null);
+        merge.put("rejoinStatus", null);
+        merge.put("rejoinRequestedAt", null);
         return mDatabase.child("sessions").child(roomCode).child("participants").child(uid).updateChildren(merge);
     }
 
@@ -1021,6 +1133,7 @@ public class StudentHomeActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         staleCheckHandler.removeCallbacks(staleCheckRunnable);
+        detachRejoinListener();
         detachSessionListener();
         detachEnrollmentListeners();
     }

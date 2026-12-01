@@ -8,6 +8,7 @@ import android.widget.EditText;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.button.MaterialButton;
@@ -25,6 +26,7 @@ import java.util.Map;
 public class JoinSessionActivity extends AppCompatActivity {
 
     private static final int DEFAULT_MAX_PARTICIPANTS = 30;
+    private static final long KICK_COOLDOWN_MS = 300000L;
     private static final String PREFS_NAME = "vr_classroom_session";
     private static final String PREF_ROOM_CODE = "last_room_code";
 
@@ -35,6 +37,9 @@ public class JoinSessionActivity extends AppCompatActivity {
     private DatabaseReference mDatabase;
     private DatabaseReference sessionRef;
     private ValueEventListener isMutedListener;
+    private DatabaseReference rejoinRequestRef;
+    private ValueEventListener rejoinRequestListener;
+    private AlertDialog rejoinWaitingDialog;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -81,22 +86,28 @@ public class JoinSessionActivity extends AppCompatActivity {
                     return;
                 }
 
-                FirebaseUser currentUserForKick = mAuth.getCurrentUser();
-                if (currentUserForKick != null) {
-                    DataSnapshot participant = snapshot.child("participants").child(currentUserForKick.getUid());
-                    Boolean kicked = participant.child("kicked").getValue(Boolean.class);
-                    Long kickedAt = participant.child("kickedAt").getValue(Long.class);
-                    if (Boolean.TRUE.equals(kicked) && (kickedAt == null || System.currentTimeMillis() - kickedAt < 300000L)) {
-                        Toast.makeText(JoinSessionActivity.this, "You were temporarily removed from this class.", Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                }
-
                 String status = snapshot.child("status").getValue(String.class);
                 if (!isSessionActive(status)
                         || SessionLiveness.isStale(snapshot, System.currentTimeMillis())) {
                     Toast.makeText(JoinSessionActivity.this, R.string.error_room_expired, Toast.LENGTH_SHORT).show();
                     return;
+                }
+
+                boolean needsTeacherRejoinPermission = false;
+                DataSnapshot participant = snapshot.child("participants").child(currentUser.getUid());
+                Boolean kicked = participant.child("kicked").getValue(Boolean.class);
+                if (Boolean.TRUE.equals(kicked)) {
+                    Long kickedAt = participant.child("kickedAt").getValue(Long.class);
+                    Long leftAt = participant.child("leftAt").getValue(Long.class);
+                    Long effectiveKickedAt = kickedAt != null ? kickedAt : leftAt;
+                    if (effectiveKickedAt != null && System.currentTimeMillis() - effectiveKickedAt < KICK_COOLDOWN_MS) {
+                        Toast.makeText(JoinSessionActivity.this, "You were temporarily removed from this class.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    String rejoinStatus = participant.child("rejoinStatus").getValue(String.class);
+                    if (!"approved".equals(rejoinStatus)) {
+                        needsTeacherRejoinPermission = true;
+                    }
                 }
 
                 long participantCount = countActiveParticipants(snapshot.child("participants"));
@@ -110,6 +121,7 @@ public class JoinSessionActivity extends AppCompatActivity {
 
                 final Boolean sessionMuted = snapshot.child("isMuted").getValue(Boolean.class);
                 final String classId = snapshot.child("classId").getValue(String.class);
+                final boolean askRejoinPermission = needsTeacherRejoinPermission;
 
                 // Join gate (Requirements 1.11, 1.12): no participant write happens until the
                 // student's enrollment in the session's class is confirmed.
@@ -121,13 +133,104 @@ public class JoinSessionActivity extends AppCompatActivity {
                                     R.string.error_class_access_denied, Toast.LENGTH_LONG).show();
                             return;
                         }
-                        joinAsParticipant(code, currentUser, sessionMuted);
+                        if (askRejoinPermission) {
+                            requestRejoinPermission(code, currentUser, sessionMuted);
+                        } else {
+                            joinAsParticipant(code, currentUser, sessionMuted);
+                        }
                     }
 
                     @Override
                     public void onError(@NonNull Exception error) {
                         Toast.makeText(JoinSessionActivity.this, R.string.error_db, Toast.LENGTH_SHORT).show();
                     }
+                });
+            }
+
+            @Override
+            public void onCancelled(@NonNull DatabaseError error) {
+                Toast.makeText(JoinSessionActivity.this, R.string.error_db, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void detachRejoinListener() {
+        if (rejoinRequestRef != null && rejoinRequestListener != null) {
+            rejoinRequestRef.removeEventListener(rejoinRequestListener);
+        }
+        rejoinRequestRef = null;
+        rejoinRequestListener = null;
+        if (rejoinWaitingDialog != null && rejoinWaitingDialog.isShowing()) {
+            rejoinWaitingDialog.dismiss();
+        }
+        rejoinWaitingDialog = null;
+    }
+
+    private void requestRejoinPermission(final String code, final FirebaseUser currentUser,
+                                         final Boolean sessionMuted) {
+        detachRejoinListener();
+        final String uid = currentUser.getUid();
+        mDatabase.child("users").child(uid).addListenerForSingleValueEvent(new ValueEventListener() {
+            @Override
+            public void onDataChange(@NonNull DataSnapshot userSnapshot) {
+                String name = userSnapshot.exists() ? userSnapshot.child("fullName").getValue(String.class) : null;
+                if (TextUtils.isEmpty(name)) name = currentUser.getDisplayName();
+                if (TextUtils.isEmpty(name)) name = currentUser.getEmail();
+                if (TextUtils.isEmpty(name)) name = "Student";
+
+                Map<String, Object> req = new HashMap<>();
+                req.put("displayName", name);
+                req.put("rejoinStatus", "pending");
+                req.put("rejoinRequestedAt", System.currentTimeMillis());
+
+                DatabaseReference partRef = mDatabase.child("sessions").child(code).child("participants").child(uid);
+                partRef.updateChildren(req).addOnCompleteListener(task -> {
+                    if (!task.isSuccessful()) {
+                        Toast.makeText(JoinSessionActivity.this, R.string.error_join_failed, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (isFinishing() || isDestroyed()) return;
+
+                    rejoinWaitingDialog = new AlertDialog.Builder(JoinSessionActivity.this)
+                            .setTitle("Permission Required")
+                            .setMessage("You were previously removed from this class. Waiting for the teacher to allow you to rejoin...")
+                            .setCancelable(false)
+                            .setNegativeButton("Cancel", (d, w) -> {
+                                detachRejoinListener();
+                                partRef.child("rejoinStatus").setValue(null);
+                            })
+                            .show();
+
+                    rejoinRequestRef = partRef;
+                    rejoinRequestListener = new ValueEventListener() {
+                        @Override
+                        public void onDataChange(@NonNull DataSnapshot snap) {
+                            Boolean kickedNow = snap.child("kicked").getValue(Boolean.class);
+                            String statusNow = snap.child("rejoinStatus").getValue(String.class);
+                            if (!Boolean.TRUE.equals(kickedNow) || "approved".equals(statusNow)) {
+                                detachRejoinListener();
+                                Toast.makeText(JoinSessionActivity.this, "Teacher allowed you to rejoin!", Toast.LENGTH_SHORT).show();
+                                joinAsParticipant(code, currentUser, sessionMuted);
+                            } else if ("denied".equals(statusNow)) {
+                                detachRejoinListener();
+                                Toast.makeText(JoinSessionActivity.this, "Teacher does not allow you to join this class.", Toast.LENGTH_LONG).show();
+                                if (!isFinishing() && !isDestroyed()) {
+                                    new AlertDialog.Builder(JoinSessionActivity.this)
+                                            .setTitle("Access Denied")
+                                            .setMessage("Teacher does not allow you to join this class.")
+                                            .setPositiveButton("OK", null)
+                                            .show();
+                                }
+                            }
+                        }
+
+                        @Override
+                        public void onCancelled(@NonNull DatabaseError error) {
+                            detachRejoinListener();
+                            Toast.makeText(JoinSessionActivity.this, R.string.error_db, Toast.LENGTH_SHORT).show();
+                        }
+                    };
+                    partRef.addValueEventListener(rejoinRequestListener);
                 });
             }
 
@@ -187,6 +290,8 @@ public class JoinSessionActivity extends AppCompatActivity {
                         Map<String, Object> participantMerge = new HashMap<>(participantData);
                         participantMerge.put("kicked", null);
                         participantMerge.put("kickedAt", null);
+                        participantMerge.put("rejoinStatus", null);
+                        participantMerge.put("rejoinRequestedAt", null);
 
                         // Keep permanent attendance even when the active participant
                         // later leaves. Both records must succeed or fail together.
@@ -263,6 +368,7 @@ public class JoinSessionActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        detachRejoinListener();
         if (sessionRef != null && isMutedListener != null) {
             sessionRef.removeEventListener(isMutedListener);
         }

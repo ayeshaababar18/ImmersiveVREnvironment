@@ -1166,12 +1166,12 @@
       </a-camera>
 
       <!-- VR Controller Raycast & Physical Trigger Support (<a-entity laser-controls raycaster="objects: .clickable">) -->
-      <a-entity id="laserControls" laser-controls raycaster="objects: .clickable; far: 30"
-        line="color: #fff; opacity: 0.8"></a-entity>
-      <a-entity id="leftHand" laser-controls="hand: left" raycaster="objects: .clickable; far: 30"
-        line="color: #fff; opacity: 0.8"></a-entity>
-      <a-entity id="rightHand" laser-controls="hand: right" raycaster="objects: .clickable; far: 30"
-        line="color: #fff; opacity: 0.8"></a-entity>
+      <a-entity id="laserControls" laser-controls raycaster="objects: .clickable; far: 30; enabled: false"
+        line="color: #fff; opacity: 0.8; visible: false"></a-entity>
+      <a-entity id="leftHand" laser-controls="hand: left" raycaster="objects: .clickable; far: 30; enabled: false"
+        line="color: #fff; opacity: 0.8; visible: false"></a-entity>
+      <a-entity id="rightHand" laser-controls="hand: right" raycaster="objects: .clickable; far: 30; enabled: false"
+        line="color: #fff; opacity: 0.8; visible: false"></a-entity>
       <script>
         // Controller trigger support: emit click on intersected .clickable elements
         function addTriggerListener(id) {
@@ -1349,6 +1349,7 @@
       // navigator.getGamepads() with gamepad.mapping === 'standard' (3.6)
       gamepadStandard: Object.freeze({
         0: 'select', 1: 'hand', 2: 'focus-screen', 3: 'focus-board', 4: 'mic', 5: 'hand',
+        6: 'select', 7: 'select',
         8: 'recenter', 9: 'menu', 12: 'look-up', 13: 'look-down', 14: 'nav-prev', 15: 'nav-next'
       }),
       // any other gamepad.mapping: only index 0 is honored (3.7)
@@ -1360,9 +1361,13 @@
       }),
       // android.view.KeyEvent codes from window.onNativeKey
       androidKey: Object.freeze({
-        96: 'select', 98: 'select', 23: 'select', 66: 'select', 62: 'select', 160: 'select', 104: 'select', 105: 'select',
-        97: 'hand', 103: 'hand', 25: 'hand', 99: 'focus-screen', 100: 'focus-board',
-        102: 'mic', 24: 'mic', 109: 'recenter', 108: 'menu', 21: 'nav-prev', 22: 'nav-next'
+        96: 'select', 98: 'select', 101: 'select', 106: 'select', 107: 'select', 188: 'select',
+        23: 'select', 66: 'select', 62: 'select', 160: 'select', 104: 'select', 105: 'select',
+        85: 'select', 79: 'select',
+        97: 'hand', 103: 'hand', 25: 'hand', 189: 'hand',
+        99: 'focus-screen', 190: 'focus-screen', 100: 'focus-board', 191: 'focus-board',
+        102: 'mic', 24: 'mic', 109: 'recenter', 108: 'menu',
+        19: 'look-up', 20: 'look-down', 21: 'nav-prev', 22: 'nav-next'
       })
     });
 
@@ -2546,6 +2551,9 @@
 
     function setVRHover(act) {
       var next = (act && VR_BUTTON_ACTIONS.indexOf(act) >= 0) ? act : null;
+      if (next && selectedVRButtonIndex !== -1) {
+        selectedVRButtonIndex = -1;
+      }
       if (next === hoveredVRAction) return;
       hoveredVRAction = next;
       initVRButtonCanvases();
@@ -2625,7 +2633,7 @@
       var cvs = document.getElementById('cvs-btn-mic');
       if (!cvs) return;
       var ctx = cvs.getContext('2d');
-      var isSel = (selectedVRButtonIndex === 2);
+      var isSel = (selectedVRButtonIndex === 3);
       var micLocked = micViewModel(micState).lockedIndicator;   // teacher mute lock: draw a lock instead of the mic
       drawVRButtonBg(ctx, micLocked ? '#7f1d1d' : (isMuted ? '#b91c1c' : '#15803d'), isSel, 'mic');
       drawVRBadge(ctx, '[L1]');
@@ -2677,7 +2685,7 @@
       var cvs = document.getElementById('cvs-btn-hand');
       if (!cvs) return;
       var ctx = cvs.getContext('2d');
-      var isSel = (selectedVRButtonIndex === 3);
+      var isSel = (selectedVRButtonIndex === 4);
       drawVRButtonBg(ctx, handRaised ? '#b45309' : '#1e293b', isSel, 'hand');
       drawVRBadge(ctx, '[B]');
 
@@ -2765,7 +2773,7 @@
       var cvs = document.getElementById('cvs-btn-screen');
       if (!cvs) return;
       var ctx = cvs.getContext('2d');
-      var isSel = (selectedVRButtonIndex === 4);
+      var isSel = (selectedVRButtonIndex === 2);
       drawVRButtonBg(ctx, '#0369a1', isSel, 'screen');
       drawVRBadge(ctx, '[SELECT]');
 
@@ -3052,7 +3060,11 @@
 
     // 6.1, 6.2: reads the VR state, runs it through the reducer and writes inVR only when it changed.
     function syncVRPresence() {
-      vrPresenceState = vrPresenceReducer(vrPresenceState, { type: isInVRMode() ? 'enterVR' : 'exitVR' });
+      var inVrNow = isInVRMode();
+      if (window.AndroidBridge && window.AndroidBridge.setVrActive) {
+        try { window.AndroidBridge.setVrActive(inVrNow); } catch (e) { }
+      }
+      vrPresenceState = vrPresenceReducer(vrPresenceState, { type: inVrNow ? 'enterVR' : 'exitVR' });
       if (!shouldSyncVR(vrLastWritten, vrPresenceState.inVR)) return;
       vrLastWritten = vrPresenceState.inVR;
       writeInVR(vrLastWritten);
@@ -3257,7 +3269,7 @@
     }
 
     // ── Bluetooth VR Controller & Click Handler ─────────────────────────────
-    var VR_BUTTON_ACTIONS = ['focus-screen', 'focus-board', 'mic', 'hand', 'screen', 'leave'];
+    var VR_BUTTON_ACTIONS = ['focus-screen', 'focus-board', 'screen', 'mic', 'hand', 'leave'];
     var selectedVRButtonIndex = -1; // -1 = center gaze reticle default; 0..5 = D-pad selected button
 
     function navigateVRConsole(delta) {
@@ -3297,10 +3309,26 @@
       var btnEl = document.getElementById('vr-btn-' + act);
       if (btnEl) {
         console.log('[VR-TRIGGER] Triggering D-Pad selected button:', btnEl.id);
-        btnEl.emit('click');
-        return true;
+        return executeVRClickOnElement(btnEl);
       }
       return false;
+    }
+
+    function isEntityVisible(el) {
+      var curr = el;
+      while (curr && curr !== document.body && curr.nodeType === 1) {
+        if (curr.getAttribute && curr.getAttribute('visible') === 'false') return false;
+        if (curr.object3D && curr.object3D.visible === false) return false;
+        curr = curr.parentElement;
+      }
+      return true;
+    }
+
+    function isTrackedControllerActive(hand) {
+      if (!hand) return false;
+      if (hand._vrControllerConnected) return true;
+      var tc = hand.components && hand.components['tracked-controls'];
+      return !!(tc && tc.controller);
     }
 
     // Helper to fire click on a targeted entity or its vr-btn-click ancestor/descendant
@@ -3402,18 +3430,18 @@
         return true;
       }
 
-      // 1. Check laser controllers (generic laserControls, right hand, then left hand)
+      // 1. Check laser controllers ONLY when a tracked WebXR controller is actually connected
       var laserControls = document.getElementById('laserControls');
       var rightHand = document.getElementById('rightHand');
       var leftHand = document.getElementById('leftHand');
       var hands = [laserControls, rightHand, leftHand];
       for (var h = 0; h < hands.length; h++) {
         var hand = hands[h];
-        if (hand && hand.components && hand.components.raycaster) {
+        if (isTrackedControllerActive(hand) && hand.components && hand.components.raycaster) {
           var hIntersected = hand.components.raycaster.intersectedEls;
           if (hIntersected && hIntersected.length > 0) {
             for (var j = 0; j < hIntersected.length; j++) {
-              if (executeVRClickOnElement(hIntersected[j])) return true;
+              if (isEntityVisible(hIntersected[j]) && executeVRClickOnElement(hIntersected[j])) return true;
             }
           }
         }
@@ -3421,22 +3449,37 @@
 
       // 2. Check gaze cursor (cardboard center reticle)
       var cursorEl = document.getElementById('vr-cursor') || document.querySelector('[cursor]') || document.querySelector('a-cursor');
+      var gazeTarget = null;
       if (cursorEl) {
         var cursorComp = cursorEl.components ? cursorEl.components.cursor : null;
         var targetEl = cursorComp ? cursorComp.intersectedEl : null;
-        if (targetEl && executeVRClickOnElement(targetEl)) {
-          return true;
-        }
-        var raycasterComp = cursorEl.components ? cursorEl.components.raycaster : null;
-        if (raycasterComp) {
-          if (raycasterComp.checkIntersections) raycasterComp.checkIntersections();
-          var intersected = raycasterComp.intersectedEls;
-          if (intersected && intersected.length > 0) {
-            for (var i = 0; i < intersected.length; i++) {
-              if (executeVRClickOnElement(intersected[i])) return true;
+        if (targetEl && isEntityVisible(targetEl)) {
+          gazeTarget = targetEl;
+        } else {
+          var raycasterComp = cursorEl.components ? cursorEl.components.raycaster : null;
+          if (raycasterComp) {
+            if (raycasterComp.checkIntersections) raycasterComp.checkIntersections();
+            var intersected = raycasterComp.intersectedEls;
+            if (intersected && intersected.length > 0) {
+              for (var i = 0; i < intersected.length; i++) {
+                if (isEntityVisible(intersected[i])) {
+                  gazeTarget = intersected[i];
+                  break;
+                }
+              }
             }
           }
         }
+      }
+
+      // If user explicitly navigated with D-Pad and isn't looking directly at a HUD button, trigger the D-Pad choice
+      var gazeIsHudBtn = !!(gazeTarget && gazeTarget.classList && gazeTarget.classList.contains('vr-ctrl-btn'));
+      if (selectedVRButtonIndex >= 0 && !gazeIsHudBtn) {
+        if (triggerSelectedVRButton()) return true;
+      }
+
+      if (gazeTarget && executeVRClickOnElement(gazeTarget)) {
+        return true;
       }
 
       // 3. Fallback: if D-pad button is selected, trigger it
@@ -3447,14 +3490,27 @@
       return false;
     };
 
-    // Wire laser-controls triggerdown / click / selectstart events
+    // Wire laser-controls triggerdown / click / selectstart events and track real controller presence
     function setupControllerListeners() {
       ['laserControls', 'rightHand', 'leftHand'].forEach(function (id) {
         var handEl = document.getElementById(id);
-        if (!handEl) return;
+        if (!handEl || handEl._vrListenersWired) return;
+        handEl._vrListenersWired = true;
+        handEl.addEventListener('controllerconnected', function () {
+          handEl._vrControllerConnected = true;
+          handEl.setAttribute('raycaster', 'enabled', true);
+          handEl.setAttribute('line', 'visible', true);
+        });
+        handEl.addEventListener('controllerdisconnected', function () {
+          handEl._vrControllerConnected = false;
+          handEl.setAttribute('raycaster', 'enabled', false);
+          handEl.setAttribute('line', 'visible', false);
+        });
         ['triggerdown', 'gripdown', 'selectstart', 'click'].forEach(function (evtName) {
-          handEl.addEventListener(evtName, function (e) {
-            window.triggerVRClick();
+          handEl.addEventListener(evtName, function () {
+            if (isTrackedControllerActive(handEl)) {
+              window.triggerVRClick();
+            }
           });
         });
       });
@@ -3681,6 +3737,10 @@
         controllerDispatch('exit-focus', 'native');
         return;
       }
+      if (isInVRMode() && (code === 4 || code === 111)) {
+        exitVR();
+        return;
+      }
 
       controllerDispatch(mapAndroidKey(code), 'native');
     };
@@ -3712,7 +3772,7 @@
     };
 
     // Screen Touch Raycast: allows direct finger tapping on 3D VR buttons & boards
-    // In stereo/Cardboard mode, NDC is normalized per-eye half of the screen
+    // Supports 2D mono camera, Three.js StereoCamera, and WebXRPolyfill Cardboard ArrayCamera + barrel distortion
     function getRaycastIntersectsAtScreenPoint(clientX, clientY) {
       var scene = document.querySelector('a-scene');
       if (!scene || !scene.camera) return [];
@@ -3723,55 +3783,164 @@
       var h = window.innerHeight;
       if (!w || !h) return [];
 
-      var ndcX = 0, ndcY = 0;
-      // Handle Cardboard stereoscopic split-screen mode vs mono mode
-      if (isStereoMode || (scene.is && scene.is('vr-mode'))) {
-        if (clientX < w / 2) {
-          ndcX = (clientX / (w / 2)) * 2 - 1;
-        } else {
-          ndcX = ((clientX - w / 2) / (w / 2)) * 2 - 1;
-        }
-      } else {
-        ndcX = (clientX / w) * 2 - 1;
-      }
-      ndcY = -(clientY / h) * 2 + 1;
-
-      var raycaster = new THREE.Raycaster();
-      raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), scene.camera);
-
       var targets = [];
-      var clickableEls = scene.querySelectorAll('.clickable, [vr-btn-click], #screen-board, #wb-plane, #focus-exit-btn, .vr-ctrl-btn, #vr-hud-console a-plane');
+      var clickableEls = scene.querySelectorAll('.clickable, [vr-btn-click], #screen-board, #wb-plane, #focus-exit-btn, .vr-ctrl-btn');
       clickableEls.forEach(function (el) {
-        if (el.object3D && el.getAttribute('visible') !== false) {
+        if (el.object3D && isEntityVisible(el)) {
           targets.push(el.object3D);
         }
       });
+      if (targets.length === 0) return [];
 
-      return raycaster.intersectObjects(targets, true);
+      var rayCam = scene.camera;
+      var candidates = [];
+      var xrPresenting = !!(scene.renderer && scene.renderer.xr && scene.renderer.xr.isPresenting);
+
+      if (isStereoMode || (scene.is && scene.is('vr-mode')) || xrPresenting) {
+        var halfW = w / 2;
+        var eyeIdx = (clientX < halfW) ? 0 : 1;
+        var ex = ((clientX - eyeIdx * halfW) / halfW) * 2 - 1;
+        var ey = -(clientY / h) * 2 + 1;
+
+        if (xrPresenting) {
+          var xrCam = scene.renderer.xr.getCamera ? scene.renderer.xr.getCamera(scene.camera) : null;
+          if (xrCam && xrCam.cameras && xrCam.cameras[eyeIdx]) {
+            rayCam = xrCam.cameras[eyeIdx];
+          }
+          // Compensate for WebXRPolyfill Cardboard viewport margins & barrel distortion across 16:9 and 20:9 screens
+          var rects = [[0.90, 0.86, 0.18], [0.78, 0.84, 0.20], [1.0, 1.0, 0.12]];
+          for (var ri = 0; ri < rects.length; ri++) {
+            var ux = ex / rects[ri][0];
+            var uy = ey / rects[ri][1];
+            var r2 = Math.min(1.5, ux * ux + uy * uy);
+            var barrelScale = 1.0 + rects[ri][2] * r2;
+            candidates.push([Math.max(-1.15, Math.min(1.15, ux * barrelScale)), Math.max(-1.15, Math.min(1.15, uy * barrelScale))]);
+          }
+          candidates.push([ex, ey]);
+          var cx = candidates[0][0], cy = candidates[0][1];
+          var offsets = [[0, 0.05], [0, -0.05], [0.05, 0], [-0.05, 0], [0, 0.10], [0, -0.10], [0.09, 0], [-0.09, 0]];
+          for (var oi = 0; oi < offsets.length; oi++) {
+            candidates.push([cx + offsets[oi][0], cy + offsets[oi][1]]);
+          }
+        } else {
+          if (isStereoMode && stereoCam && scene.camera) {
+            stereoCam.update(scene.camera);
+            rayCam = (eyeIdx === 0 && stereoCam.cameraL) ? stereoCam.cameraL
+                   : (eyeIdx === 1 && stereoCam.cameraR) ? stereoCam.cameraR
+                   : scene.camera;
+          }
+          candidates.push([ex, ey]);
+          candidates.push([ex, ey + 0.04]);
+          candidates.push([ex, ey - 0.04]);
+        }
+      } else {
+        candidates.push([(clientX / w) * 2 - 1, -(clientY / h) * 2 + 1]);
+      }
+
+      if (rayCam) {
+        if (!xrPresenting) {
+          rayCam.updateMatrixWorld(true);
+        }
+        if (rayCam.projectionMatrixInverse && rayCam.projectionMatrix) {
+          rayCam.projectionMatrixInverse.copy(rayCam.projectionMatrix).invert();
+        }
+      }
+
+      var raycaster = new THREE.Raycaster();
+      for (var ci = 0; ci < candidates.length; ci++) {
+        raycaster.setFromCamera(new THREE.Vector2(candidates[ci][0], candidates[ci][1]), rayCam);
+        var hits = raycaster.intersectObjects(targets, true);
+        if (hits && hits.length > 0) {
+          return hits;
+        }
+      }
+
+      // Projected 2D button-box fallback in VR stereo mode (handles per-device Cardboard lens distortion)
+      if ((isStereoMode || (scene.is && scene.is('vr-mode')) || xrPresenting) && rayCam) {
+        var halfW = w / 2;
+        var eyeIdx = (clientX < halfW) ? 0 : 1;
+        var hudBtns = scene.querySelectorAll('.vr-ctrl-btn, #focus-exit-btn');
+        var wp = new THREE.Vector3();
+        var bestEl = null;
+        var bestDist = 48 * 48; // 48px tap radius
+        var rectScales = xrPresenting ? [[0.90, 0.86, 0.18], [0.78, 0.84, 0.20]] : [[1.0, 1.0, 0.0]];
+        hudBtns.forEach(function (btn) {
+          if (!btn.object3D || !isEntityVisible(btn)) return;
+          btn.object3D.getWorldPosition(wp);
+          var ndc = wp.clone().project(rayCam);
+          if (ndc.z < -1 || ndc.z > 1) return;
+          for (var si = 0; si < rectScales.length; si++) {
+            var r2 = Math.min(1.5, ndc.x * ndc.x + ndc.y * ndc.y);
+            var invBarrel = 1.0 / (1.0 + rectScales[si][2] * r2);
+            var sxNdc = ndc.x * invBarrel * rectScales[si][0];
+            var syNdc = ndc.y * invBarrel * rectScales[si][1];
+            var px = eyeIdx * halfW + (sxNdc * 0.5 + 0.5) * halfW;
+            var py = (-syNdc * 0.5 + 0.5) * h;
+            var ddx = clientX - px;
+            var ddy = clientY - py;
+            var d2 = ddx * ddx + ddy * ddy;
+            if (d2 < bestDist) {
+              bestDist = d2;
+              bestEl = btn;
+            }
+          }
+        });
+        if (bestEl) {
+          return [{ object: bestEl.object3D, distance: 1 }];
+        }
+      }
+      return [];
     }
 
-    var _lastTouchStartAt = -Infinity;
+    var _lastTouchEndAt = -Infinity;
+    var _touchTapStart = null;
+    function onTouchStartTrack(e) {
+      if (e.target && e.target.closest && e.target.closest('#hud-controls, #startup-overlay, #fs-focus-overlay, #vr-help-overlay')) {
+        _touchTapStart = null;
+        return;
+      }
+      var t = e.touches && e.touches[0];
+      if (t) {
+        _touchTapStart = { x: t.clientX, y: t.clientY, at: performance.now() };
+      }
+    }
+
     function onScreenTap(e) {
       if (e.target && e.target.closest && e.target.closest('#hud-controls, #startup-overlay, #fs-focus-overlay, #vr-help-overlay')) {
         return;
       }
 
-      // 2.3: in VR_Mode the Cardboard button taps a fixed screen point that has no relation to the gaze point,
-      // so a tap is a Select press at the reticle. The click the browser synthesizes after a touch is dropped,
-      // so one press is one select (2.6). Outside VR_Mode a touch keeps its raycast-at-finger behavior below.
-      var cardboardAction = mapCardboardTap(isInVRMode());
-      if (cardboardAction) {
-        var tapNow = performance.now();
-        if (e.type === 'touchstart') _lastTouchStartAt = tapNow;
-        else if (e.type === 'click' && tapNow - _lastTouchStartAt < 1000) return;
-        controllerDispatch(cardboardAction, 'cardboard');
-        return;
+      var tapNow = performance.now();
+      if (e.type === 'touchend') {
+        var st = _touchTapStart;
+        _touchTapStart = null;
+        if (!st) return;
+        var te = (e.changedTouches && e.changedTouches[0]) || e;
+        var dx = (te.clientX || 0) - st.x;
+        var dy = (te.clientY || 0) - st.y;
+        // Ignore drags (camera look) and long presses
+        if ((dx * dx + dy * dy) > 30 * 30 || (tapNow - st.at) > 650) return;
+        _lastTouchEndAt = tapNow;
+      } else if (e.type === 'click' && tapNow - _lastTouchEndAt < 1000) {
+        return; // Drop browser-synthesized click after a handled touch tap
       }
 
-      var touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]) || e;
+      var touch = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]) || e;
       var clientX = touch.clientX;
       var clientY = touch.clientY;
 
+      // Handle WebXRPolyfill Cardboard top-left back arrow & bottom-center settings gear cleanly
+      if (isInVRMode() && clientX !== undefined && clientY !== undefined) {
+        if (clientX < 64 && clientY < 64) {
+          exitVR();
+          return;
+        }
+        if (Math.abs(clientX - window.innerWidth / 2) < 48 && clientY > window.innerHeight - 64) {
+          return;
+        }
+      }
+
+      // Always raycast direct finger/mouse taps first (in both 2D and stereo VR modes)
       if (clientX !== undefined && clientY !== undefined) {
         var hits = getRaycastIntersectsAtScreenPoint(clientX, clientY);
         if (hits && hits.length > 0) {
@@ -3783,7 +3952,7 @@
               obj = obj.parent;
               el = obj.el;
             }
-            if (el) {
+            if (el && isEntityVisible(el)) {
               if (executeVRClickOnElement(el)) {
                 console.log('[TOUCH-HIT] Directly activated 3D element from screen touch:', el.id);
                 return;
@@ -3793,12 +3962,18 @@
         }
       }
 
-      // Fallback: Trigger center reticle gaze target
+      // Fallback when tap hits empty space (e.g. Google Cardboard physical button): click gaze reticle / D-pad target
+      var cardboardAction = mapCardboardTap(isInVRMode());
+      if (cardboardAction) {
+        controllerDispatch(cardboardAction, 'cardboard');
+        return;
+      }
       window.triggerVRClick();
     }
 
-    window.addEventListener('touchstart', onScreenTap, { passive: true });
-    window.addEventListener('click', onScreenTap);
+    window.addEventListener('touchstart', onTouchStartTrack, { capture: true, passive: true });
+    window.addEventListener('touchend', onScreenTap, { capture: true, passive: true });
+    window.addEventListener('click', onScreenTap, { capture: true });
 
     // Calibration debug flag
     window.DEBUG_CALIBRATION = false;

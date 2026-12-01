@@ -354,6 +354,7 @@
       // navigator.getGamepads() with gamepad.mapping === 'standard' (3.6)
       gamepadStandard: Object.freeze({
         0: 'select', 1: 'hand', 2: 'focus-screen', 3: 'focus-board', 4: 'mic', 5: 'hand',
+        6: 'select', 7: 'select',
         8: 'recenter', 9: 'menu', 12: 'look-up', 13: 'look-down', 14: 'nav-prev', 15: 'nav-next'
       }),
       // any other gamepad.mapping: only index 0 is honored (3.7)
@@ -365,9 +366,13 @@
       }),
       // android.view.KeyEvent codes from window.onNativeKey
       androidKey: Object.freeze({
-        96: 'select', 98: 'select', 23: 'select', 66: 'select', 62: 'select', 160: 'select', 104: 'select', 105: 'select',
-        97: 'hand', 103: 'hand', 25: 'hand', 99: 'focus-screen', 100: 'focus-board',
-        102: 'mic', 24: 'mic', 109: 'recenter', 108: 'menu', 21: 'nav-prev', 22: 'nav-next'
+        96: 'select', 98: 'select', 101: 'select', 106: 'select', 107: 'select', 188: 'select',
+        23: 'select', 66: 'select', 62: 'select', 160: 'select', 104: 'select', 105: 'select',
+        85: 'select', 79: 'select',
+        97: 'hand', 103: 'hand', 25: 'hand', 189: 'hand',
+        99: 'focus-screen', 190: 'focus-screen', 100: 'focus-board', 191: 'focus-board',
+        102: 'mic', 24: 'mic', 109: 'recenter', 108: 'menu',
+        19: 'look-up', 20: 'look-down', 21: 'nav-prev', 22: 'nav-next'
       })
     });
 

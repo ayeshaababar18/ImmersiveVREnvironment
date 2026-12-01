@@ -328,7 +328,16 @@ public class TeacherSessionActivity extends AppCompatActivity {
                                                     kicked = (val != null && val);
                                                 }
                                                 student.put("kicked", kicked);
-                                                
+
+                                                Object rejoinStatusVal = child.child("rejoinStatus").getValue();
+                                                if (rejoinStatusVal instanceof String) {
+                                                    student.put("rejoinStatus", rejoinStatusVal);
+                                                }
+                                                Object rejoinReqAtVal = child.child("rejoinRequestedAt").getValue();
+                                                if (rejoinReqAtVal instanceof Number) {
+                                                    student.put("rejoinRequestedAt", ((Number) rejoinReqAtVal).longValue());
+                                                }
+
                                                 studentsArray.put(student);
                                             }
                                             
@@ -489,9 +498,35 @@ public class TeacherSessionActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void kickStudent(String studentId) {
-            if (roomCode != null && studentId != null) {
-                mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("kicked").setValue(true);
-                mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).child("kickedAt").setValue(System.currentTimeMillis());
+            if (roomCode != null && isValidUid(studentId)) {
+                Map<String, Object> updates = new HashMap<>();
+                updates.put("kicked", true);
+                updates.put("kickedAt", System.currentTimeMillis());
+                updates.put("status", "left");
+                updates.put("leftAt", com.google.firebase.database.ServerValue.TIMESTAMP);
+                updates.put("rejoinStatus", null);
+                updates.put("rejoinRequestedAt", null);
+                mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).updateChildren(updates);
+            }
+        }
+
+        @JavascriptInterface
+        public void approveRejoin(String studentId) {
+            if (roomCode != null && isValidUid(studentId)) {
+                Map<String, Object> updates = new HashMap<>();
+                updates.put("kicked", null);
+                updates.put("kickedAt", null);
+                updates.put("rejoinStatus", "approved");
+                updates.put("rejoinRequestedAt", null);
+                mDatabase.child("sessions").child(roomCode).child("participants").child(studentId).updateChildren(updates);
+            }
+        }
+
+        @JavascriptInterface
+        public void denyRejoin(String studentId) {
+            if (roomCode != null && isValidUid(studentId)) {
+                mDatabase.child("sessions").child(roomCode).child("participants").child(studentId)
+                        .child("rejoinStatus").setValue("denied");
             }
         }
 

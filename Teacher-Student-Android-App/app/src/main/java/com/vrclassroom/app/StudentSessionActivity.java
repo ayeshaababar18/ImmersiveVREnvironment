@@ -12,6 +12,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.widget.Toast;
 import android.view.KeyEvent;
+import android.view.InputDevice;
 import android.view.MotionEvent;
 
 import androidx.webkit.WebViewAssetLoader;
@@ -42,6 +43,9 @@ public class StudentSessionActivity extends AppCompatActivity {
     private boolean isMuted = false;
     private boolean isHandRaised = false;
     private volatile boolean isFocusActive = false;
+    private volatile boolean isVrActive = false;
+    private boolean rTriggerDown = false;
+    private boolean lTriggerDown = false;
 
     // Teacher mute lock (Requirement 4). The last known value is kept when a read fails (4.12).
     // teacherMuteKnown is false until the first participant snapshot arrives; the page refuses
@@ -401,6 +405,11 @@ public class StudentSessionActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public void setVrActive(boolean active) {
+            isVrActive = active;
+        }
+
+        @JavascriptInterface
         public void endClass() {
             markStudentLeft();
             runOnUiThread(() -> finish());
@@ -550,6 +559,10 @@ public class StudentSessionActivity extends AppCompatActivity {
             webView.evaluateJavascript("if(window.exitFocusView) window.exitFocusView();", null);
             return;
         }
+        if (isVrActive && webView != null) {
+            webView.evaluateJavascript("if(window.exitVR) window.exitVR();", null);
+            return;
+        }
         markStudentLeft();
         super.onBackPressed();
     }
@@ -578,11 +591,19 @@ public class StudentSessionActivity extends AppCompatActivity {
                 }
                 return true;
             }
+            if (isVrActive) {
+                if (isDown && webView != null) {
+                    webView.evaluateJavascript("if(window.exitVR) window.exitVR();", null);
+                }
+                return true;
+            }
         }
         switch (keyCode) {
             case KeyEvent.KEYCODE_ESCAPE:
                 if (isFocusActive && isDown && webView != null) {
                     webView.evaluateJavascript("if(window.exitFocusView) window.exitFocusView();", null);
+                } else if (isVrActive && isDown && webView != null) {
+                    webView.evaluateJavascript("if(window.exitVR) window.exitVR();", null);
                 }
                 return true;
             case KeyEvent.KEYCODE_BUTTON_A:
@@ -606,6 +627,14 @@ public class StudentSessionActivity extends AppCompatActivity {
             case KeyEvent.KEYCODE_DPAD_RIGHT:
             case KeyEvent.KEYCODE_BUTTON_R2:
             case KeyEvent.KEYCODE_BUTTON_L2:
+            case KeyEvent.KEYCODE_BUTTON_Z:
+            case KeyEvent.KEYCODE_BUTTON_THUMBL:
+            case KeyEvent.KEYCODE_BUTTON_THUMBR:
+            case KeyEvent.KEYCODE_BUTTON_MODE:
+            case KeyEvent.KEYCODE_BUTTON_1:
+            case KeyEvent.KEYCODE_BUTTON_2:
+            case KeyEvent.KEYCODE_BUTTON_3:
+            case KeyEvent.KEYCODE_BUTTON_4:
                 return true;
         }
         return super.dispatchKeyEvent(event);
@@ -613,7 +642,9 @@ public class StudentSessionActivity extends AppCompatActivity {
 
     @Override
     public boolean onGenericMotionEvent(MotionEvent event) {
-        if (webView != null) {
+        int src = event.getSource();
+        boolean isController = (src & (InputDevice.SOURCE_JOYSTICK | InputDevice.SOURCE_GAMEPAD | InputDevice.SOURCE_DPAD)) != 0;
+        if (webView != null && isController) {
             float x  = event.getAxisValue(MotionEvent.AXIS_X);
             float y  = event.getAxisValue(MotionEvent.AXIS_Y);
             float rx = event.getAxisValue(MotionEvent.AXIS_Z);
@@ -624,6 +655,19 @@ public class StudentSessionActivity extends AppCompatActivity {
             if (y == 0 && hatY != 0) y = hatY;
             String js = "if(window.onNativeAxis) window.onNativeAxis(" + x + "," + y + "," + rx + "," + ry + ");";
             webView.evaluateJavascript(js, null);
+
+            float rTrig = Math.max(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS));
+            float lTrig = Math.max(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE));
+            boolean rNow = rTrig > 0.5f;
+            boolean lNow = lTrig > 0.5f;
+            if (rNow != rTriggerDown) {
+                rTriggerDown = rNow;
+                webView.evaluateJavascript("if(window.onNativeKey) window.onNativeKey(" + KeyEvent.KEYCODE_BUTTON_R2 + "," + rNow + ");", null);
+            }
+            if (lNow != lTriggerDown) {
+                lTriggerDown = lNow;
+                webView.evaluateJavascript("if(window.onNativeKey) window.onNativeKey(" + KeyEvent.KEYCODE_BUTTON_L2 + "," + lNow + ");", null);
+            }
             return true;
         }
         return super.onGenericMotionEvent(event);

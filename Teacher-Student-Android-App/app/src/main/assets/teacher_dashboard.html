@@ -1715,6 +1715,7 @@
                                     Mute All
                                 </button>
                             </div>
+                            <div id="rejoin-requests-box" style="display:none; margin-bottom:10px;"></div>
                             <div id="live-students-list" class="students-roster-list">
                                 <div class="table-empty">Waiting for students to join with Room Code...</div>
                             </div>
@@ -2586,6 +2587,20 @@ function buildEndClassPlan(roomCode, participants, nowMs) {
                 closeModal('modal-confirm');
                 if (typeof onConfirm === 'function') onConfirm();
             });
+
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+            if (cancelBtn) {
+                const freshCancel = cancelBtn.cloneNode(true);
+                freshCancel.className = 'btn ' + (opts.cancelClass || 'btn-secondary');
+                freshCancel.innerText = opts.cancelLabel || 'Cancel';
+                freshCancel.style.minWidth = '110px';
+                freshCancel.removeAttribute('onclick');
+                cancelBtn.parentNode.replaceChild(freshCancel, cancelBtn);
+                freshCancel.addEventListener('click', () => {
+                    closeModal('modal-confirm');
+                    if (typeof opts.onCancel === 'function') opts.onCancel();
+                });
+            }
 
             openModal('modal-confirm');
         }
@@ -3931,10 +3946,19 @@ function buildEndClassPlan(roomCode, participants, nowMs) {
             if (!list) return;
             const now = Date.now();
             const rows = [];
+            const pendingRejoins = [];
 
             for (let studentUid in liveParticipantsMap) {
                 const p = liveParticipantsMap[studentUid];
                 if (!p) continue;
+
+                if (p.kicked === true && p.rejoinStatus === 'pending') {
+                    pendingRejoins.push({
+                        id: studentUid,
+                        name: p.displayName || p.name || 'Student',
+                        requestedAt: p.rejoinRequestedAt || 0
+                    });
+                }
 
                 // 1. Must NOT have status === 'left' and must NOT have leftAt
                 if (p.status === 'left' || p.leftAt) continue;
@@ -3956,7 +3980,98 @@ function buildEndClassPlan(roomCode, participants, nowMs) {
                 });
             }
 
+            renderRejoinRequests(pendingRejoins);
             renderRosterRows(rows);
+        }
+
+        const seenRejoinRequests = new Set();
+
+        function renderRejoinRequests(requests) {
+            const box = document.getElementById('rejoin-requests-box');
+            if (!box) return;
+            const room = activeLiveRoomCode || '';
+            if (!requests || requests.length === 0) {
+                box.style.display = 'none';
+                box.innerHTML = '';
+                return;
+            }
+            box.style.display = 'block';
+            box.innerHTML = '<div style="font-size:11px; font-weight:700; color:#fbbf24; text-transform:uppercase; letter-spacing:0.6px; margin-bottom:6px;">Rejoin Requests (' + requests.length + ')</div>';
+            requests.forEach(req => {
+                const name = req.name || 'Student';
+                const card = document.createElement('div');
+                card.className = 'student-item-card alert-flash';
+                card.style.borderColor = 'rgba(245, 158, 11, 0.55)';
+                card.style.background = 'rgba(245, 158, 11, 0.12)';
+                card.style.marginBottom = '6px';
+                card.innerHTML = `
+                    <div class="student-info-left">
+                        <div class="stu-avatar" style="background:#d97706;">${escapeHtml(name.charAt(0).toUpperCase())}</div>
+                        <div>
+                            <div class="stu-name">${escapeHtml(name)}</div>
+                            <div class="stu-status-indicator" style="color:#fcd34d;">Requesting to rejoin class</div>
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:6px;">
+                        <button class="btn btn-success btn-sm" onclick="approveRejoin('${room}', '${req.id}')">Allow</button>
+                        <button class="btn btn-danger btn-sm" onclick="denyRejoin('${room}', '${req.id}')">Deny</button>
+                    </div>
+                `;
+                box.appendChild(card);
+
+                const key = req.id + ':' + (req.requestedAt || 0);
+                if (!seenRejoinRequests.has(key)) {
+                    seenRejoinRequests.add(key);
+                    playRaiseAlert([]);
+                    showToast(`${name} is asking permission to rejoin the class`, 'warning');
+                    const anyModalOpen = document.querySelector('#modal-confirm[style*="flex"], .modal-backdrop[style*="flex"]');
+                    if (!anyModalOpen && typeof showConfirm === 'function') {
+                        showConfirm(
+                            `${name} was previously removed and is trying to join the class again. Do you want to allow them?`,
+                            () => approveRejoin(room, req.id),
+                            {
+                                title: 'Student Rejoin Request',
+                                okLabel: 'Allow',
+                                okClass: 'btn-success',
+                                cancelLabel: 'Deny',
+                                cancelClass: 'btn-danger',
+                                icon: '🙋',
+                                iconType: 'warning',
+                                onCancel: () => denyRejoin(room, req.id)
+                            }
+                        );
+                    }
+                }
+            });
+        }
+
+        function approveRejoin(roomCode, studentUid) {
+            const room = roomCode || activeLiveRoomCode;
+            if (!room || !studentUid) return;
+            if (window.AndroidBridge && typeof window.AndroidBridge.approveRejoin === 'function') {
+                window.AndroidBridge.approveRejoin(studentUid);
+                showToast('Student allowed back into class', 'success');
+                return;
+            }
+            db.ref(`sessions/${room}/participants/${studentUid}`).update({
+                kicked: null,
+                kickedAt: null,
+                rejoinStatus: 'approved',
+                rejoinRequestedAt: null
+            }).then(() => showToast('Student allowed back into class', 'success'));
+        }
+
+        function denyRejoin(roomCode, studentUid) {
+            const room = roomCode || activeLiveRoomCode;
+            if (!room || !studentUid) return;
+            if (window.AndroidBridge && typeof window.AndroidBridge.denyRejoin === 'function') {
+                window.AndroidBridge.denyRejoin(studentUid);
+                showToast('Rejoin request denied', 'info');
+                return;
+            }
+            db.ref(`sessions/${room}/participants/${studentUid}`).update({
+                rejoinStatus: 'denied'
+            }).then(() => showToast('Rejoin request denied', 'info'));
         }
 
         function listenToLiveParticipants(roomCode) {
@@ -4014,7 +4129,11 @@ function buildEndClassPlan(roomCode, participants, nowMs) {
                     }
                     db.ref(`sessions/${roomCode}/participants/${studentUid}`).update({
                         kicked: true,
-                        leftAt: firebase.database.ServerValue.TIMESTAMP
+                        kickedAt: Date.now(),
+                        status: 'left',
+                        leftAt: firebase.database.ServerValue.TIMESTAMP,
+                        rejoinStatus: null,
+                        rejoinRequestedAt: null
                     });
                 },
                 { title: 'Kick Student', okLabel: 'Disconnect', okClass: 'btn-danger', icon: '🚫', iconType: 'danger' }
@@ -4613,7 +4732,12 @@ function buildEndClassPlan(roomCode, participants, nowMs) {
                 if (!Array.isArray(students)) return;
                 // The native payload carries isHandRaised, mutedByTeacher, raisedHandAt, inVR and jitsiId.
                 // The Teacher_Mute_Lock is mutedByTeacher; the legacy isMuted flag is not used for the indicator.
-                renderRosterRows(students.map(s => ({
+                renderRejoinRequests(students.filter(s => s.kicked === true && s.rejoinStatus === 'pending').map(s => ({
+                    id: s.id,
+                    name: s.name,
+                    requestedAt: s.rejoinRequestedAt || 0
+                })));
+                renderRosterRows(students.filter(s => !s.kicked).map(s => ({
                     id: s.id,
                     name: s.name,
                     raisedHand: s.raisedHand === true || s.isHandRaised === true,

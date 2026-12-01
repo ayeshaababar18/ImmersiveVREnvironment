@@ -1,2 +1,0 @@
-"using Fusion;\nusing UnityEngine;\n\n/// <summary>\n/// Networked per-player identity object. Spawned once for every participant who joins a session.\n/// Carries display name and role so all peers can render the Participant Roster.\n///\n/// Avatar-ready
-<truncated 1673 bytes>
