@@ -215,6 +215,9 @@ Please verify your email via the link sent to your inbox before logging in.</str
     <string name="student_enrolled_success">Student enrolled successfully</string>
     <string name="enroll_in_progress">Enrolling...</string>
     <string name="live_classes_running">%1$d live class(es) running</string>
+    <string name="title_live_class_already_running">Live Class Already Running</string>
+    <string name="error_live_class_already_running">\"%1$s\" (Room: %2$s) is already live. Please end the current class before starting another one.</string>
+    <string name="btn_open_active_class">Open Active Class</string>
     <string name="session_closed_inactivity">Session was closed after inactivity</string>
     <string name="notification_class_started_title">Class Started!</string>
     <string name="notification_class_started_message">%1$s is now in session. Tap to join.</string>

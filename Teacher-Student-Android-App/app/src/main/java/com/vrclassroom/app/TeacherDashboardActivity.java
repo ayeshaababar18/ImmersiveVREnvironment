@@ -79,6 +79,7 @@ public class TeacherDashboardActivity extends AppCompatActivity {
     private final Set<String> endingClassIds = new HashSet<>();
     // Enrollments being written (classId|normalized email or student ID), so a double tap cannot start two writes.
     private final Set<String> enrollInFlight = new HashSet<>();
+    private boolean sessionStartChecking = false;
     private final Handler sweepHandler = new Handler(Looper.getMainLooper());
     private final Runnable sweepRunnable = new Runnable() {
         @Override
@@ -227,10 +228,10 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         }
 
         FirebaseUser currentUser = mAuth.getCurrentUser();
-        if (currentUser == null) return;
+        if (currentUser == null || sessionStartChecking) return;
 
         btnGenerateCode.setEnabled(false);
-        findUniqueRoomCode(currentUser, null, 0);
+        ensureNoLiveSessionBeforeStart(currentUser, () -> findUniqueRoomCode(currentUser, null, 0));
     }
 
     private void startClassSession(String classId) {
@@ -240,9 +241,112 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         }
 
         FirebaseUser currentUser = mAuth.getCurrentUser();
-        if (currentUser == null) return;
+        if (currentUser == null || sessionStartChecking) return;
 
-        findUniqueRoomCode(currentUser, classId, 0);
+        ensureNoLiveSessionBeforeStart(currentUser, () -> findUniqueRoomCode(currentUser, classId, 0));
+    }
+
+    /**
+     * Verifies in Firebase that this teacher does not already have an active (non-stale)
+     * class or quick session running before starting a new one. Stale classes are closed first.
+     */
+    private void ensureNoLiveSessionBeforeStart(FirebaseUser currentUser, Runnable onAllowed) {
+        sessionStartChecking = true;
+        mDatabase.child("classes").orderByChild("teacherId").equalTo(currentUser.getUid()).get()
+                .addOnSuccessListener(classesSnap -> {
+                    List<DataSnapshot> liveCandidates = new ArrayList<>();
+                    if (classesSnap != null && classesSnap.exists()) {
+                        for (DataSnapshot entry : classesSnap.getChildren()) {
+                            if (!TextUtils.isEmpty(entry.getKey())
+                                    && isLiveClassStatus(entry.child("status").getValue(String.class))) {
+                                liveCandidates.add(entry);
+                            }
+                        }
+                    }
+                    checkLiveClassCandidates(currentUser, liveCandidates, 0, onAllowed);
+                })
+                .addOnFailureListener(e -> {
+                    sessionStartChecking = false;
+                    btnGenerateCode.setEnabled(true);
+                    Toast.makeText(this, "Could not verify active sessions: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                });
+    }
+
+    private void checkLiveClassCandidates(FirebaseUser currentUser, List<DataSnapshot> candidates, int idx, Runnable onAllowed) {
+        if (idx >= candidates.size()) {
+            checkStandaloneSavedSession(currentUser, onAllowed);
+            return;
+        }
+        DataSnapshot cand = candidates.get(idx);
+        String cid = cand.getKey();
+        String code = cand.child("activeSessionCode").getValue(String.class);
+        String cname = classDisplayName(cand);
+        if (TextUtils.isEmpty(code)) {
+            endStaleClass(cid, null, false);
+            checkLiveClassCandidates(currentUser, candidates, idx + 1, onAllowed);
+            return;
+        }
+        mDatabase.child("sessions").child(code).get()
+                .addOnSuccessListener(sessionSnap -> {
+                    if (!SessionLiveness.isLive(sessionSnap, System.currentTimeMillis())) {
+                        endStaleClass(cid, code, sessionSnap != null && sessionSnap.exists());
+                        checkLiveClassCandidates(currentUser, candidates, idx + 1, onAllowed);
+                        return;
+                    }
+                    sessionStartChecking = false;
+                    btnGenerateCode.setEnabled(true);
+                    showAlreadyLiveSessionDialog(cid, code, cname);
+                })
+                .addOnFailureListener(e -> {
+                    sessionStartChecking = false;
+                    btnGenerateCode.setEnabled(true);
+                    Toast.makeText(this, "Could not verify active sessions: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                });
+    }
+
+    private void checkStandaloneSavedSession(FirebaseUser currentUser, Runnable onAllowed) {
+        String savedCode = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(PREF_ROOM_CODE, null);
+        if (TextUtils.isEmpty(savedCode)) {
+            sessionStartChecking = false;
+            onAllowed.run();
+            return;
+        }
+        mDatabase.child("sessions").child(savedCode).get()
+                .addOnSuccessListener(sessionSnap -> {
+                    sessionStartChecking = false;
+                    if (SessionLiveness.isOwnedByTeacher(sessionSnap, currentUser.getUid())
+                            && SessionLiveness.isLive(sessionSnap, System.currentTimeMillis())) {
+                        btnGenerateCode.setEnabled(true);
+                        String sessionClassId = sessionSnap.child("classId").getValue(String.class);
+                        String sessionClassName = sessionSnap.child("className").getValue(String.class);
+                        showAlreadyLiveSessionDialog(
+                                sessionClassId,
+                                savedCode,
+                                !TextUtils.isEmpty(sessionClassName) ? sessionClassName : "Quick Session");
+                    } else {
+                        onAllowed.run();
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    sessionStartChecking = false;
+                    btnGenerateCode.setEnabled(true);
+                    Toast.makeText(this, "Could not verify active sessions: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                });
+    }
+
+    private void showAlreadyLiveSessionDialog(String liveClassId, String liveRoomCode, String liveName) {
+        if (isFinishing() || isDestroyed()) return;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.title_live_class_already_running)
+                .setMessage(getString(R.string.error_live_class_already_running, liveName, liveRoomCode))
+                .setPositiveButton(R.string.btn_open_active_class, (dialog, which) -> {
+                    Intent intent = new Intent(TeacherDashboardActivity.this, TeacherSessionActivity.class);
+                    intent.putExtra("roomCode", liveRoomCode);
+                    intent.putExtra("classId", liveClassId);
+                    startActivity(intent);
+                })
+                .setNegativeButton(android.R.string.ok, null)
+                .show();
     }
 
     private void findUniqueRoomCode(FirebaseUser currentUser, String classId, int attempt) {
@@ -416,10 +520,7 @@ public class TeacherDashboardActivity extends AppCompatActivity {
     }
 
     private boolean isLiveClassStatus(String status) {
-        if (TextUtils.isEmpty(status)) return false;
-        String normalized = status.trim().toLowerCase(java.util.Locale.US);
-        return "live".equals(normalized) || "in_session".equals(normalized)
-                || "active".equals(normalized);
+        return SessionLiveness.isLiveClassStatus(status);
     }
 
     private void loadTeacherClasses() {
@@ -458,7 +559,13 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                 int liveCount = 0;
                 for (DataSnapshot classSnap : classes) {
                     if (isLiveClassStatus(classSnap.child("status").getValue(String.class))) liveCount++;
-                    renderClassCard(classSnap);
+                }
+                boolean hasAnyLive = liveCount > 0;
+                for (DataSnapshot classSnap : classes) {
+                    renderClassCard(classSnap, hasAnyLive);
+                }
+                if (btnGenerateCode != null) {
+                    btnGenerateCode.setAlpha(hasAnyLive ? 0.55f : 1.0f);
                 }
                 updateLiveHeader(liveCount);
                 verifyLiveSessions(snapshot);
@@ -543,7 +650,7 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         });
     }
 
-    private void renderClassCard(DataSnapshot snap) {
+    private void renderClassCard(DataSnapshot snap, boolean hasAnyLive) {
         String classId = snap.getKey();
         String name = snap.child("name").exists() ? snap.child("name").getValue(String.class) : snap.child("title").getValue(String.class);
         String status = snap.child("status").getValue(String.class);
@@ -623,6 +730,7 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         } else {
             btnStart.setVisibility(View.VISIBLE);
             btnStart.setText(getString(R.string.btn_start_class_session));
+            btnStart.setAlpha(hasAnyLive ? 0.55f : 1.0f);
             btnEnd.setVisibility(View.GONE);
         }
 

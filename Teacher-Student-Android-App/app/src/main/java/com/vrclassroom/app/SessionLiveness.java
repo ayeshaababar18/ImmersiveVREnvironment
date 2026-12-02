@@ -41,6 +41,24 @@ public final class SessionLiveness {
                 || "live".equals(normalized) || "in_session".equals(normalized);
     }
 
+    /** True if a class status string means it is currently marked live or in session. */
+    public static boolean isLiveClassStatus(String status) {
+        if (status == null) return false;
+        String normalized = status.trim().toLowerCase(Locale.US);
+        return "live".equals(normalized) || "in_session".equals(normalized)
+                || "active".equals(normalized);
+    }
+
+    /** True if the session belongs to {@code teacherUid} (via teacherId or legacy teacherUid). */
+    public static boolean isOwnedByTeacher(DataSnapshot session, String teacherUid) {
+        if (session == null || teacherUid == null || teacherUid.isEmpty()) return false;
+        String ownerId = session.child("teacherId").getValue(String.class);
+        if (ownerId == null || ownerId.isEmpty()) {
+            ownerId = session.child("teacherUid").getValue(String.class);
+        }
+        return teacherUid.equals(ownerId);
+    }
+
     /** Latest of the known activity timestamps, or 0 when none is present. */
     public static long lastActiveMillis(Long lastActiveAt, Long updatedAt, Long startedAt, Long createdAt) {
         long latest = 0L;

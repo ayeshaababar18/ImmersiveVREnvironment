@@ -2073,6 +2073,7 @@ jmbvmNOFMKwY+MhBp70RmynTVQ==
         let teacherClasses = {};
         let activeLiveClassId = null;
         let activeLiveRoomCode = null;
+        let startClassInFlight = false;
         let jitsiApiInstance = null;
         let sessionTimerInterval = null;
         let sessionStartTimestamp = null;
@@ -3043,6 +3044,7 @@ function buildEndClassPlan(roomCode, participants, nowMs) {
                         return;
                     }
 
+                    const classEntries = [];
                     snap.forEach(child => {
                         const classId = child.key;
                         const data = child.val();
@@ -3051,10 +3053,14 @@ function buildEndClassPlan(roomCode, participants, nowMs) {
                         const isLive = isLiveStatus(data.status);
                         if (isLive) activeCount++;
 
-                        const students = data.enrolledStudents || {};
-                        const stuCount = Object.keys(students).length;
+                        const stuCount = Object.keys(data.enrolledStudents || {}).length;
                         totalStudentsCount += stuCount;
+                        classEntries.push({ classId, data, isLive, stuCount });
+                    });
 
+                    const hasAnyLiveClass = activeCount > 0 || Boolean(activeLiveRoomCode && activeLiveClassId);
+                    classEntries.forEach(({ classId, data, isLive, stuCount }) => {
+                        const blockedByLive = !isLive && hasAnyLiveClass;
                         const card = document.createElement('div');
                         card.className = 'class-card';
                         card.innerHTML = `
@@ -3085,7 +3091,7 @@ function buildEndClassPlan(roomCode, participants, nowMs) {
                                         End
                                     </button>
                                 ` : `
-                                    <button class="btn btn-success btn-sm" onclick="startClassLive('${classId}')" style="flex:1;">
+                                    <button class="btn btn-success btn-sm" onclick="startClassLive('${classId}')" style="flex:1; ${blockedByLive ? 'opacity:0.55;' : ''}" title="${blockedByLive ? 'Another class is already live. End it first before starting this class.' : ''}">
                                         🚀 Start Session
                                     </button>
                                     <button class="btn btn-secondary btn-sm btn-icon" onclick="openEditClassModal('${classId}')" title="Edit Class Name">
@@ -3568,14 +3574,86 @@ function buildEndClassPlan(roomCode, participants, nowMs) {
             const select = document.getElementById('live-start-class-select');
             select.innerHTML = '<option value="">Choose Class to Broadcast...</option>';
             for (let id in teacherClasses) {
+                const c = teacherClasses[id];
                 const opt = document.createElement('option');
                 opt.value = id;
-                opt.textContent = `${teacherClasses[id].name} (Room: ${teacherClasses[id].roomCode})`;
+                const liveTag = isLiveStatus(c.status) ? ' [LIVE]' : '';
+                opt.textContent = `${c.name} (Room: ${c.roomCode})${liveTag}`;
                 select.appendChild(opt);
             }
         }
 
+        function findLocalLiveClassId() {
+            if (activeLiveClassId && teacherClasses[activeLiveClassId]) return activeLiveClassId;
+            return Object.keys(teacherClasses).find(id => teacherClasses[id] && isLiveStatus(teacherClasses[id].status)) || null;
+        }
+
+        function getActiveLiveConflictMessage(liveName, requestedName) {
+            const liveLabel = liveName || 'Another class';
+            if (requestedName) {
+                return `"${liveLabel}" is already live. End that class first before starting "${requestedName}".`;
+            }
+            return `"${liveLabel}" is already live. Only one class can run at a time.`;
+        }
+
+        async function closeStaleClassBeforeStart(classId, code, sessionExists) {
+            const updates = {};
+            const now = Date.now();
+            if (sessionExists && code) {
+                updates[`sessions/${code}/status`] = 'closed';
+                updates[`sessions/${code}/closedAt`] = now;
+                updates[`sessions/${code}/updatedAt`] = now;
+                updates[`sessions/${code}/endReason`] = 'stale_timeout';
+            }
+            updates[`classes/${classId}/status`] = 'idle';
+            updates[`classes/${classId}/activeSessionCode`] = null;
+            try {
+                await db.ref().update(updates);
+            } catch (err) {
+                if (sessionExists) {
+                    await db.ref().update({
+                        [`classes/${classId}/status`]: 'idle',
+                        [`classes/${classId}/activeSessionCode`]: null
+                    }).catch(() => {});
+                }
+            }
+        }
+
+        async function findRunningClassInFirebase(teacherUid) {
+            const snap = await db.ref('classes').orderByChild('teacherId').equalTo(teacherUid).once('value');
+            const allClasses = snap.val() || teacherClasses || {};
+            const now = Date.now();
+            for (const cid of Object.keys(allClasses)) {
+                const c = allClasses[cid];
+                if (!c || !isLiveStatus(c.status)) continue;
+                const code = c.activeSessionCode;
+                if (!code) {
+                    await closeStaleClassBeforeStart(cid, null, false);
+                    continue;
+                }
+                const sSnap = await db.ref('sessions/' + code).once('value');
+                const sVal = sSnap.val();
+                if (!sVal || !isSessionRunning(sVal) || isSessionStale(sVal, now)) {
+                    await closeStaleClassBeforeStart(cid, code, Boolean(sVal));
+                    continue;
+                }
+                return { classId: cid, classData: c, roomCode: code };
+            }
+            return null;
+        }
+
         function quickStartSession() {
+            if (activeLiveRoomCode && activeLiveClassId) {
+                const runningName = (teacherClasses[activeLiveClassId] && teacherClasses[activeLiveClassId].name) || 'Current class';
+                switchTab('live');
+                showToast(`"${runningName}" is already live. End it before starting another class.`, 'info');
+                return;
+            }
+            const existingLiveId = findLocalLiveClassId();
+            if (existingLiveId) {
+                startClassLive(existingLiveId);
+                return;
+            }
             const classIds = Object.keys(teacherClasses);
             if (classIds.length > 0) {
                 startClassLive(classIds[0]);
@@ -3593,39 +3671,74 @@ function buildEndClassPlan(roomCode, participants, nowMs) {
             startClassLive(classId);
         }
 
-        function startClassLive(classId) {
+        async function startClassLive(classId) {
             const data = teacherClasses[classId];
-            if (!data) return;
-            const roomCode = data.roomCode || generateRoomCode();
+            if (!data || !currentAuthUser) return;
+            if (startClassInFlight) {
+                showToast('Starting class session, please wait...', 'info');
+                return;
+            }
 
-            // Set session in Firebase
-            const updates = {};
-            updates[`classes/${classId}/status`] = 'live';
-            updates[`classes/${classId}/activeSessionCode`] = roomCode;
-            updates[`sessions/${roomCode}/classId`] = classId;
-            updates[`sessions/${roomCode}/className`] = data.name;
-            updates[`sessions/${roomCode}/teacherUid`] = currentAuthUser.uid;
-            updates[`sessions/${roomCode}/teacherName`] = currentUserProfile.displayName;
-            updates[`sessions/${roomCode}/status`] = 'active';
-            updates[`sessions/${roomCode}/startedAt`] = firebase.database.ServerValue.TIMESTAMP;
-            // The rules and issueAgoraToken identify the session owner by teacherId.
-            updates[`sessions/${roomCode}/teacherId`] = currentAuthUser.uid;
-            updates[`sessions/${roomCode}/lastActiveAt`] = firebase.database.ServerValue.TIMESTAMP;
-            updates[`sessions/${roomCode}/updatedAt`] = firebase.database.ServerValue.TIMESTAMP;
-            // The room code is reused across sessions of a class; clear the previous end markers.
-            updates[`sessions/${roomCode}/endReason`] = null;
-            updates[`sessions/${roomCode}/closedAt`] = null;
-            updates[`sessions/${roomCode}/endedAt`] = null;
+            if (activeLiveRoomCode) {
+                if (activeLiveClassId === classId) {
+                    switchTab('live');
+                    showToast(`"${data.name || 'Class'}" is already live.`, 'info');
+                    return;
+                }
+                const runningName = (teacherClasses[activeLiveClassId] && teacherClasses[activeLiveClassId].name) || 'another class';
+                showToast(getActiveLiveConflictMessage(runningName, data.name), 'error');
+                return;
+            }
 
-            db.ref().update(updates)
-                .then(() => {
-                    launchLiveInterface(classId, roomCode, data.name);
-                    showToast(`Broadcast started for "${data.name}"!`, 'success');
-                })
-                .catch(err => showToast('Failed to start session: ' + err.message, 'error'));
+            startClassInFlight = true;
+            try {
+                const running = await findRunningClassInFirebase(currentAuthUser.uid);
+                if (running) {
+                    if (running.classId === classId) {
+                        launchLiveInterface(classId, running.roomCode, running.classData.name || data.name);
+                        showToast(`"${running.classData.name || data.name}" is already live. Resumed active session.`, 'info');
+                        return;
+                    }
+                    showToast(getActiveLiveConflictMessage(running.classData.name, data.name), 'error');
+                    return;
+                }
+
+                const roomCode = data.roomCode || generateRoomCode();
+                const updates = {};
+                updates[`classes/${classId}/status`] = 'live';
+                updates[`classes/${classId}/activeSessionCode`] = roomCode;
+                updates[`sessions/${roomCode}/classId`] = classId;
+                updates[`sessions/${roomCode}/className`] = data.name;
+                updates[`sessions/${roomCode}/teacherUid`] = currentAuthUser.uid;
+                updates[`sessions/${roomCode}/teacherName`] = currentUserProfile.displayName;
+                updates[`sessions/${roomCode}/status`] = 'active';
+                updates[`sessions/${roomCode}/startedAt`] = firebase.database.ServerValue.TIMESTAMP;
+                // The rules and issueAgoraToken identify the session owner by teacherId.
+                updates[`sessions/${roomCode}/teacherId`] = currentAuthUser.uid;
+                updates[`sessions/${roomCode}/lastActiveAt`] = firebase.database.ServerValue.TIMESTAMP;
+                updates[`sessions/${roomCode}/updatedAt`] = firebase.database.ServerValue.TIMESTAMP;
+                // The room code is reused across sessions of a class; clear the previous end markers.
+                updates[`sessions/${roomCode}/endReason`] = null;
+                updates[`sessions/${roomCode}/closedAt`] = null;
+                updates[`sessions/${roomCode}/endedAt`] = null;
+
+                await db.ref().update(updates);
+                launchLiveInterface(classId, roomCode, data.name);
+                showToast(`Broadcast started for "${data.name}"!`, 'success');
+            } catch (err) {
+                showToast('Failed to start session: ' + (err && err.message ? err.message : err), 'error');
+            } finally {
+                startClassInFlight = false;
+            }
         }
 
         function rejoinLiveSession(classId, roomCode) {
+            if (activeLiveRoomCode && activeLiveClassId && activeLiveClassId !== classId) {
+                const runningName = (teacherClasses[activeLiveClassId] && teacherClasses[activeLiveClassId].name) || 'another class';
+                showToast(getActiveLiveConflictMessage(runningName, teacherClasses[classId] && teacherClasses[classId].name), 'error');
+                switchTab('live');
+                return;
+            }
             const data = teacherClasses[classId];
             launchLiveInterface(classId, roomCode, data ? data.name : "Virtual Classroom");
         }
