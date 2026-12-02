@@ -309,9 +309,9 @@
       }
     });
 
-    // Gaze progress ring component: visible animated progress arc over 2000ms (2s) fuse duration
+    // Gaze progress ring component: visible animated progress arc over 1200ms (1.2s) fuse duration
     AFRAME.registerComponent('gaze-progress', {
-      schema: { duration: { type: 'number', default: 2000 } },
+      schema: { duration: { type: 'number', default: 1200 } },
       init: function () {
         var THREE = AFRAME.THREE || window.THREE;
         this.isFusing = false;
@@ -1129,11 +1129,11 @@
     <!-- Camera Rig: yaw 0 (panorama yawOffset is single yaw source) -->
     <a-entity id="camera-rig" position="0 1.65 0" rotation="0 0 0">
       <a-camera id="main-camera" near="0.05" far="500" look-controls wasd-controls="enabled:false" camera-pitch-clamp>
-        <!-- Reticle Cursor: auto-clicks clickable items after 2s gaze (fuse: true; fuseTimeout: 2000) -->
+        <!-- Reticle Cursor: auto-clicks clickable items after 1.2s gaze (fuse: true; fuseTimeout: 1200) -->
         <a-entity id="vr-cursor"
-          cursor="fuse: true; fuseTimeout: 2000"
+          cursor="fuse: true; fuseTimeout: 1200"
           raycaster="objects: .clickable; interval: 20; near: 0.05; far: 50"
-          gaze-progress="duration: 2000"
+          gaze-progress="duration: 1200"
           position="0 0 -1"
           geometry="primitive: ring; radiusInner: 0.008; radiusOuter: 0.014"
           material="color: #38bdf8; shader: flat; opacity: 0.9; depthTest: false">

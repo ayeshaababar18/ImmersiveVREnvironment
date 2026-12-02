@@ -1198,7 +1198,11 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         StudentIdentifier.Resolution resolved =
                 StudentIdentifier.resolve(new ArrayList<>(matchesByUid.values()));
         if (StudentIdentifier.STATUS_NONE.equals(resolved.status)) {
-            Toast.makeText(this, getString(R.string.error_student_not_found, typed), Toast.LENGTH_SHORT).show();
+            boolean lookedUpByEmail = StudentIdentifier.KIND_EMAIL.equals(StudentIdentifier.classify(typed).kind);
+            String notFoundMsg = lookedUpByEmail
+                    ? getString(R.string.error_student_email_not_found)
+                    : getString(R.string.error_student_not_found, typed);
+            Toast.makeText(this, notFoundMsg, Toast.LENGTH_SHORT).show();
             finishEnroll(flightKey, callback, false);
         } else if (StudentIdentifier.STATUS_MANY.equals(resolved.status)) {
             Toast.makeText(this, R.string.error_enroll_ambiguous, Toast.LENGTH_SHORT).show();

@@ -1717,7 +1717,7 @@
                             </div>
                             <div id="rejoin-requests-box" style="display:none; margin-bottom:10px;"></div>
                             <div id="live-students-list" class="students-roster-list">
-                                <div class="table-empty">Waiting for students to join with Room Code...</div>
+                                <div class="table-empty">Waiting for students to join...</div>
                             </div>
                         </div>
                     </div>
@@ -3510,7 +3510,9 @@ function buildEndClassPlan(roomCode, participants, nowMs) {
                 // A teacher match counts as "none", so the message does not reveal that a teacher account exists.
                 const resolved = resolveStudent(matches);
                 if (resolved.status === 'none') {
-                    showToast(`No student found for ${typed}`, 'error');
+                    showToast(ident.kind === 'email'
+                        ? 'No student found with this email'
+                        : `No student found for ${typed}`, 'error');
                     return;
                 }
                 if (resolved.status === 'many') {
@@ -3538,7 +3540,7 @@ function buildEndClassPlan(roomCode, participants, nowMs) {
                             if (result.committed) {
                                 showToast(`Enrolled "${label}" to class!`, 'success');
                             } else {
-                                showToast('Student already enrolled', 'info');
+                                showToast('Student is already enrolled in this class', 'info');
                             }
                         });
                     });
@@ -4006,7 +4008,7 @@ function buildEndClassPlan(roomCode, participants, nowMs) {
             list.innerHTML = '';
             document.getElementById('live-stu-count').innerText = sorted.length;
             if (sorted.length === 0) {
-                list.innerHTML = '<div class="table-empty">Waiting for students to join with Room Code...</div>';
+                list.innerHTML = '<div class="table-empty">Waiting for students to join...</div>';
                 return;
             }
 

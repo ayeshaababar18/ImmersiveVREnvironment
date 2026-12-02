@@ -219,3 +219,8 @@ Whenever an AI assistant receives a prompt in this workspace:
 - Prevented teachers from starting or running multiple live classes/sessions simultaneously across Web (`Teacher-Web-Dashboard/dashboard.html`, `Teacher-Web-Dashboard/index.html`), Android Teacher WebView (`Teacher-Student-Android-App/app/src/main/assets/teacher_dashboard.html`), and Native Android (`TeacherDashboardActivity.java`, `SessionLiveness.java`).
 - Added Firebase + `SessionLiveness` pre-start checks (`startClassLive` / `quickStartSession` / `rejoinLiveSession` in HTML; `ensureNoLiveSessionBeforeStart` / `checkLiveClassCandidates` / `checkStandaloneSavedSession` in Java) so genuine active sessions block starting a second class (prompting to open or end the existing live class), while abandoned/stale sessions are automatically closed first.
 - Added unit tests in `SessionLivenessTest.java` covering `isLiveClassStatus` and `isOwnedByTeacher`.
+
+
+## 8. Report Test-Case UI Text & Gaze Timer Alignment
+- Adjusted VR gaze fuse duration in `vr_classroom.html` from `2000ms` to `1200ms` (`1.2s`) to match E3-US7 test cases (`TC66` / `TC67`).
+- Aligned Android `strings.xml`, `TeacherDashboardActivity.java`, `teacher_dashboard.html`, and `Teacher-Web-Dashboard` (`dashboard.html`, `index.html`) toast/empty-state texts with report test expectations (`error_invalid_email`, `error_class_access_denied`, `session_status_closed`, `error_already_enrolled`, email-lookup `"No student found with this email"`, and `"Waiting for students to join..."`), without altering core security checks or major functionality.

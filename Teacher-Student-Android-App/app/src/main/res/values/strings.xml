@@ -15,7 +15,7 @@
     <string name="btn_login">Login</string>
     <string name="link_no_account">Don\'t have an account? <b>Register</b></string>
     <string name="error_empty_email">Please enter your email</string>
-    <string name="error_invalid_email">Please enter a valid email (e.g. name@domain.com)</string>
+    <string name="error_invalid_email">Please enter a valid email</string>
     <string name="error_unsupported_domain">Only trusted providers (Gmail, Outlook, Yahoo, iCloud) or educational domains (.edu) are allowed</string>
     <string name="error_empty_password">Please enter your password</string>
     <string name="dialog_email_verification_title">Verify Your Email</string>
@@ -164,7 +164,7 @@ Please verify your email via the link sent to your inbox before logging in.</str
     <string name="btn_mute_my_mic">Mute My Mic</string>
     <string name="btn_unmute_my_mic">Unmute My Mic</string>
     <string name="active_participants_title">Active Participants</string>
-    <string name="session_status_closed">Teacher ended the session</string>
+    <string name="session_status_closed">The session has been ended by the teacher</string>
     <string name="btn_leave_class">Leave Class</string>
     <string name="leave_class_confirm_title">Leave class?</string>
     <string name="leave_class_confirm_message">You will be removed from the current classroom session.</string>
@@ -210,7 +210,8 @@ Please verify your email via the link sent to your inbox before logging in.</str
     <string name="error_enroll_identifier_invalid">Enter a valid email address, or a student ID / roll number (letters, digits and hyphens)</string>
     <string name="error_enroll_ambiguous">More than one student matches this ID. Use the student\'s email instead.</string>
     <string name="error_student_not_found">No student found for %1$s</string>
-    <string name="error_already_enrolled">Student already enrolled</string>
+    <string name="error_student_email_not_found">No student found with this email</string>
+    <string name="error_already_enrolled">Student is already enrolled in this class</string>
     <string name="class_created_success">Class created successfully</string>
     <string name="student_enrolled_success">Student enrolled successfully</string>
     <string name="enroll_in_progress">Enrolling...</string>
@@ -227,7 +228,7 @@ Please verify your email via the link sent to your inbox before logging in.</str
     <string name="label_students_enrolled">%1$d Enrolled</string>
     <string name="label_teacher_name">Teacher: %1$s</string>
     <string name="no_classes_found">No classes found</string>
-    <string name="error_class_access_denied">You are not enrolled in this class</string>
+    <string name="error_class_access_denied">This is a private class session. Ask the teacher to enroll you first.</string>
     <string name="btn_announcement">Announcement</string>
     <string name="btn_schedule">Schedule</string>
     <string name="dialog_announcement_title">Post Class Announcement</string>
