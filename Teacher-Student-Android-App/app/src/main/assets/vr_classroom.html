@@ -2380,6 +2380,7 @@
         p2p: { enabled: false }   // disable P2P so all tracks route via MCU (required for screen share)
       };
       if (jitsiConn) { try { jitsiConn.disconnect(); } catch (ex) { } jitsiConn = null; }
+      clearAllRemoteAudio();
       jitsiConn = new JitsiMeetJS.JitsiConnection(null, null, c);
       console.log('[VR-JOIN] Trying', srv.domain, useBosh ? 'BOSH' : 'WebSocket', '| Room:', _jitsiRoomName);
 
@@ -2476,31 +2477,97 @@
       jitsiRoom.on(JitsiMeetJS.events.conference.TRACK_ADDED, handleRemoteTrack);
       jitsiRoom.on(JitsiMeetJS.events.conference.TRACK_REMOVED, handleRemoteTrackRemoved);
       jitsiRoom.on(JitsiMeetJS.events.conference.USER_JOINED, function () { setUsers(jitsiRoom.getParticipantCount() + 1); });
-      jitsiRoom.on(JitsiMeetJS.events.conference.USER_LEFT, function () { setUsers(Math.max(1, jitsiRoom.getParticipantCount())); });
+      jitsiRoom.on(JitsiMeetJS.events.conference.USER_LEFT, function (id) {
+        clearParticipantAudio(id);
+        setUsers(Math.max(1, jitsiRoom.getParticipantCount()));
+      });
       jitsiRoom.join();
     }
 
-    // â”€â”€ Remote track handler (Audio & Video Screen Share) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // —— Remote track handler (Multi-participant Audio & Video Screen Share) ——
     var screenTrk = null, camTrk = null;
+    var remoteAudioEls = {};
+
+    function getRemoteAudioKey(track) {
+      if (!track) return '';
+      var pid = '';
+      var tid = '';
+      try { if (track.getParticipantId) pid = track.getParticipantId() || ''; } catch (e) { }
+      try { if (track.getId) tid = track.getId() || ''; } catch (e) { }
+      return (pid || 'remote') + '::' + (tid || 'audio');
+    }
+
+    function attachRemoteAudioTrack(track) {
+      var key = getRemoteAudioKey(track);
+      var existing = remoteAudioEls[key];
+      if (existing) {
+        try { track.detach(existing); } catch (e) { }
+        try { existing.pause(); existing.srcObject = null; } catch (e) { }
+        if (existing.parentNode) existing.parentNode.removeChild(existing);
+        delete remoteAudioEls[key];
+      }
+      var a = document.createElement('audio');
+      a.className = 'remote-participant-audio';
+      a.setAttribute('data-track-key', key);
+      a.autoplay = true;
+      a.muted = false;
+      a.volume = 1.0;
+      a.setAttribute('playsinline', '');
+      a.setAttribute('webkit-playsinline', '');
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      remoteAudioEls[key] = a;
+
+      console.log('[VR] Remote audio track received (' + key + '), attaching dedicated audio element');
+      track.attach(a);
+      function tryAudioPlay(attempt) {
+        if (!remoteAudioEls[key]) return;
+        var p = a.play();
+        if (p && p.catch) {
+          p.catch(function (e) {
+            console.warn('[VR] Remote audio play() warning (' + key + '):', e);
+            if (attempt < 3) setTimeout(function () { tryAudioPlay(attempt + 1); }, 300 * attempt);
+          });
+        }
+      }
+      tryAudioPlay(1);
+    }
+
+    function detachRemoteAudioTrack(track) {
+      var key = getRemoteAudioKey(track);
+      var a = remoteAudioEls[key];
+      if (!a) return;
+      try { track.detach(a); } catch (e) { }
+      try { a.pause(); a.srcObject = null; } catch (e) { }
+      if (a.parentNode) a.parentNode.removeChild(a);
+      delete remoteAudioEls[key];
+    }
+
+    function clearParticipantAudio(participantId) {
+      if (!participantId) return;
+      Object.keys(remoteAudioEls).forEach(function (key) {
+        if (key.indexOf(participantId + '::') === 0) {
+          var a = remoteAudioEls[key];
+          try { a.pause(); a.srcObject = null; } catch (e) { }
+          if (a && a.parentNode) a.parentNode.removeChild(a);
+          delete remoteAudioEls[key];
+        }
+      });
+    }
+
+    function clearAllRemoteAudio() {
+      Object.keys(remoteAudioEls).forEach(function (key) {
+        var a = remoteAudioEls[key];
+        try { a.pause(); a.srcObject = null; } catch (e) { }
+        if (a && a.parentNode) a.parentNode.removeChild(a);
+        delete remoteAudioEls[key];
+      });
+    }
 
     function handleRemoteTrack(track) {
       if (track.isLocal()) return;
       if (track.getType() === 'audio') {
-        console.log('[VR] Remote audio track received, attaching to teacher-audio element');
-        var a = document.getElementById('teacher-audio');
-        if (!a) {
-          a = document.createElement('audio');
-          a.id = 'teacher-audio';
-          a.autoplay = true;
-          a.setAttribute('playsinline', '');
-          a.setAttribute('webkit-playsinline', '');
-          document.body.appendChild(a);
-        }
-        track.attach(a);
-        var p = a.play();
-        if (p && p.catch) {
-          p.catch(function (e) { console.warn('[VR] Remote audio play() warning:', e); });
-        }
+        attachRemoteAudioTrack(track);
         return;
       }
       if (track.getType() === 'video') {
@@ -2552,6 +2619,10 @@
     }
 
     function handleRemoteTrackRemoved(track) {
+      if (track.getType() === 'audio') {
+        detachRemoteAudioTrack(track);
+        return;
+      }
       if (track.getType() === 'video') {
         var vtype = 'camera';
         try { vtype = (track.getVideoType ? track.getVideoType() : 'camera') || 'camera'; } catch (e) { }

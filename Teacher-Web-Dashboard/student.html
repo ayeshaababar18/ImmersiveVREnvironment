@@ -954,19 +954,57 @@
           jitsiRoom.on(JitsiMeetJS.events.conference.TRACK_ADDED, handleRemoteTrack);
           jitsiRoom.on(JitsiMeetJS.events.conference.TRACK_REMOVED, handleRemoteTrackRemoved);
           jitsiRoom.on(JitsiMeetJS.events.conference.USER_JOINED, () => updateParticipantCount(jitsiRoom.getParticipantCount() + 1));
-          jitsiRoom.on(JitsiMeetJS.events.conference.USER_LEFT, () => updateParticipantCount(Math.max(1, jitsiRoom.getParticipantCount())));
+          jitsiRoom.on(JitsiMeetJS.events.conference.USER_LEFT, (id) => {
+              clearParticipantAudioWeb(id);
+              updateParticipantCount(Math.max(1, jitsiRoom.getParticipantCount()));
+          });
 
           jitsiRoom.join();
+      }
+
+      const remoteAudioElsWeb = {};
+
+      function getRemoteAudioKeyWeb(track) {
+          if (!track) return '';
+          let pid = '';
+          let tid = '';
+          try { if (track.getParticipantId) pid = track.getParticipantId() || ''; } catch (e) {}
+          try { if (track.getId) tid = track.getId() || ''; } catch (e) {}
+          return (pid || 'remote') + '::' + (tid || 'audio');
+      }
+
+      function clearParticipantAudioWeb(participantId) {
+          if (!participantId) return;
+          Object.keys(remoteAudioElsWeb).forEach((key) => {
+              if (key.indexOf(participantId + '::') === 0) {
+                  const a = remoteAudioElsWeb[key];
+                  try { a.pause(); a.srcObject = null; } catch (e) {}
+                  if (a && a.parentNode) a.parentNode.removeChild(a);
+                  delete remoteAudioElsWeb[key];
+              }
+          });
       }
 
       function handleRemoteTrack(track) {
           if (track.isLocal()) return;
 
           if (track.getType() === 'audio') {
+              const key = getRemoteAudioKeyWeb(track);
+              const existing = remoteAudioElsWeb[key];
+              if (existing) {
+                  try { track.detach(existing); } catch (e) {}
+                  if (existing.parentNode) existing.parentNode.removeChild(existing);
+                  delete remoteAudioElsWeb[key];
+              }
               const a = document.createElement('audio');
               a.autoplay = true;
+              a.muted = false;
+              a.volume = 1.0;
+              a.setAttribute('playsinline', '');
+              a.setAttribute('webkit-playsinline', '');
               a.style.display = 'none';
               document.body.appendChild(a);
+              remoteAudioElsWeb[key] = a;
               track.attach(a);
               a.play().catch(() => {});
               return;
@@ -1028,6 +1066,17 @@
       }
 
       function handleRemoteTrackRemoved(track) {
+          if (track.getType() === 'audio') {
+              const key = getRemoteAudioKeyWeb(track);
+              const a = remoteAudioElsWeb[key];
+              if (a) {
+                  try { track.detach(a); } catch (e) {}
+                  try { a.pause(); a.srcObject = null; } catch (e) {}
+                  if (a.parentNode) a.parentNode.removeChild(a);
+                  delete remoteAudioElsWeb[key];
+              }
+              return;
+          }
           if (track.getType() === 'video') {
               if (track.getVideoType() === 'desktop') screenTrk = null;
               else camTrk = null;
