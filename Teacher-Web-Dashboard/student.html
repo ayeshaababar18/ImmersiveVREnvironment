@@ -1227,8 +1227,21 @@
       // so an unrelated change (heartbeat) never switches off a live microphone.
       function setTeacherMuteLock(locked) {
           locked = (locked === true || locked === 'true');
-          if (micState.locked === locked) {
+          const wasLocked = micState.locked;
+          if (wasLocked === locked) {
               if (locked && localAudioTrack && localAudioTrack.isMuted && !localAudioTrack.isMuted()) localAudioTrack.mute().catch(() => {});
+              return;
+          }
+          if (!locked && wasLocked === true) {
+              applyMicState({ micOn: true, locked: false });
+              if (localAudioTrack) {
+                  localAudioTrack.unmute().catch(() => {
+                      applyMicState({ micOn: false, locked: false });
+                      updateMicUI();
+                  });
+              }
+              showNotice('Teacher unmuted your microphone', 3000);
+              updateMicUI();
               return;
           }
           applyMicState(micReducer(micState, { type: locked ? 'lock' : 'unlock' }));
@@ -1305,7 +1318,6 @@
       }
 
       function endClass() {
-          handleWebExplicitLeave();
           if (confirm("Are you sure you want to leave the classroom?")) {
               handleWebExplicitLeave();
               if (window.AndroidBridge && window.AndroidBridge.endClass) {

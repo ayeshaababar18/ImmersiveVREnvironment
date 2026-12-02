@@ -17,6 +17,7 @@ import android.view.MotionEvent;
 
 import androidx.webkit.WebViewAssetLoader;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -46,6 +47,7 @@ public class StudentSessionActivity extends AppCompatActivity {
     private volatile boolean isVrActive = false;
     private boolean rTriggerDown = false;
     private boolean lTriggerDown = false;
+    private AlertDialog leaveConfirmDialog;
 
     // Teacher mute lock (Requirement 4). The last known value is kept when a read fails (4.12).
     // teacherMuteKnown is false until the first participant snapshot arrives; the page refuses
@@ -175,6 +177,9 @@ public class StudentSessionActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (leaveConfirmDialog != null && leaveConfirmDialog.isShowing()) {
+            leaveConfirmDialog.dismiss();
+        }
         markStudentLeft();
         detachModerationListeners();
         super.onDestroy();
@@ -396,10 +401,33 @@ public class StudentSessionActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public void requestEndClass() {
+            runOnUiThread(() -> confirmLeaveSession());
+        }
+
+        @JavascriptInterface
         public void endClass() {
             markStudentLeft();
             runOnUiThread(() -> finish());
         }
+    }
+
+    private void confirmLeaveSession() {
+        if (isFinishing() || isDestroyed()) return;
+        if (leaveConfirmDialog != null && leaveConfirmDialog.isShowing()) return;
+        leaveConfirmDialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.leave_class_confirm_title)
+                .setMessage(R.string.leave_class_confirm_message)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.btn_leave_class_short, (d, which) -> {
+                    if (webView != null) {
+                        webView.evaluateJavascript("if(window.handleVRExplicitLeave) window.handleVRExplicitLeave();", null);
+                    }
+                    markStudentLeft();
+                    finish();
+                })
+                .create();
+        leaveConfirmDialog.show();
     }
 
     private void attachModerationListeners() {
@@ -469,11 +497,18 @@ public class StudentSessionActivity extends AppCompatActivity {
                 // Only the boolean true is a lock (same rule as MuteLock / buildJoinData).
                 boolean locked = MuteLock.isTrue(snapshot.child("mutedByTeacher").getValue());
                 boolean newlyLocked = teacherMuteKnown && !teacherMuteLocked && locked;
+                boolean newlyUnlocked = teacherMuteKnown && teacherMuteLocked && !locked;
                 teacherMuteLocked = locked;
                 teacherMuteKnown = true;
-                if (locked) isMuted = true;
+                if (locked) {
+                    isMuted = true;
+                } else if (newlyUnlocked) {
+                    isMuted = false;
+                }
                 if (newlyLocked) {
                     runOnUiThread(() -> Toast.makeText(StudentSessionActivity.this, "You were muted by the teacher", Toast.LENGTH_SHORT).show());
+                } else if (newlyUnlocked) {
+                    runOnUiThread(() -> Toast.makeText(StudentSessionActivity.this, "Teacher unmuted your microphone", Toast.LENGTH_SHORT).show());
                 }
                 pushLockStateToPage();
 
@@ -549,8 +584,7 @@ public class StudentSessionActivity extends AppCompatActivity {
             webView.evaluateJavascript("if(window.exitVR) window.exitVR();", null);
             return;
         }
-        markStudentLeft();
-        super.onBackPressed();
+        confirmLeaveSession();
     }
 
     @Override

@@ -3752,6 +3752,12 @@ function buildEndClassPlan(roomCode, participants, nowMs) {
             rosterSeeded = false;
             isMutedAllLive = false;
             updateMuteAllButton();
+            db.ref('sessions/' + roomCode + '/isMuted').once('value').then(snap => {
+                if (activeLiveRoomCode === roomCode) {
+                    isMutedAllLive = Boolean(snap.val());
+                    updateMuteAllButton();
+                }
+            }).catch(() => {});
 
             switchTab('live');
             document.getElementById('live-idle-state').style.display = 'none';

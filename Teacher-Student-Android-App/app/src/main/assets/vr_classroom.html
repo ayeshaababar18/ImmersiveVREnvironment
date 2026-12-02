@@ -331,7 +331,9 @@
         this.el.object3D.add(this.mesh);
 
         var self = this;
-        this.el.addEventListener('fusing', function () {
+        this.el.addEventListener('fusing', function (evt) {
+          var tgt = evt && evt.detail && evt.detail.intersectedEl;
+          if (tgt && typeof isEntityVisible === 'function' && !isEntityVisible(tgt)) return;
           self.isFusing = true;
           self.fuseStartTime = performance.now();
           self.mesh.visible = true;
@@ -372,6 +374,7 @@
         var lastTrigger = 0;
 
         function doAction(evt) {
+          if (typeof isEntityVisible === 'function' && !isEntityVisible(el)) return;
           if (evt && evt.stopPropagation) evt.stopPropagation();
           var now = Date.now();
           if (now - lastTrigger < 350) return; // Prevent double firing
@@ -393,6 +396,7 @@
         }
 
         el.addEventListener('mouseenter', function (evt) {
+          if (typeof isEntityVisible === 'function' && !isEntityVisible(el)) return;
           console.log('[VR-BTN] (' + self.data.action + ') mouseenter');
           el.setAttribute('scale', '1.08 1.08 1.08');
           if (window.setVRHover) window.setVRHover(self.data.action);
@@ -403,6 +407,7 @@
           if (window.setVRHover && window.hoveredVRAction === self.data.action) window.setVRHover(null);
         });
         el.addEventListener('fusing', function (evt) {
+          if (typeof isEntityVisible === 'function' && !isEntityVisible(el)) return;
           console.log('[VR-BTN] (' + self.data.action + ') fusing');
           el.setAttribute('scale', '1.14 1.14 1.14');
         });
@@ -1192,8 +1197,9 @@
 
     <!-- VR Focus display is camera-locked inside #main-camera -->
 
-    <!-- World-fixed Classroom Controls Bar: 1.9m ahead, comfortable eye/tilt level, bold controller-clickable buttons -->
-    <a-entity id="vr-hud-console" position="0 0.82 -2.3" scale="1 1 1" rotation="-16 0 0">
+    <!-- World-fixed Classroom Controls Bar: 1.9m ahead, comfortable eye/tilt level, bold controller-clickable buttons.
+         Hidden in 2D flat mode; shown only inside cardboard/VR mode via syncVRHudConsoleVisibility(). -->
+    <a-entity id="vr-hud-console" visible="false" position="0 0.82 -2.3" scale="1 1 1" rotation="-16 0 0">
       <!-- Panel: 3.2m x 0.98m, two labelled groups (VIEW | CLASS), six 0.44m buttons on a 0.50m pitch.
            The button planes are invisible hit targets; the look (colour, border, icon, label, hover and
            selected states) is drawn into the 512x512 canvases by the render*Canvas() functions. -->
@@ -2304,7 +2310,17 @@
         // The lock can arrive while the track is being created: never unmute a locked (or unknown) state.
         if (unmuteAfter && micState.locked === false) {
           applyMicState({ micOn: true, locked: false });
-          localAudio.unmute().catch(function () { });
+          localAudio.unmute().then(function () {
+            if (window.AndroidBridge && window.AndroidBridge.setMuteState) {
+              try { window.AndroidBridge.setMuteState(false); } catch (e) { }
+            }
+          }).catch(function () {
+            applyMicState({ micOn: false, locked: micState.locked });
+            updateMicUI();
+            if (window.AndroidBridge && window.AndroidBridge.setMuteState) {
+              try { window.AndroidBridge.setMuteState(true); } catch (e) { }
+            }
+          });
         } else {
           applyMicState({ micOn: false, locked: micState.locked });
           localAudio.mute().catch(function () { });
@@ -2313,6 +2329,11 @@
       }).catch(function (e) {
         localAudioPending = false;
         console.warn('[VR] createLocalTracks warning:', e && (e.message || e));
+        applyMicState({ micOn: false, locked: micState.locked });
+        updateMicUI();
+        if (window.AndroidBridge && window.AndroidBridge.setMuteState) {
+          try { window.AndroidBridge.setMuteState(true); } catch (err) { }
+        }
       });
     }
 
@@ -3001,8 +3022,35 @@
     // so an unrelated change (heartbeat) never switches off a live microphone.
     function setTeacherMuteLock(locked) {
       locked = (locked === true || locked === 'true');
-      if (micState.locked === locked) {
+      var wasLocked = micState.locked;
+      if (wasLocked === locked) {
         if (locked && localAudio && localAudio.isMuted && !localAudio.isMuted()) localAudio.mute().catch(function () { });
+        return;
+      }
+      if (!locked && wasLocked === true) {
+        applyMicState({ micOn: true, locked: false });
+        if (!localAudio) {
+          initLocalAudio(true);
+        } else {
+          var unmuteRes = localAudio.unmute();
+          if (unmuteRes && unmuteRes.then) {
+            unmuteRes.then(function () {
+              if (window.AndroidBridge && window.AndroidBridge.setMuteState) {
+                try { window.AndroidBridge.setMuteState(false); } catch (e) { }
+              }
+            }).catch(function () {
+              applyMicState({ micOn: false, locked: false });
+              updateMicUI();
+              if (window.AndroidBridge && window.AndroidBridge.setMuteState) {
+                try { window.AndroidBridge.setMuteState(true); } catch (e) { }
+              }
+            });
+          } else if (window.AndroidBridge && window.AndroidBridge.setMuteState) {
+            try { window.AndroidBridge.setMuteState(false); } catch (e) { }
+          }
+        }
+        showNotice('Teacher unmuted your microphone', 3000);
+        updateMicUI();
         return;
       }
       applyMicState(micReducer(micState, { type: locked ? 'lock' : 'unlock' }));
@@ -3106,9 +3154,28 @@
       }
     }
 
+    function syncVRHudConsoleVisibility() {
+      var hud = document.getElementById('vr-hud-console');
+      if (!hud) return;
+      var focusActive = (typeof activeFocusSource !== 'undefined') ? activeFocusSource : null;
+      var show = isInVRMode() && !focusActive;
+      hud.setAttribute('visible', show ? 'true' : 'false');
+      var btns = hud.querySelectorAll('.vr-ctrl-btn');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].classList.toggle('clickable', show);
+      }
+      ['vr-cursor', 'laserControls', 'leftHand', 'rightHand'].forEach(function (id) {
+        var rEl = document.getElementById(id);
+        if (rEl && rEl.components && rEl.components.raycaster && rEl.components.raycaster.refreshObjects) {
+          try { rEl.components.raycaster.refreshObjects(); } catch (e) { }
+        }
+      });
+    }
+
     // 6.1, 6.2: reads the VR state, runs it through the reducer and writes inVR only when it changed.
     function syncVRPresence() {
       var inVrNow = isInVRMode();
+      syncVRHudConsoleVisibility();
       if (window.AndroidBridge && window.AndroidBridge.setVrActive) {
         try { window.AndroidBridge.setVrActive(inVrNow); } catch (e) { }
       }
@@ -3285,13 +3352,16 @@
     }
 
     function endClass() {
-      handleVRExplicitLeave();
-      if (window.AndroidBridge && window.AndroidBridge.endClass) {
-        window.AndroidBridge.endClass();
+      if (window.AndroidBridge && window.AndroidBridge.requestEndClass) {
+        window.AndroidBridge.requestEndClass();
         return;
       }
-      if (confirm('Leave classroom?')) {
+      if (confirm('Are you sure you want to leave the classroom?')) {
         handleVRExplicitLeave();
+        if (window.AndroidBridge && window.AndroidBridge.endClass) {
+          window.AndroidBridge.endClass();
+          return;
+        }
         if (jitsiRoom) jitsiRoom.leave();
         if (jitsiConn) jitsiConn.disconnect();
         window.location.href = 'about:blank';
@@ -4088,8 +4158,7 @@
         if (wCont) wCont.setAttribute('visible', 'false');
 
         // 2. Hide VR HUD console so it does not occlude the focus plane
-        var hud = document.getElementById('vr-hud-console');
-        if (hud) hud.setAttribute('visible', 'false');
+        syncVRHudConsoleVisibility();
 
         // 3. Show Camera-Locked VR Focus Display
         var vrCamFocus = document.getElementById('vr-camera-focus');
@@ -4202,9 +4271,8 @@
       var vrCamFocus = document.getElementById('vr-camera-focus');
       if (vrCamFocus) vrCamFocus.setAttribute('visible', 'false');
 
-      // Restore VR HUD console
-      var hud = document.getElementById('vr-hud-console');
-      if (hud) hud.setAttribute('visible', 'true');
+      // Restore VR HUD console only while actively in VR mode
+      syncVRHudConsoleVisibility();
 
       // Restore front-wall panels
       var sCont = document.getElementById('screen-container');
@@ -4453,6 +4521,7 @@
       setTimeout(refreshWb, 800);
       setTimeout(updateClassroomPanels, 900);
       setTimeout(updateClassroomPanels, 2200);
+      syncVRHudConsoleVisibility();
 
       var scene = document.querySelector('a-scene');
       if (scene) {
