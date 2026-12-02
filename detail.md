@@ -191,8 +191,8 @@
 - [x] Polish error presentation across Web Dashboard and Android apps (eliminate raw JSON/codes, remove default error signs, show clean user-facing toasts and alerts with live dismissal on typing).
 - [x] Fix Cardboard stereoscopic VR direct-touch raycasting (WebXR ArrayCamera + barrel distortion compensation + projected button hitboxes), Bluetooth remote mappings, and VR→2D Back button handling.
 - [x] Implement 5-minute kick cooldown and post-cooldown teacher rejoin permission request (Allow/Deny) across Student App, Teacher Android Session, and Teacher Web Dashboard.
-- [ ] Add network status and reconnect indicators inside the VR HUD.
-- [ ] Validate audio speakerphone routing and microphone permission handling across Android 12, 13, and 14+.
+- [x] Add network status and reconnect indicators inside the VR HUD.
+- [ ] Validate audio speakerphone routing and microphone permission handling across Android 12, 13, and 14+ on physical devices (`SessionAudioHelper` implemented for API 31+ `setCommunicationDevice` & permission filtering).
 - [ ] Finalize end-to-end integration tests between teacher web console and mobile student headset.
 
 ---
@@ -224,3 +224,9 @@ Whenever an AI assistant receives a prompt in this workspace:
 ## 8. Report Test-Case UI Text & Gaze Timer Alignment
 - Adjusted VR gaze fuse duration in `vr_classroom.html` from `2000ms` to `1200ms` (`1.2s`) to match E3-US7 test cases (`TC66` / `TC67`).
 - Aligned Android `strings.xml`, `TeacherDashboardActivity.java`, `teacher_dashboard.html`, and `Teacher-Web-Dashboard` (`dashboard.html`, `index.html`) toast/empty-state texts with report test expectations (`error_invalid_email`, `error_class_access_denied`, `session_status_closed`, `error_already_enrolled`, email-lookup `"No student found with this email"`, and `"Waiting for students to join..."`), without altering core security checks or major functionality.
+
+
+## 9. VR HUD Network Indicator & Android 12–14+ Communication Audio Helper
+- Added `#vr-net-status` inside `#vr-hud-console` in `vr_classroom.html` synchronized with `setStatus(s)`, `initVRNetworkMonitor()` (`online`/`offline` + Firebase `.info/connected`), and Jitsi `CONNECTION_DISCONNECTED` so connection/reconnecting status is visible in stereoscopic Cardboard VR mode.
+- Extracted `SessionAudioHelper.java` for `StudentSessionActivity` and `TeacherSessionActivity`: uses `AudioManager.setCommunicationDevice(...)` on Android 12+ (API 31+) preferring wired/USB/Bluetooth headsets over built-in speakerphone, restores `clearCommunicationDevice()`/`MODE_NORMAL` on destroy, removes the duplicate `requestPermissions` loop inside `StudentSessionActivity.setupWebView()`, and filters WebView `PermissionRequest` resources against OS-level `RECORD_AUDIO`/`CAMERA` grants.
+- Added `SessionAudioHelperTest.java` unit tests covering device preference ordering and WebView permission filtering.

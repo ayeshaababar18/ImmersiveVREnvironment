@@ -145,6 +145,12 @@ public class TeacherSessionActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        SessionAudioHelper.enableCommunicationAudio(this);
+    }
+
+    @Override
     protected void onDestroy() {
         // The heartbeat intentionally keeps running while the screen is only stopped (teacher
         // switches apps or shares the screen); it ends when the screen is destroyed.
@@ -158,24 +164,26 @@ public class TeacherSessionActivity extends AppCompatActivity {
         }
         statusListener = null;
         super.onDestroy();
+        SessionAudioHelper.restoreNormalAudio(this);
     }
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == 1234) {
+            if (!SessionAudioHelper.hasRecordAudioPermission(this)) {
+                Toast.makeText(this,
+                        "Microphone permission denied. Allow microphone in App Settings to speak.",
+                        Toast.LENGTH_LONG).show();
+            }
             setupWebView();
         }
     }
 
     private void setupWebView() {
         if (webView != null && webView.getParent() != null) return; // already setup
-        
-        android.media.AudioManager audioManager = (android.media.AudioManager) getSystemService(android.content.Context.AUDIO_SERVICE);
-        if (audioManager != null) {
-            audioManager.setMode(android.media.AudioManager.MODE_IN_COMMUNICATION);
-            audioManager.setSpeakerphoneOn(true);
-        }
+
+        SessionAudioHelper.enableCommunicationAudio(this);
 
         webView = new WebView(this);
         setContentView(webView);
@@ -191,7 +199,15 @@ public class TeacherSessionActivity extends AppCompatActivity {
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
-                runOnUiThread(() -> request.grant(request.getResources()));
+                runOnUiThread(() -> {
+                    String[] allowed = SessionAudioHelper.filterGrantedWebResources(
+                            TeacherSessionActivity.this, request.getResources());
+                    if (allowed.length > 0) {
+                        request.grant(allowed);
+                    } else {
+                        request.deny();
+                    }
+                });
             }
 
             // Page console output reaches logcat so the teacher flow can be traced on a device (7.13).

@@ -1203,8 +1203,10 @@
       <a-plane position="0 0 -0.015" width="3.24" height="1.02"
         material="shader:flat; color:#475569; opacity:1"></a-plane>
 
-      <a-text value="CLASSROOM CONTROLS" position="0 0.36 0.01" align="center" width="3.0" color="#7dd3fc"
+      <a-text value="CLASSROOM CONTROLS" position="-0.32 0.36 0.01" align="center" width="2.7" color="#7dd3fc"
         letter-spacing="1"></a-text>
+      <a-text id="vr-net-status" value="CONNECTING" position="1.46 0.36 0.01" align="right" width="1.75"
+        color="#fbbf24"></a-text>
       <!-- Notice line (for example "Muted by teacher"), shown for a few seconds by showNotice() -->
       <a-text id="vr-notice-text" value="" visible="false" position="0 -0.42 0.02" align="center" width="2.8"
         color="#fecaca"></a-text>
@@ -1781,26 +1783,66 @@
     function _friendlyJitsiStatus(raw) {
       if (!raw) return 'CONNECTING';
       var s = String(raw).toLowerCase();
+      if (s.indexOf('offline') !== -1 || s.indexOf('network lost') !== -1) return 'OFFLINE - RECONNECTING...';
       if (s.indexOf('membersonly') !== -1 || s.indexOf('conference.connectionerror') !== -1) return 'WAITING FOR TEACHER';
       if (s.indexOf('passwordrequired') !== -1) return 'PASSWORD REQUIRED';
       if (s.indexOf('notallowed') !== -1) return 'ACCESS DENIED';
       if (s.indexOf('noserveravailable') !== -1 || (s.indexOf('failed') !== -1 && s.indexOf('no server') !== -1)) return 'NO SERVER - RETRYING';
       if (s.indexOf('connection_error') !== -1 || s.indexOf('connectionerror') !== -1) return 'WAITING FOR TEACHER';
       var friendly = ['CONNECTING', 'JOINING', 'IN CLASS', 'WAITING FOR TEACHER',
-        'RECONNECTING...', 'PASSWORD REQUIRED', 'ACCESS DENIED', 'NO SERVER - RETRYING', 'LEFT'];
+        'RECONNECTING...', 'OFFLINE - RECONNECTING...', 'PASSWORD REQUIRED', 'ACCESS DENIED', 'NO SERVER - RETRYING', 'LEFT'];
       if (friendly.indexOf(raw.toUpperCase()) !== -1) return raw.toUpperCase();
       // Never show raw Jitsi codes to the user
       return 'RECONNECTING...';
     }
+    var _vrLastConnStatus = 'CONNECTING';
     function setStatus(s) {
-      var el = document.getElementById('status-text');
-      if (!el) return;
       var mapped = _friendlyJitsiStatus(s);
-      el.innerText = mapped;
-      if (mapped === 'IN CLASS') el.style.color = '#4ade80';
-      else if (mapped === 'CONNECTING' || mapped.indexOf('JOINING') !== -1 || mapped.indexOf('WAIT') !== -1 || mapped.indexOf('RECONNECT') !== -1) el.style.color = '#fbbf24';
-      else if (mapped.indexOf('DENIED') !== -1 || mapped.indexOf('NO SERVER') !== -1) el.style.color = '#f87171';
-      else el.style.color = '#94a3b8';
+      _vrLastConnStatus = mapped;
+      var color = '#94a3b8';
+      if (mapped === 'IN CLASS') color = '#4ade80';
+      else if (mapped.indexOf('OFFLINE') !== -1 || mapped.indexOf('DENIED') !== -1 || mapped.indexOf('NO SERVER') !== -1) color = '#f87171';
+      else if (mapped === 'CONNECTING' || mapped.indexOf('JOINING') !== -1 || mapped.indexOf('WAIT') !== -1 || mapped.indexOf('RECONNECT') !== -1) color = '#fbbf24';
+      var el = document.getElementById('status-text');
+      if (el) {
+        el.innerText = mapped;
+        el.style.color = color;
+      }
+      var vrNetEl = document.getElementById('vr-net-status');
+      if (vrNetEl) {
+        vrNetEl.setAttribute('value', mapped === 'IN CLASS' ? 'NET: ONLINE' : mapped);
+        vrNetEl.setAttribute('color', color);
+      }
+    }
+    var _vrNetMonitorAttached = false;
+    function initVRNetworkMonitor() {
+      if (_vrNetMonitorAttached) return;
+      _vrNetMonitorAttached = true;
+      window.addEventListener('offline', function () {
+        setStatus('OFFLINE - RECONNECTING...');
+        showNotice('Network lost. Reconnecting...', 4000);
+      });
+      window.addEventListener('online', function () {
+        var joined = jitsiRoom && jitsiRoom.isJoined && jitsiRoom.isJoined();
+        setStatus(joined ? 'IN CLASS' : 'RECONNECTING...');
+        showNotice('Network restored. Syncing...', 2500);
+      });
+      if (window.db) {
+        var fbSeenConnected = false;
+        db.ref('.info/connected').on('value', function (snap) {
+          var connected = snap.val() === true;
+          if (connected) {
+            if (fbSeenConnected && _vrLastConnStatus && _vrLastConnStatus.indexOf('RECONNECT') !== -1) {
+              var joined = jitsiRoom && jitsiRoom.isJoined && jitsiRoom.isJoined();
+              if (joined) setStatus('IN CLASS');
+            }
+            fbSeenConnected = true;
+          } else if (fbSeenConnected) {
+            setStatus(navigator.onLine === false ? 'OFFLINE - RECONNECTING...' : 'RECONNECTING...');
+          }
+        });
+      }
+      if (navigator.onLine === false) setStatus('OFFLINE - RECONNECTING...');
     }
     function setUsers(n) {
       var el = document.getElementById('users-label'); if (el) el.innerText = 'Users: ' + n;
@@ -2127,7 +2169,8 @@
       // Setup real-time student avatars in classroom seats
       setupAvatarsListener(code);
 
-      // Setup presence & 15s heartbeat
+      // Setup presence & 15s heartbeat + 3D VR network monitor
+      initVRNetworkMonitor();
       initVRStudentPresence(code);
 
       // Auto-join immediately so student is connected without waiting for extra tap
@@ -2322,6 +2365,11 @@
       jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_ESTABLISHED, function () {
         console.log('[VR-JOIN] CONNECTION_ESTABLISHED:', srv.domain, useBosh ? '(BOSH)' : '(WS)');
         joinRoom(_jitsiRoomName);
+      });
+      jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_DISCONNECTED, function () {
+        console.warn('[VR-JOIN] CONNECTION_DISCONNECTED');
+        setStatus(navigator.onLine === false ? 'OFFLINE - RECONNECTING...' : 'RECONNECTING...');
+        showNotice('Connection dropped. Reconnecting...', 3500);
       });
       jitsiConn.addEventListener(JitsiMeetJS.events.connection.CONNECTION_FAILED, function (e) {
         console.warn('[VR-JOIN] CONNECTION_FAILED:', srv.domain, useBosh ? 'BOSH' : 'WS', e);

@@ -170,11 +170,7 @@ public class StudentSessionActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         enterImmersiveMode();
-        android.media.AudioManager audioManager = (android.media.AudioManager) getSystemService(android.content.Context.AUDIO_SERVICE);
-        if (audioManager != null) {
-            audioManager.setMode(android.media.AudioManager.MODE_IN_COMMUNICATION);
-            audioManager.setSpeakerphoneOn(true);
-        }
+        SessionAudioHelper.enableCommunicationAudio(this);
     }
 
     @Override
@@ -182,11 +178,7 @@ public class StudentSessionActivity extends AppCompatActivity {
         markStudentLeft();
         detachModerationListeners();
         super.onDestroy();
-        android.media.AudioManager audioManager = (android.media.AudioManager) getSystemService(android.content.Context.AUDIO_SERVICE);
-        if (audioManager != null) {
-            audioManager.setMode(android.media.AudioManager.MODE_NORMAL);
-            audioManager.setSpeakerphoneOn(false);
-        }
+        SessionAudioHelper.restoreNormalAudio(this);
     }
 
     @Override
@@ -224,6 +216,11 @@ public class StudentSessionActivity extends AppCompatActivity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == 1234) {
+            if (!SessionAudioHelper.hasRecordAudioPermission(this)) {
+                Toast.makeText(this,
+                        "Microphone permission denied. Joining in listen-only mode.",
+                        Toast.LENGTH_LONG).show();
+            }
             setupWebView();
         }
     }
@@ -231,12 +228,8 @@ public class StudentSessionActivity extends AppCompatActivity {
     private void setupWebView() {
         if (webView != null && webView.getParent() != null) return; // already setup
         
-        // Optimize hardware audio routing for WebRTC communication
-        android.media.AudioManager audioManager = (android.media.AudioManager) getSystemService(android.content.Context.AUDIO_SERVICE);
-        if (audioManager != null) {
-            audioManager.setMode(android.media.AudioManager.MODE_IN_COMMUNICATION);
-            audioManager.setSpeakerphoneOn(true);
-        }
+        // Optimize hardware audio routing for WebRTC communication (API 31+ safe)
+        SessionAudioHelper.enableCommunicationAudio(this);
 
         webView = new WebView(this);
         setContentView(webView);
@@ -254,14 +247,12 @@ public class StudentSessionActivity extends AppCompatActivity {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(() -> {
-                    String[] resources = request.getResources();
-                    if (resources == null || resources.length == 0) {
-                        request.grant(new String[]{
-                                PermissionRequest.RESOURCE_AUDIO_CAPTURE,
-                                PermissionRequest.RESOURCE_VIDEO_CAPTURE
-                        });
+                    String[] allowed = SessionAudioHelper.filterGrantedWebResources(
+                            StudentSessionActivity.this, request.getResources());
+                    if (allowed.length > 0) {
+                        request.grant(allowed);
                     } else {
-                        request.grant(resources);
+                        request.deny();
                     }
                 });
             }
@@ -316,11 +307,6 @@ public class StudentSessionActivity extends AppCompatActivity {
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
         webView.requestFocus();
-        
-        // Ensure OS-level RECORD_AUDIO permission is verified before loading the WebView URL
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, 1234);
-        }
         
         webView.loadUrl("https://appassets.androidplatform.net/assets/vr_classroom.html");
         
