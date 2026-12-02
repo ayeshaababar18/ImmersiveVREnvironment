@@ -1,0 +1,3153 @@
+IMMERSIVE VR ENVIRONMENT
+FYP 2 Mids revision comparison
+
+Use the printed page number. Printed page 1 is PDF page 19. A and W below
+mean Teacher-Student-Android-App and Teacher-Web-Dashboard. Android Java
+implementation paths are relative to app/src/main/java/com/vrclassroom/app.
+The PDF preserves all 213 physical pages and ends at Chapter 4, §4.8.1.
+
+CHANGE SUMMARY BY SECTION
+Chapter 1
+  §1.1.5 and §§1.4.1–1.4.3, 1.4.8–1.4.9, 1.5.4–1.5.5 (pp. 3, 8–11)
+    Aligned sign-in, Student ID and email enrollment, six-character room codes,
+    and client admission with the app. Qualified security and performance.
+    Stated platform minimum API 24 and build target API 34, without converting
+    suggested devices or browser support into measured requirements.
+
+Chapter 2
+  §2.2 (pp. 15–20, 25–26)
+    Corrected registration, verification and reset criteria; preset/editor
+    distinction; room-code formats and capacity; presence; enrollment eligibility;
+    the cooldown and approval flow; and one history entry per stored room key.
+  §2.3 (pp. 27, 29, 33, 40–41, 47–48, 61, 71, 74–75)
+    Updated the affected scenario inputs, preconditions or expectations for
+    registration, verified sign-in, signed-out reset, capacity and code length,
+    enrollment, projector updates, rejoin, attendance export and repeated history.
+    Existing IDs and table labels retained. Common test setup and pending runs
+    are specified on p. 111.
+  §2.4 (pp. 76–79, 84, 87, 92–93, 96, 98, 105)
+    Kept existing images. Explained which screenshot predates the visible Student
+    ID field; separated the preset picker from the editor; and qualified the
+    reset, enrollment, reconnect, controller, gyro, projector, audio and history
+    descriptions to match what the images and files can establish.
+  §2.5 (pp. 106–109)
+    Replaced the epic-level grouping in Table 2-101 with 32 story-level rows.
+    Each connects the preserved story and case IDs to relevant figures, code,
+    a validation procedure, and evidence scope. Named test methods are below.
+  §§2.6–2.7 (pp. 109–111)
+    Clarified CPU/RAM suggestions, release APK versus installed size, browser
+    and WebView verification, fixed viewpoint versus avatar display, and the
+    configured 30-student admission target. Added session and participant
+    heartbeat timing, stale cleanup, separate media retry and pending test setup.
+
+Chapter 3
+  §§3.1–3.2.1 (pp. 113–115)
+    Corrected implemented routes, Java/WebView bridges and backend/media
+    boundaries. Explained checked-in Firebase read/write scopes and the
+    signed-out reset conflict; replaced the illustrative JSON field names with
+    a condensed redacted schema, including both enrollment paths, participant
+    data, attendance, whiteboard and timestamp conventions. Clarified the separate
+    roster transaction and reverse-index write.
+  §§3.3.1–3.3.5 (pp. 117–121)
+    Updated the role label and verified-login note in Fig. 3-2, redrew the wrong
+    registration path in Fig. 3-3, and corrected room-code and identifier labels
+    in Figs. 3-4 and 3-5. Added the rejoin states under the moderation workflow.
+    Fig. 3-1 retains its original core graphic with an explicit route annotation.
+
+Chapter 4
+  Intro, §§4.1.4, 4.2.4–4.2.5 (pp. 124–126)
+    Distinguished planned cases from verification. Qualified error and retry
+    handling, documented configured Firebase SDK versions, and distinguished
+    loading an alternate Jitsi script from retrying BOSH on the primary host.
+  §4.3, opening and E1–E5 (pp. 127–191)
+    Qualified Fig. 4-1 as conceptual and identified real implementation classes.
+    Added run evidence. Updated registration and join excerpts, reset details,
+    code reuse, enrollment excerpt, and result discussions. Preserved all 100
+    case IDs and their tables, revising each result/status and its introduction.
+    Updated linked steps where the report described the wrong current behavior.
+    Added concrete media fallback, capacity and same-key history procedures.
+  §§4.5–4.8 (pp. 192–195)
+    Reconciled hardware and bandwidth claims, clarified actual avatar rendering,
+    media controls and support limits, and distinguished local APK, hosting
+    configuration, live deployment and Google Play status.
+
+VERIFIED AND RETAINED
+  Correct core VR panorama, stereo UI, whiteboard and projector descriptions,
+  and the Firebase state versus Jitsi media distinction. Existing screenshots,
+  unchanged workflows, WBS, timeline, case and exhibit numbering, TOC and PDF
+  bookmarks were retained. Figure 4-1's graphic remains as a domain model.
+  The chapter and section hierarchy, 40 figure captions, 206 table captions, and
+  all 100 test case IDs (in both chapters) matched after revision. 95 unaffected
+  pages rendered identically, including the original front matter.
+
+UNVERIFIED OR PENDING
+  The on-device screenshots are existing evidence and do not record a repeatable
+  run. Deployed Firebase rules and billing, email delivery, Firebase/App Check
+  enforcement, production hosting, published store status, hardware or browser
+  compatibility, live media behavior, sustained 30-student load, installed size,
+  and measured performance could not be verified. Browser, emulator, integration
+  and physical-device scenarios were not run in this revision. No reliable dated
+  manual scenario results were supplied.
+
+APPLICATION ISSUES IDENTIFIED SEPARATELY
+  - A/ForgotPasswordActivity queries the sign-in-protected users path before
+    calling Auth. With the supplied rules the signed-out lookup is denied.
+  - A/database.rules.json allows public session reads and uses path ownership
+    checks for writes. Review intended authorization, participant permissions
+    and role enforcement before relying on client admission or mute checks.
+    The browser viewer's signed-out presence writes also require reconciliation.
+  - Enrollment writes the class-side roster transaction and reverse index
+    separately, so the reverse entry can lag if its write fails.
+  - Android admission uses a client-side snapshot and limit. Concurrent admission
+    and independent room-code reservation require integration validation and may
+    require changes to the application.
+  - Per-meeting history and attendance across repeated uses of one class key
+    require separate occurrence keys and source changes.
+  - Review client-distributed signing material and Android release-key handling.
+    Credential validity was not verified. No credentials are reproduced here.
+
+SOURCE MAP FOR THE TECHNICAL CORRECTIONS
+  Registration and reset: A/RegisterActivity, LoginActivity,
+    StudentIdentifier and ForgotPasswordActivity; A/database.rules.json.
+  Room codes, enrollment and history: A/TeacherDashboardActivity,
+    JoinCodeValidator, EnrollmentGate, StudentHomeActivity, AttendanceReportActivity;
+    W/dashboard.html functions generateRoomCode, submitEnrollStudent, startClassLive.
+  Presence and moderation: A/SessionLiveness, TeacherSessionActivity,
+    StudentSessionActivity and StudentHomeActivity; W/dashboard.html heartbeat.
+  VR/media: A/app/src/main/assets/vr_classroom.html and teacher_dashboard.html;
+    A/AvatarCustomizationActivity, DrawingView, MobileWhiteboardActivity;
+    W/student.html and W/dashboard.html.
+  Build and release: A/app/build.gradle, AndroidManifest.xml, local APK output;
+    W/firebase.json, index.html and dashboard.html.
+
+RUN RECORD
+  Android, 2 Dec 2026: JDK 17 and the Gradle wrapper executed
+  ./gradlew --offline --no-daemon --console=plain :app:testDebugUnitTest
+  in a temporary copy against the current source. BUILD SUCCESSFUL.
+  120 local tests passed, 0 failures, 0 errors, 0 skipped.
+  Web: npm test (node --test), 0 tests discovered. This is not a passing
+  functional web suite. Tests and source code were not modified.
+
+  AutoReconnectTest: 4 executed
+  EmailValidatorTest: 12 executed
+  ForgotPasswordActivityTest: 11 executed
+  JoinSessionActivityTest: 19 executed
+  LoginActivityTest: 13 executed
+  ProfileEditActivityTest: 12 executed
+  RegisterActivityTest: 15 executed
+  SessionAudioHelperTest: 6 executed
+  SessionLivenessTest: 11 executed
+  TeacherDashboardActivityTest: 17 executed
+
+RELATED LOCAL TEST METHODS AND EVIDENCE SCOPE
+  A/app/src/test/java/com/vrclassroom/app
+  E1-US1-TC1 (p. 130)
+    RegisterActivityTest.tc1_registerWithValidDetails_shouldCallFirebaseCreateUser
+    Local view-existence checks passed. Registration unverified.
+  E1-US1-TC2 (p. 130)
+    RegisterActivityTest.tc2_registerWithNoRoleSelected_shouldShowRoleError
+    Local missing-role toast check passed.
+  E1-US1-TC3 (p. 131)
+    RegisterActivityTest.tc3_registerWithWeakPassword_shouldShowPasswordError
+    Local weak-password validation check passed.
+  E1-US1-TC4 (p. 131)
+    RegisterActivityTest.tc4_registerWithDuplicateEmail_shouldShowEmailInUseError
+    Local error-string formatting passed. Live rejection unverified.
+  E1-US1-TC5 (p. 132)
+    RegisterActivityTest.tc5_rapidButtonTaps_shouldDisableButtonDuringLoading
+    Local view checks passed. Loading and account count unverified.
+  E1-US2-TC1 (p. 133)
+    LoginActivityTest.tc6_loginWithValidCredentials_shouldShowLoadingAndCallFirebase
+    Local valid-input field checks passed. Routing unverified.
+  E1-US2-TC2 (p. 134)
+    LoginActivityTest.tc7_loginWithIncorrectPassword_shouldPassValidationAndCallFirebase
+    Local field checks passed. Wrong-password rejection unverified.
+  E1-US2-TC3 (p. 134)
+    LoginActivityTest.tc8c_loginWithInvalidEmailFormat_shouldShowEmailError
+    Local invalid-email field check passed.
+  E1-US2-TC4 (p. 135)
+    LoginActivityTest.tc9_loginNetworkDrop_shouldHandleGracefully
+    Activity stayed open locally. Offline message unverified.
+  E1-US4-TC1 (p. 138)
+    Static check: ForgotPasswordActivity and database.rules.json
+    Supplied rules predict lookup denial. Mail run unverified.
+  E1-US4-TC2 (p. 138)
+    Static check: ForgotPasswordActivity and database.rules.json
+    Supplied rules predict lookup denial. Live result unverified.
+  E1-US4-TC3 (p. 139)
+    ForgotPasswordActivityTest.tc15_sendRecoveryWithBadEmailFormat_shouldShowEmailError
+    Local malformed-email field check passed.
+  E1-US5-TC1 (p. 139)
+    ProfileEditActivityTest.tc17_verifyProfileUpdateSuccessStringExists
+    Local success-string check passed. Save unverified.
+  E1-US5-TC2 (p. 140)
+    ProfileEditActivityTest.tc18_saveProfileWithEmptyName_shouldShowNameError
+    Local empty-name test passed; fallback can mask failure.
+  E1-US5-TC3 (p. 140)
+    ProfileEditActivityTest.tc19_xssInputInNameField_shouldBeTreatedAsLiteralText
+    Local field check passed. Submit behavior unverified.
+  E1-US5-TC4 (p. 141)
+    ProfileEditActivityTest.tc20_longNameInput_shouldBeAcceptedByField
+    Local field check passed. Save-time limit unverified.
+  E2-US1-TC1 (p. 142)
+    TeacherDashboardActivityTest.tc21_generateRoomCode_shouldProduceSixDigitCode
+    Local format check passed. Class creation unverified.
+  E2-US1-TC3 (p. 143)
+    TeacherDashboardActivityTest.tc23_concurrentCodeGeneration_shouldProduceUniqueCodes
+    Random sample check passed. Collision handling unverified.
+  E2-US2-TC1 (p. 145)
+    JoinSessionActivityTest.tc24_enterValidActiveCode_shouldPassValidation
+    Local format check passed. Join unverified.
+  E2-US2-TC5 (p. 147)
+    JoinSessionActivityTest.tc27b_maxParticipantCountCheck
+    Local boundary arithmetic passed. Room load unverified.
+  E2-US2-TC6 (p. 148)
+    JoinSessionActivityTest.tc25b_enterInvalidShortCode_shouldShowValidationError
+    Local short-code field check passed.
+  E2-US3-TC1 (p. 150)
+    AutoReconnectTest.tc31_verifyBadConnectionSmoothing_shouldScheduleRetryWithoutCrashing
+    Local retry callback check passed. Media retry unverified.
+  E2-US3-TC3 (p. 151)
+    AutoReconnectTest.tc34_verifyReconnectToClosedClass_shouldClearSessionIfExpired
+    Local test has an unconditional pass. Scenario unverified.
+
+PAGE-BY-PAGE TEXT COMPARISON
+  Removed lines start with - and revised lines with +. Extraction differences
+  in line wrapping can appear in a changed block. The PDF is authoritative
+  for arrangement, exhibit labels and the revised diagrams.
+
+--- Original p. 3
++++ Revised p. 3
+@@ -13,8 +13,7 @@
+ c) App Flow: The user first registers or logs in through the native Android interface
+-and is routed to a dashboard according to the selected role. A teacher creates a class,
+-enrols students by their registered email addresses, and starts a live session, which
+-generates a six-digit room code. A student sees only the classes in which he or she is
+-enrolled, and joins a live class from the class card or by entering the room code. The
+-application then opens the VR classroom, where the student hears the teacher, sees
+-the shared screen and the whiteboard, raises a hand when needed, and may switch to
++and signs in after verifying the account. A teacher creates a class, enrolls students
++by email or Student ID, and starts a session using a six-character room code. A
++student views enrolled classes and joins from the class card or by entering the code.
++The application opens the VR classroom, where the student hears the teacher, sees
++the shared screen and whiteboard, raises a hand when needed, and may switch to
+ Cardboard mode. When the student leaves, or the teacher ends the class, the student
+--- Original p. 8
++++ Revised p. 8
+@@ -19,10 +19,10 @@
+ 1.4.1. User Account Management
+-Teachers and students register with an email address and password and select their role.
+-Users can log in securely, reset a forgotten password by email, and edit their profile (full
+-name, university registration or employee ID, and department). After login, each user is
+-routed to the dashboard of his or her role.
++Teachers and students register with an email address, password and role. Students also
++supply a Student ID. The app requests email verification and signs out after saving the
++profile. Verified users sign in to their role-specific dashboard and can edit their profile.
++The password-reset flow is described in Section 4.3.1.
+ 1.4.2. Class and Learning Management
+ Teachers create persistent classes with a subject or section, enrol students using their
+-registered email addresses, remove students, post announcements, and publish the schedule
+-of the next class. Students see only the classes in which they are enrolled, together with the
+-teacher, classmates, schedule, latest announcement and a live or idle status.
++registered email addresses or Student IDs, remove students, post announcements, and publish
++the schedule of the next class. Students see only the classes in which they are enrolled,
++together with the teacher, classmates, schedule, latest announcement and a live or idle status.
+--- Original p. 9
++++ Revised p. 9
+@@ -2,7 +2,6 @@
+ 1.4.3. Session Management
+-A teacher starts a live session for a class. Each session is identified by a six-digit room
+-code. Before a student is admitted, the system checks that the session exists and is active,
+-that the room is not full, that the student was not recently removed, and that the student is
+-enrolled in the class. Students can leave at any time, and the teacher can end the session for
+-everyone.
++A teacher starts a live session for a class. The room code contains six characters. Before
++admission, the Android student client checks session activity, the current roster count,
++removal status and class enrollment. These checks apply to the normal client flow.
++Students can leave at any time, and the teacher can end the session for everyone.
+ 1.4.4. Virtual Classroom Environment
+@@ -27,4 +26,4 @@
+ 1.4.8. Data Management and Security
+-User accounts are managed by Firebase Authentication, and all classroom data is stored in
+-the Firebase Realtime Database, protected by database security rules. Communication with
+-Firebase and Jitsi takes place over encrypted HTTPS and secure WebSocket connections.
++Firebase Authentication manages user accounts. Realtime Database stores classroom state.
++The supplied rules permit public session reads and restrict writes by path and authenticated
++ownership. Admission and moderation checks also run in the client (see Section 3.1).
+--- Original p. 10
++++ Revised p. 10
+@@ -2,10 +2,7 @@
+ 1.4.9. Mobile VR Compatibility and System Optimization
+-The application is optimized specifically for mid-range Android smartphones paired with
+-low-cost Google Cardboard viewers. Instead of detailed 3D models, the classroom is
+-displayed from a single 360-degree panoramic photograph, which keeps rendering light and
+-allows smooth head tracking on ordinary phones. Firebase sends only small state changes,
+-such as a raised hand or a new whiteboard stroke, rather than complete classroom data, and
+-the live audio and screen-sharing streams adapt to the available network speed. Together,
+-these choices reduce bandwidth use and battery consumption, so that students in developing
+-regions with limited hardware and internet connectivity can still attend classes comfortably.
++The application is designed for Android smartphones paired with low-cost Google
++Cardboard viewers. A panoramic photograph provides the classroom background. Clients
++write classroom state such as raised hands and whiteboard strokes through Firebase, while
++Jitsi carries live audio and shared video. The project files do not establish minimum CPU,
++bandwidth or battery requirements, or measured rendering performance.
+ 1.5. Useful Tools and Technologies
+--- Original p. 11
++++ Revised p. 11
+@@ -2,12 +2,11 @@
+ 1.5.4. Database
+-The system uses the Firebase Realtime Database. It stores data as a JSON tree and pushes
+-every change to connected clients within milliseconds, which is exactly what live classroom
+-features such as hand-raising, muting and whiteboard strokes need. Firebase Authentication
+-provides secure email and password accounts without the team having to operate its own
+-server.
++The system uses Firebase Realtime Database, which stores a JSON tree and synchronizes
++changes with connected clients. This provides updates for live classroom features such as
++hand-raising, muting and whiteboard strokes. Firebase Authentication provides email and
++password accounts. Update latency was not measured in the available evidence.
+ 1.5.5. Operating System Support
+-The application targets Android 7.0 (API level 24) and later, because Android smartphones
+-are the most widely owned devices among the target users and are compatible with
+-Cardboard viewers. The teacher web dashboard runs in a modern desktop browser such
+-as Google Chrome or Microsoft Edge. Development was carried out on Windows.
++The Android application requires Android 7.0 (API level 24) or later and targets API level
++34. The teacher web dashboard is intended for a modern desktop browser such as Chrome
++or Edge. Browser compatibility and the historical development environment could not be
++verified from the supplied files.
+ 1.5.6. Network Protocols
+--- Original p. 15
++++ Revised p. 15
+@@ -9,8 +9,8 @@
+ 2.2.1. E1-US1 - Registration & Role Selection
+-Description: As a User, I want to register a new account by providing my Full Name, Email,
+-Password, and Role (Teacher/Student) so that my account has the correct permissions.
++Description: As a User, I want to register with my full name, email, password and role. If I
++select Student, I also provide my Student ID.
+ Acceptance Criteria:
+-• Given the user is on the registration screen, When they enter valid details and select
+-a Role, Then the system creates a new account and redirects them to the dashboard
+-of the selected role.
++- Given valid details and a role, including Student ID for students, registration creates
++the account, requests email verification and signs the user out after the profile is
++saved. The user returns to Login to sign in after verification.
+ • Given the user does not select a Role, When they submit, Then the system blocks
+@@ -27,4 +27,4 @@
+ Acceptance Criteria:
+-• Given the user enters registered credentials, When they submit, Then the system
+-grants access and opens the Teacher Dashboard or Student Home according to the
+-role.
++- Given valid credentials for a verified account, the app opens the Teacher Dashboard
++or Student Home according to the saved role. For an unverified account it blocks
++dashboard entry and displays the verification prompt.
+--- Original p. 16
++++ Revised p. 16
+@@ -10,5 +10,5 @@
+ Acceptance Criteria:
+-• Given the user selects an avatar (Alpha, Beta, Gamma or Delta) and saves, When
+-the choice is stored, Then it is saved in the profile and shown on the student’s home
+-screen.
++- Given a preset avatar is selected and the profile is saved, the preset ID is stored with
++the profile. The separate avatar editor saves procedural appearance settings, which the
++Android classroom can render.
+ • Given the user has not selected an avatar, When they save, Then the app blocks the
+@@ -21,6 +21,6 @@
+ Acceptance Criteria:
+-• Given the user submits a registered email, When requested, Then a password reset
+-link is sent to their inbox and “Password reset email sent!” is shown.
+-• Given the user submits an email that is not registered, When requested, Then the app
+-displays “No account was found with that email address”.
++- A registered address should receive a reset link. That outcome is unverified. Under the
++supplied rules the signed-out profile lookup is denied before the reset request.
++- The "No account was found" message requires a successful lookup with no match.
++After a denied read the app instead shows a database error.
+ • Given the user submits an improperly formatted email, When clicked, Then the app
+--- Original p. 17
++++ Revised p. 17
+@@ -14,4 +14,4 @@
+ Acceptance Criteria:
+-• Given the teacher creates a class, When processed, Then a unique six-digit room code
+-is generated and shown on the class card.
++- On creation, an Android class receives a six-digit code and a web class receives a
++six-character alphanumeric code. The generated code appears on the class card.
+ • Given the teacher clicks Start Session, When processed, Then the class’s code is used
+@@ -20,4 +20,4 @@
+ fails and shows an offline message.
+-• Given the teacher creates two classes one after another, When the codes are generated,
+-Then each class receives a different code.
++- For two successive class creations, distinct codes are the expected outcome.
++Uniqueness across concurrent clients has not been verified.
+ 2.2.7. E2-US2 - Join Session
+--- Original p. 18
++++ Revised p. 18
+@@ -3,7 +3,7 @@
+ app displays “This is a private class session. Ask the teacher to enroll you first.”
+-• Given a virtual classroom is at maximum capacity of 30 students, When the student
+-enters the room code to join, Then the app denies entry and displays “This classroom
+-is full”.
+-• Given the student enters fewer than six digits, When validated, Then the app displays
+-“Please enter a valid 6-digit room code”.
++- If the Android client reads an active roster count at or above the configured limit
++(default 30), it rejects a new entrant and shows "This classroom is full". This is a
++client-side check.
++- Given an invalid room code, validation rejects it. The Android validator requires six
++ASCII letters or digits after trimming and converts letters to uppercase.
+ 2.2.8. E2-US3 - Auto-Reconnect
+@@ -28,3 +28,3 @@
+ the class” is shown.
+-• Given the app is force-closed by the phone, When detected by the system, Then the
+-student is removed from the teacher’s roster automatically.
++- When Firebase detects the student connection loss, an onDisconnect update marks the
++participant as left. The teacher roster can then exclude that entry.
+--- Original p. 19
++++ Revised p. 19
+@@ -15,5 +15,5 @@
+ Acceptance Criteria:
+-• Given the teacher enters a class name and subject, When Create Class is confirmed,
+-Then the class is created with its own six-digit code, shown as Idle, and “Class created
+-successfully” is displayed.
++- Given the teacher enters a class name and subject, When Create Class is confirmed,
++Then the class is created with its own six-character room code, shown as Idle, and
++"Class created successfully" is displayed.
+ • Given the teacher leaves the class name empty, When Create Class is confirmed, Then
+@@ -23,4 +23,4 @@
+ 2.2.12. E2-US7 - Enroll and Remove Students
+-Description: As a Teacher, I want to enroll students by their registered email so that only
+-my students can join my class sessions.
++Description: As a Teacher, I want to enroll students by registered email or Student ID so
++that only my students can join my class sessions.
+ Acceptance Criteria:
+--- Original p. 20
++++ Revised p. 20
+@@ -1,4 +1,4 @@
+ Requirement Specification and Analysis 20
+-• Given the teacher enters the email of a teacher account, When Enroll is confirmed,
+-Then the app displays “This user is not a student”.
++- An email belonging to a teacher does not produce an eligible student match. The
++current enrollment clients reject the request as no student match.
+ • Given the student is already enrolled, When Enroll is confirmed again, Then the app
+--- Original p. 25
++++ Revised p. 25
+@@ -19,4 +19,4 @@
+ sees “You have been removed from the session” and leaves the classroom.
+-• Given a removed student tries to rejoin within five minutes, When the code is entered,
+-Then the app displays “You were temporarily removed from this class.”
++- Reentry is blocked during the five-minute Android cooldown. After it, a removed student can
++request teacher approval. Approval admits; denial or student cancellation leaves the student out.
+ • Given the teacher cancels the confirmation, When Cancel is clicked, Then the student
+--- Original p. 26
++++ Revised p. 26
+@@ -28,3 +28,3 @@
+ Acceptance Criteria:
+-• Given closed sessions exist, When the History tab is opened, Then each session is
+-listed with its code, date and time, and number of participants.
++- When History is opened, each remaining closed session key for the teacher is listed with
++the available date and participant count. A reused key does not retain separate meetings.
+--- Original p. 27
++++ Revised p. 27
+@@ -12,6 +12,6 @@
+ selected role.
+-Inputs: Full name “Areeba Tariq”, a new email, password “abc123”
+-entered twice, role Student; tap Register.
+-Expected Result: “Account created successfully!” is shown and Student
+-Home opens.
++Inputs: 1. Use an unused allowed email and matching passwords. 2. Select
++Student, enter BSE231099 and submit. 3. Verify the address and sign in.
++Expected Result: Verification prompt and return to Login after sign-out. A verified
++sign-in opens Student Home.
+ 2.3.2. Test Case 2 - Missing Role Rejection
+@@ -22,4 +22,4 @@
+ Description: Verify that registration requires a role.
+-Inputs: Fill all fields correctly, leave the role unselected, tap
+-Register.
++Inputs: On the registration screen enter valid name, email and matching
++passwords. Leave the role unset and tap Register.
+ Expected Result: Registration is blocked; “Please select your role” is shown.
+--- Original p. 29
++++ Revised p. 29
+@@ -16,4 +16,4 @@
+ Description: Verify that a registered user can log in and is routed by role.
+-Inputs: Enter a registered teacher’s email and correct password, tap
+-Login.
++Inputs: Use a verified teacher account. Enter the registered email and
++correct password, then tap Login.
+ Expected Result: “Login successful!” is shown and the Teacher Dashboard
+--- Original p. 33
++++ Revised p. 33
+@@ -7,6 +7,6 @@
+ Description: Verify that a reset link is sent to a registered email.
+-Inputs: Enter a registered email on Reset Password, tap Send Reset
+-Link.
+-Expected Result: “Password reset email sent!” is shown and the reset email is
+-received.
++Inputs: Sign out with supplied RTDB rules in effect. Enter the registered
++test email, tap Send Reset Link and check the test inbox.
++Expected Result: Target: reset email arrives. Supplied rules predict a database error
++before the request.
+ 2.3.14. Test Case 14 - Unregistered Email Handling
+@@ -17,3 +17,3 @@
+ Description: Verify that unknown emails are reported.
+-Inputs: Enter an email with no account, tap Send Reset Link.
+-Expected Result: “No account was found with that email address” is shown.
++Inputs: Sign out and submit a valid email with no matching profile.
++Expected Result: With supplied rules, the signed-out lookup reports a database error.
+--- Original p. 40
++++ Revised p. 40
+@@ -18,4 +18,4 @@
+ Description: Verify the 30-student limit.
+-Inputs: With 30 students in the session, a 31st student enters the
+-code.
++Inputs: Seed 30 active participants in a test room. As a distinct enrolled
++student, enter its code and tap Verify Code.
+ Expected Result: “This classroom is full” is shown.
+--- Original p. 41
++++ Revised p. 41
+@@ -2,9 +2,9 @@
+ 2.3.29. Test Case 29 - Invalid Code Length
+-This test case verifies that only six-digit codes are accepted. Its inputs and expected result
+-are given in Table 2-29.
++This test case verifies that a code shorter than six characters is rejected. The inputs and
++expected result appear in Table 2-29.
+ Table 2- 29: Testcase: Invalid Code Length
+ Test ID: E2-US2-TC6 US ID: E2-US2
+-Description: Verify that only six-digit codes are accepted.
++Description: Verify that an input shorter than six characters is rejected.
+ Inputs: Enter “12345” and tap Verify Code.
+-Expected Result: “Please enter a valid 6-digit room code” is shown.
++Expected Result: "Room code must be exactly 6 characters" is shown.
+ 2.3.30. Test Case 30 - Connection Fallback
+--- Original p. 47
++++ Revised p. 47
+@@ -15,3 +15,3 @@
+ Description: Verify enrolling a registered student.
+-Inputs: Tap Enroll Student and enter a registered student’s email.
++Inputs: As class owner, submit a student's email or ID. Check both indexes.
+ Expected Result: “Student enrolled successfully” is shown; the class appears
+--- Original p. 48
++++ Revised p. 48
+@@ -16,3 +16,3 @@
+ Inputs: Enter the email of a teacher account.
+-Expected Result: “This user is not a student” is shown.
++Expected Result: The account is rejected as no eligible student match.
+ 2.3.45. Test Case 45 - Duplicate Enrollment
+--- Original p. 61
++++ Revised p. 61
+@@ -15,4 +15,4 @@
+ Description: Verify that projector content updates live.
+-Inputs: While sharing, move to the next slide.
+-Expected Result: The new slide appears on the projector within a few seconds.
++Inputs: Advance a shared slide; time its appearance on the projector.
++Expected Result: The next slide appears. Record the elapsed time.
+ 2.3.72. Test Case 72 - Text Legibility
+--- Original p. 71
++++ Revised p. 71
+@@ -7,5 +7,5 @@
+ Description: Verify the five-minute lockout.
+-Inputs: The removed student enters the code again within five
+-minutes.
+-Expected Result: “You were temporarily removed from this class.” is shown.
++Inputs: After removal, retry before and after 5 min; test teacher
++decisions.
++Expected Result: Block during cooldown; then wait for approval or denial.
+ 2.3.93. Test Case 93 - Cancel Removal
+--- Original p. 74
++++ Revised p. 74
+@@ -16,4 +16,4 @@
+ Description: Verify exporting the report.
+-Inputs: Tap Export / Share Report on Android, or Export Attendance
+-(CSV) on the web console.
++Inputs: With seeded attendance, tap Share Report on Android. In a separate
++browser run select Export Attendance (CSV). Compare fields.
+ Expected Result: The share sheet opens with the report text; on the web a CSV
+--- Original p. 75
++++ Revised p. 75
+@@ -7,5 +7,4 @@
+ Description: Verify the History tab.
+-Inputs: After ending two sessions, open History.
+-Expected Result: Both sessions are listed with code, date and time, and
+-participant count.
++Inputs: End two sessions; inspect History with distinct and reused keys.
++Expected Result: Distinct keys can show two entries; a reused key leaves one.
+ 2.4. User Interface Design
+--- Original p. 76
++++ Revised p. 76
+@@ -1,7 +1,9 @@
+ Requirement Specification and Analysis 76
+-The first screens a user meets are used to sign in, create an account and manage the profile.
+-A new user creates an account on the registration screen shown in Figure 2-1. The screen
+-collects the full name, email address and password, which must be entered twice, and asks
+-the user to choose whether he or she is a teacher or a student. The role chosen here decides
+-which dashboard opens after every login.
++The first screens a user meets are used to sign in, create an account and manage the
++profile. Figure 2-1 shows the existing registration screen. The current Android form also
++asks for a Student ID when Student is selected. The app requests verification and signs out
++after saving the profile. The user verifies the address and then signs in to the dashboard for
++the saved role.
+ Figure 2- 1: Registration and Role Selection Screen
++Figure 2-1 documents the existing layout. The current Student ID field is conditional on the Student
++role and is not shown in this capture.
+--- Original p. 77
++++ Revised p. 77
+@@ -1,5 +1,5 @@
+ Requirement Specification and Analysis 77
+-Figure 2-2 shows the login screen, where the user enters an email address and password. It
+-also provides links to the registration screen and to password reset, and after a successful
+-login the user is taken to the dashboard of his or her role.
++Figure 2-2 shows email and password entry, plus registration and reset links. A successful
++verified sign-in opens the dashboard for the saved role. An unverified user is prompted to
++verify their email.
+ Figure 2- 2: Secure Login Screen
+--- Original p. 78
++++ Revised p. 78
+@@ -1,5 +1,5 @@
+ Requirement Specification and Analysis 78
+-On the profile screen, the user can choose an avatar from the list shown in Figure 2-3. Four
+-avatars are available, named Alpha, Beta, Gamma and Delta, and the selected avatar is
+-saved with the profile.
++Figure 2-3 shows the preset avatar picker (Alpha, Beta, Gamma or Delta). Profile Edit
++also opens a separate editor for procedural appearance settings. The screenshot documents
++the preset path.
+ Figure 2- 3: 3D Avatar Selection Screen
+--- Original p. 79
++++ Revised p. 79
+@@ -1,5 +1,5 @@
+ Requirement Specification and Analysis 79
+-If a user forgets the password, the Reset Password screen in Figure 2-4 is used. The user
+-enters the registered email address and taps Send Reset Link, and Firebase sends a link for
+-choosing a new password to that address.
++Figure 2-4 shows the Reset Password screen. The user enters an email and taps Send
++Reset Link. The code queries the user record first. With the supplied rules, a signed-out
++request reaches the database-error path.
+ Figure 2- 4: Password Reset Screen
+--- Original p. 84
++++ Revised p. 84
+@@ -1,5 +1,4 @@
+ Requirement Specification and Analysis 84
+-After a class is created, the teacher enrolls students by their registered email address. Fig-
+-ure 2-9 shows the Enroll Student dialog and the confirmation message “Student enrolled
+-successfully” that appears after the teacher presses Enroll.
++Figure 2-9 shows enrollment by email. Both teacher clients also accept a Student ID. An
++ambiguous ID requires the teacher to use the student's email.
+ Figure 2- 9: Enrolling a Student in a Class
+--- Original p. 87
++++ Revised p. 87
+@@ -1,6 +1,6 @@
+ Requirement Specification and Analysis 87
+-If the connection to the classroom drops or cannot be made at the first attempt, the stu-
+-dent does not have to do anything. As shown in Figure 2-12, the status panel changes to
+-“Connecting” while the app retries the connection automatically. Once the connection is
+-restored, the status moves on to “Joining” and then to “Waiting for Teacher” or “In Class”.
++Figure 2-12 shows the in-room media connection state. The Android VR client retries Jitsi
++media transport separately from the Firebase participant and session state. A saved session
++is checked before restoration. Successful recovery depends on the network and current
++session state.
+ Figure 2- 12: Automatic Reconnection Status
+--- Original p. 92
++++ Revised p. 92
+@@ -1,7 +1,6 @@
+ Requirement Specification and Analysis 92
+-In VR mode the phone is inside the headset, so the student uses a Bluetooth controller to
+-work the classroom controls. Figure 2-17 shows the classroom after the student has used
+-the controller to switch on the microphone and raise a hand. The Mic and Hand buttons on
+-the Classroom Controls panel change colour, and the control bar at the bottom shows “Mic
+-on” and “Hand up”.
++Figure 2-17 shows the Mic and Hand states on the in-room controls and bottom bar. The
++Android app forwards supported controller keys to the WebView. This screenshot
++preserves the displayed states. A controller compatibility run for the current build was not
++available.
+ Figure 2- 17: Classroom Controls Used with the Bluetooth Controller
+--- Original p. 93
++++ Revised p. 93
+@@ -1,6 +1,6 @@
+ Requirement Specification and Analysis 93
+-The 360-degree view follows the movement of the student’s head. When the student tilts the
+-phone downwards, the gyroscope turns the view in the same direction, as shown in Figure
+-2-18, where the student is now looking down at the desk and the Classroom Controls panel
+-instead of the front wall.
++Figure 2-18 shows the scene tilted down toward the desk and controls. The Android scene
++uses available motion input to rotate the view and provides touch controls. The screenshot
++documents the displayed orientation. Sensor and headset compatibility require separate
++device runs.
+ Figure 2- 18: Classroom View after Tilting the Phone
+--- Original p. 96
++++ Revised p. 96
+@@ -1,6 +1,5 @@
+ Requirement Specification and Analysis 96
+-During the lecture, the teacher’s shared screen appears in the classroom, as shown in Figure
+-2-21. The shared screen is displayed on the projector panel above the front board and is
+-updated live for every student, while the status panel shows the room code and the number
+-of users in the class.
++Figure 2-21 shows shared content on the projector panel above the front board, with room
++code and user count in the status panel. The scene renders the Jitsi video track when
++available. The image does not measure refresh time or establish delivery to every client.
+ Figure 2- 21: Shared Screen on the Classroom Projector
+--- Original p. 98
++++ Revised p. 98
+@@ -1,6 +1,5 @@
+ Requirement Specification and Analysis 98
+-The teacher’s voice is sent live to every student in the classroom. Figure 2-23 shows the
+-teacher console during a live session with the microphone switched on. The student in
+-the participant list is shown as Active in VR and hears the teacher in real time inside the
+-classroom.
++Figure 2-23 shows the teacher console with its microphone on and a student listed as
++Active in VR. That roster indicator describes classroom presence. Successful audio
++reception requires a separate media check at the student device.
+ Figure 2- 23: Teacher Console with Live Audio On
+--- Original p. 105
++++ Revised p. 105
+@@ -1,5 +1,5 @@
+ Requirement Specification and Analysis 105
+-The History tab of the Teacher Dashboard lists the teacher’s previous meetings, as shown
+-in Figure 2-30. Each entry shows the room code, the date and time of the session and the
+-number of participants who joined.
++Figure 2-30 shows the History tab. Each retained closed room key can show its code,
++available date and time, and participant count. Starting another meeting with that key does
++not create a separate history entry.
+ Figure 2- 30: Previous Meetings History
+--- Original p. 106
++++ Revised p. 106
+@@ -2,30 +2,32 @@
+ 2.5. Traceability Matrix
+-This matrix ensures that each epic is broken down into user stories, validated through
+-mapped test cases, and matched with a UI artifact. All stories and test cases are strictly
+-grouped by Epic, as shown in Table 2-101.
++Table 2-101 links each existing story to its case IDs, design, implementation and validation
++procedure. Local check identifiers refer to the Android test evidence in Section 4.3. U
++indicates that the complete scenario is unverified.
+ Table 2- 101: Traceability Matrix
+-Epic User Stories Test Cases UI Artifacts
+-E1-US1-TC1
+-E1-US1-TC2
+-E1-US1-TC3
+-E1-US1-TC4
+-E1-US1 E1-US1-UI
+-E1 E1-US1-TC5
+-E1-US2 E1-US2-UI
+-E1-US2-TC1
+-E1-US3 E1-US3-UI
+-E1-US2-TC2
+-E1-US4 E1-US4-UI
+-E1-US2-TC3
+-E1-US5 E1-US5-UI
+-E1-US2-TC4
+-E1-US3-TC1
+-E1-US3-TC2
+-E1-US3-TC3
+-E1-US4-TC1
+-E1-US4-TC2
+-E1-US4-TC3
+-E1-US5-TC1
+-E1-US5-TC2
+-E1-US5-TC3
+-E1-US5-TC4
++Story / requirement Case suffixes / UI Implementation / procedure Evidence
++E1-US1 TC1-TC5 RegisterActivity RegisterActivityTest tc1, tc2, tc3,
++Registration & Role Fig. 2-1 Auth fixture / verify / sign-in tc4, tc5; U for full scope
++Selection
++E1-US2 TC1-TC4 LoginActivity LoginActivityTest tc6, tc7, tc8c,
++Secure Login Fig. 2-2 Sign-in by role; offline and invalid tc9; U for full scope
++inputs
++E1-US3 TC1-TC3 ProfileEditActivity / U; see the result table.
++3D Avatar Selection Fig. 2-3 AvatarCustomizationActivity
++Save and reopen picker/editor
++E1-US4 TC1-TC3 ForgotPasswordActivity / ForgotPasswordActivityTest
++Password Reset Fig. 2-4 database.rules.json tc15; U for full scope Rules
++Signed-out emulator and inbox review also recorded.
++E1-US5 TC1-TC4 ProfileEditActivity ProfileEditActivityTest tc17,
++Profile Editing Fig. 2-5 Submit valid, empty and overlong tc18, tc19, tc20; U for full scope
++profile fields
++E2-US1 TC1-TC4 TeacherDashboardActivity / TeacherDashboardActivityTest
++Generate Room Code Fig. 2-6, 2-7 dashboard.html tc21, tc23; U for full scope
++Create, start and compare new codes
++E2-US2 TC1-TC6 StudentHomeActivity / JoinSessionActivityTest tc24,
++Join Session Fig. 2-10 JoinCodeValidator tc27b, tc25b; U for full scope
++Seed active, expired, full, and unenrolled
++fixtures
++E2-US3 TC1-TC3 SessionLiveness / vr_classroom.html AutoReconnectTest tc31, tc34; U
++Auto-Reconnect Fig. 2-12, 3-5 Interrupt media and check saved session for full scope
++Case suffixes are appended to the story ID. U = complete scenario unverified; full local method identifiers are listed in the revision
++comparison.
+--- Original p. 107
++++ Revised p. 107
+@@ -1,31 +1,25 @@
+ Requirement Specification and Analysis 107
+-Epic User Stories Test Cases UI Artifacts
+-E2-US1-TC1
+-E2-US1-TC2
+-E2-US1-TC3
+-E2-US1-TC4
+-E2-US2-TC1
+-E2-US1 E2-US2-TC2
+-E2-US2 E2-US2-TC3 E2-US1-UI
+-E2
+-E2-US3 E2-US2-TC4 E2-US2-UI
+-E2-US4 E2-US2-TC5 E2-US8-UI
+-E2-US5 E2-US2-TC6
+-E2-US6 E2-US3-TC1
+-E2-US7 E2-US3-TC2
+-E2-US8 E2-US3-TC3
+-E2-US4-TC1
+-E2-US4-TC2
+-E2-US4-TC3
+-E2-US5-TC1
+-E2-US5-TC2
+-E2-US5-TC3
+-E2-US6-TC1
+-E2-US6-TC2
+-E2-US6-TC3
+-E2-US7-TC1
+-E2-US7-TC2
+-E2-US7-TC3
+-E2-US7-TC4
+-E2-US8-TC1
+-E2-US8-TC2
++Story / requirement Case suffixes / UI Implementation / procedure Evidence
++E2-US4 TC1-TC3 StudentSessionActivity U; see the result table.
++Leave Session Fig. 2-13 Leave explicitly and disconnect
++E2-US5 TC1-TC3 TeacherSessionActivity / U; see the result table.
++End Session Fig. 2-14 dashboard.html
++Close active and empty rooms
++E2-US6 TC1-TC3 TeacherDashboardActivity / U; see the result table.
++Create/Edit/Delete Class Fig. 2-8, 3-4 dashboard.html
++Create, edit and delete seeded class
++E2-US7 TC1-TC4 TeacherDashboardActivity / U; see the result table.
++Enroll and Remove Fig. 2-9 dashboard.html
++Students Enroll by email/ID; check both paths
++E2-US8 TC1-TC2 StudentHomeActivity U; see the result table.
++Live Class Status and Fig. 2-11 Watch enrolled card while class starts
++Join Now
++E3-US1 TC1-TC3 vr_classroom.html U; see the result table.
++Environment Rendering Fig. 2-15 Compare scene and panel placement
++E3-US2 TC1-TC3 vr_classroom.html U; see the result table.
++VR Mode Toggle Fig. 2-16 Switch stereo on device and back
++E3-US3 TC1-TC3 StudentSessionActivity / U; see the result table.
++Bluetooth Navigation Fig. 2-17 vr_classroom.html
++Exercise controller in actual viewer
++Case suffixes are appended to the story ID. U = complete scenario unverified; full local method identifiers are listed in the revision
++comparison.
+--- Original p. 108
++++ Revised p. 108
+@@ -1,39 +1,27 @@
+ Requirement Specification and Analysis 108
+-Epic User Stories Test Cases UI Artifacts
+-E3-US1-TC1
+-E3-US1-TC2
+-E3-US1-TC3
+-E3-US1 E3-US2-TC1
+-E3-US2 E3-US2-TC2
+-E3 E3-US1-UI
+-E3-US3 E3-US2-TC3
+-E3-US2-UI
+-E3-US4 E3-US3-TC1
+-E3-US5 E3-US3-TC2
+-E3-US6 E3-US3-TC3
+-E3-US7 E3-US4-TC1
+-E3-US4-TC2
+-E3-US4-TC3
+-E3-US5-TC1
+-E3-US5-TC2
+-E3-US5-TC3
+-E3-US5-TC4
+-E3-US6-TC1
+-E3-US6-TC2
+-E3-US7-TC1
+-E3-US7-TC2
+-E4-US1-TC1
+-E4-US1-TC2
+-E4-US1 E4-US1-TC3
+-E4 E4-US2-TC1 E4-US1-UI
+-E4-US2
+-E4-US2-TC2 E4-US2-UI
+-E4-US3
+-E4-US4 E4-US2-TC3
+-E4-US3-TC1
+-E4-US3-TC2
+-E4-US3-TC3
+-E4-US3-TC4
+-E4-US4-TC1
+-E4-US4-TC2
+-E4-US4-TC3
++Story / requirement Case suffixes / UI Implementation / procedure Evidence
++E3-US4 TC1-TC3 vr_classroom.html U; see the result table.
++Gyroscope Tracking Fig. 2-18 Rotate device; repeat with touch
++E3-US5 TC1-TC4 vr_classroom.html U; see the result table.
++VR Settings Fig. 2-20 Change settings in stereo and normal
++E3-US6 TC1-TC2 vr_classroom.html: fixScreen U; see the result table.
++Fix Screen (Re-centre Fig. 2-19 Rotate, recenter, inspect alignment
++View)
++E3-US7 TC1-TC2 vr_classroom.html U; see the result table.
++In-VR Control Console Fig. 2-20 Dwell on gaze control; cancel by
++looking away
++E4-US1 TC1-TC3 dashboard.html / vr_classroom.html U; see the result table.
++Screen Sharing Fig. 2-21 Share and stop from browser; observe
++student
++E4-US2 TC1-TC3 vr_classroom.html: handleRemoteTrack U; see the result table.
++Projector Viewing Fig. 2-21 Advance slide; compare student
++projector
++E4-US3 TC1-TC4 MobileWhiteboardActivity / U; see the result table.
++Interactive Whiteboard Fig. 2-22 vr_classroom.html
++Draw and clear; check rules in emulator
++E4-US4 TC1-TC3 StudentSessionActivity / U; see the result table.
++Live Audio Fig. 2-23 SessionAudioHelper
++Listen, test mute and deny microphone
++permission
++Case suffixes are appended to the story ID. U = complete scenario unverified; full local method identifiers are listed in the revision
++comparison.
+--- Original p. 109
++++ Revised p. 109
+@@ -1,39 +1,37 @@
+ Requirement Specification and Analysis 109
+-Epic User Stories Test Cases UI Artifacts
+-E5-US1-TC1
+-E5-US1-TC2
+-E5-US1-TC3
+-E5-US1 E5-US2-TC1
+-E5-US2 E5-US2-TC2 E5-US2-UI
+-E5 E5-US5-UI
+-E5-US3 E5-US2-TC3
+-E5-US4 E5-US2-TC4 E5-US6-UI
+-E5-US5 E5-US3-TC1 E5-US7-UI
+-E5-US6 E5-US3-TC2 E5-US8-UI
+-E5-US7 E5-US3-TC3
+-E5-US8 E5-US4-TC1
+-E5-US4-TC2
+-E5-US4-TC3
+-E5-US5-TC1
+-E5-US5-TC2
+-E5-US5-TC3
+-E5-US6-TC1
+-E5-US7-TC1
+-E5-US7-TC2
+-E5-US8-TC1
++Story / requirement Case suffixes / UI Implementation / procedure Evidence
++E5-US1 TC1-TC3 TeacherSessionActivity / dashboard.html U; see the result table.
++Participant Roster Fig. 2-24 Compare roster across join, leave,
++disconnect
++E5-US2 TC1-TC4 TeacherSessionActivity / dashboard.html U; see the result table.
++Mute All Fig. 2-25 Mute all across two student clients
++E5-US3 TC1-TC3 TeacherSessionActivity / dashboard.html U; see the result table.
++Selective Muting Fig. 2-26 Mute and unmute one student
++E5-US4 TC1-TC3 StudentHomeActivity / U; see the result table.
++Remove Disruptive Student Fig. 2-27 TeacherSessionActivity
++Remove, wait, approve, deny and cancel
++E5-US5 TC1-TC3 StudentSessionActivity / vr_classroom.html U; see the result table.
++Raise Hand Fig. 2-24 Raise and lower; inspect roster
++E5-US6 TC1 TeacherDashboardActivity / dashboard.html U; see the result table.
++Class Announcements Fig. 2-28 Post and observe enrolled class card
++E5-US7 TC1-TC2 AttendanceReportActivity / dashboard.html U; see the result table.
++Attendance Report Fig. 2-29 Compare text and CSV against fixture
++E5-US8 TC1 TeacherDashboardActivity U; see the result table.
++Previous Meetings History Fig. 2-30 End sessions with distinct and reused keys
++Case suffixes are appended to the story ID. U = complete scenario unverified; full local method identifiers are listed in the revision
++comparison.
+ 2.6. Minimum Requirement
+-This section defines the minimum hardware and software requirements necessary to run
+-the Immersive VR Environment efficiently while ensuring a smooth and immersive virtual
+-classroom experience.
++This section distinguishes the configured platform requirements from suggested hardware.
++The available evidence does not establish a tested minimum for CPU, memory or installed
++storage.
+ 2.6.1. Operating System (OS):
+ ◦ Android 7.0 (API level 24) or above
+-◦ Windows 10 / 11 with a recent version of Google Chrome or Microsoft
+-Edge (for instructor-side features such as screen sharing and the teacher web
+-dashboard)
++- A desktop browser with media and screen-sharing permissions is intended for the
++teacher console. Browser and operating-system combinations require verification.
+ 2.6.2. Processor:
+-◦ Mobile: Octa-core processor (Snapdragon 660/665 or equivalent)
+-◦ PC: Intel Core i3 (6th Generation or above)
++- Mobile: Snapdragon 660/665 class was suggested; minimum unverified.
++- PC: Intel Core i3 class was suggested; minimum unverified.
+ 2.6.3. Memory (RAM):
+-◦ Mobile: Minimum 3 GB RAM (4 GB recommended for smoother VR
+-performance)
+-◦ PC: Minimum 4 GB RAM
++- Mobile: 3 GB RAM suggested; 4 GB is a higher-memory option. Neither figure is a
++validated minimum.
++- PC: 4 GB RAM suggested; minimum unverified.
+--- Original p. 110
++++ Revised p. 110
+@@ -13,3 +13,3 @@
+ 2.6.7. Storage:
+-◦ At least 500 MB of free storage space for application installation and assets
++- Release APK about 61 MB; installed storage was not measured.
+ 2.6.8. Audio Requirements:
+@@ -24,8 +24,8 @@
+ the view by touch or with a controller.
+-2.7.3. The classroom is shown from a fixed viewpoint without avatars or spatial audio;
+-students see the classroom and the teacher’s content, but not each other, and all
+-voices are heard without direction.
+-2.7.4. Live media currently uses the public Jitsi servers, which provide no service
+-guarantee; a production deployment would need a dedicated server.
+-2.7.5. The teacher shares the screen from the web console in a desktop browser; the
+-Android console supports only the microphone and camera.
++2.7.3. The classroom uses a fixed viewpoint. The Android VR scene can render teacher
++and participant avatars, including procedural appearance data. No spatial audio
++implementation was identified.
++2.7.4. The primary connection uses public Jitsi at meet.jit.si. The Android VR connection can
++retry the same host using BOSH. Script fallback is described in Section 4.2.5.
++2.7.5. The browser and Android teacher consoles expose share controls. Android WebView
++screen capture and browser compatibility were not verified in a device run.
+--- Original p. 111
++++ Revised p. 111
+@@ -1,3 +1,27 @@
+ Requirement Specification and Analysis 111
+-2.7.6. The student application is currently limited to Android devices; iOS is not supported.
+-2.7.7. Each session is limited to a maximum of 30 students.
++2.7.6. The native student app targets Android. Browser viewer support is unverified.
++2.7.7. The Android admission target is 30 students by default. Concurrent admission and 30-student media load were not verified.
++Presence and reconnection
++TeacherSessionActivity and the web teacher portal refresh lastActiveAt every 30 seconds during a
++live session. SessionLiveness treats a session as stale when the latest known activity is more than
++three minutes old. Teacher sweeps run at 60-second intervals. Cleanup can close the session and set
++the class to idle, clearing activeSessionCode.
++Android student presence refreshes about every 15 seconds. Participant and attendance disconnect
++handlers mark entries left and record leftAt. StudentHomeActivity rechecks the saved session before
++restoring it. These Firebase updates describe shared classroom state. Jitsi media has separate
++connection and retry logic.
++A separate browser viewer also has presence code. Signed-out writes to participant or attendance
++records are not permitted by the supplied rules. Live deployment and reconnect timing have not been
++measured.
++Test setup for Section 2.3
++Record the build, date, platform, device and accounts. Start with a clean fixture for each scenario.
++Use a verified account for signed-in cases, and an enrolled account and active class for ordinary join
++cases. For negative cases change only the stated condition. For classroom interactions use separate
++teacher and student clients. Preserve the actual UI or data observation and the relevant logs. The
++tables in Section 4.3 separate local automated evidence from the scenario outcome.
++Pending validation (not run in this review)
++Use a Firebase Emulator fixture for signed-out reset and allowed/denied reads and writes. Exercise
++the browser console and student viewer on named browser versions. Run two-client enrollment,
++rejoin, same-class history and capacity checks. Record phone, WebView, viewer and controller
++models for stereo, gaze and physical-input tests. Capture separate proof of incoming audio, screen
++share, and transport fallback.
+--- Original p. 113
++++ Revised p. 113
+@@ -2,23 +2,28 @@
+ 3.1. Software Architecture
+-Software architecture defines the overall structure of the proposed system and illustrates
+-how its major components interact to achieve the required functionality. The proposed
+-Immersive VR Environment follows a Client–Server Architecture, where the native
+-Android Application and the Teacher Web Dashboard act as the clients, Firebase provides
+-cloud-based backend services, and the VR Classroom, displayed inside the Android
+-Application, delivers the immersive virtual learning environment. No custom server is
+-operated by the team.
+-The architecture consists of six major components: Users, Android Application, Backend
+-Services (Firebase), Teacher Web Dashboard, VR Classroom, and External Services.
+-Teachers and students access the system through the Android Application to manage
+-profiles, classes, enrollment, sessions, and attendance, and the teacher can also run a class
+-from the Teacher Web Dashboard in a laptop browser. Firebase provides authentication,
+-real-time database synchronization, and the security rules that protect the data, while the
+-VR Classroom enables immersive classroom viewing, participant presence, whiteboard
+-synchronization, presentation viewing, and voice communication. The native screens and
+-the VR Classroom communicate through a JavaScript interface named AndroidBridge.
+-External services such as the Jitsi Meet servers and the A-Frame framework are integrated
+-to support live voice and screen sharing and WebVR rendering.
+-The proposed architecture provides a modular and scalable design by separating user
+-interaction, backend services, virtual reality rendering, and third-party integrations. This
+-organization improves maintainability, real-time synchronization, and overall system
+-performance.
++The Immersive VR Environment follows a client-server architecture. The native Android
++application and teacher browser portal use Firebase for accounts and classroom state. The
++Android live teacher and student activities load bundled WebView pages. A separate
++browser student viewer also exists. The normal classroom path uses Jitsi for media. The
++repository includes Firebase callable functions for Unity and Agora tokens; no active
++classroom caller was located.
++Teachers and students use Android for profiles, enrollment, sessions and attendance. The
++teacher can also run a session from the web portal (index.html or dashboard.html).
++TeacherSessionActivity and StudentSessionActivity load teacher_dashboard.html and
++vr_classroom.html through AndroidBridge. The separate browser viewer student.html
++accepts a room code. Firebase Authentication handles identity; Realtime Database handles
++shared state. Jitsi carries voice and shared video; A-Frame and WebXR render the scene.
++These components separate user interaction, shared database state, media transport and
++VR rendering. The running system's scalability and end-to-end performance were not
++established by the available evidence.
++Supplied Firebase rules and the client boundary
++The checked-in database.rules.json permits authenticated reads of users and classes and public
++reads of sessions. An authenticated user writes their own user record. Session and class creation
++require the writing UID to equal the submitted teacherId; subsequent owner writes match the
++existing teacherId. The rules shown do not check a teacher role claim. A participant or session
++owner can write that participant's participant and history records. The session owner writes
++whiteboard strokes. Students read their own reverse enrollment index; the class owner writes its
++class entry. Attendance is readable by the session owner or the individual for their own entry;
++either may write the individual entry.
++Enrollment, room admission and mute state checks in the normal Android flow are client logic.
++Verify intended and denied reads/writes in the Firebase Emulator before relying on them.
++Deployed rules and enforcement were not verified.
+--- Original p. 114
++++ Revised p. 114
+@@ -34,5 +34,6 @@
+ Figure 3- 1: Software Architecture Diagram
+-Figure 3-1 illustrates the software architecture of the proposed Immersive VR Environment,
+-showing the major software components and the interactions between the client
+-applications, backend services, and external technologies.
++Routes: teacher portal (index.html / dashboard.html) and separate student.html viewer. Both are browser clients.
++Figure 3-1 shows the core classroom architecture. Android includes two WebView
++activity bridges. The teacher portal and the separate browser viewer are static routes.
++Classroom state flows through Firebase; voice and shared video flow through Jitsi.
+ 3.2. Data Modeling
+--- Original p. 115
++++ Revised p. 115
+@@ -2,47 +2,38 @@
+ 3.2.1. NoSQL Databases
+-A NoSQL database stores data using hierarchical node structures such as JSON documents
+-instead of traditional relational tables. This approach is suitable for applications requiring
+-real-time updates, scalability, and flexible data storage. Firebase Realtime Database
+-represents application data as interconnected JSON nodes, allowing teachers and students to
+-synchronize classroom information instantly during collaborative virtual learning sessions.
++Firebase Realtime Database stores the project data as hierarchical JSON. The following
++condensed example shows persisted field names and representative values. Firebase
++Authentication accounts are separate from the application profiles stored under users.
+ Example (JSON Node Structure)
+ {
+-"users": {
+-"user_001": {
+-"name": "Ali Khan",
+-"email": "ali.khan@example.com",
+-"role": "Student",
+-"avatarId": "avatar01"
++"users": {"stu1": {"fullName": "Test Student", "displayName": "Test Student",
++"email": "student@example.com", "role": "student", "emailVerified": true,
++"universityId": "BSE231099", "universityIdKey": "bse231099"}},
++"classes": {"cls1": {"name": "Virtual Reality", "teacherId": "t1",
++"roomCode": "123456", "activeSessionCode": "123456", "status":
++"in_session",
++"enrolledStudents": {"stu1": {"enrolledAt": 1760000000000, "source":
++"teacher"}}}},
++"enrollments": {"stu1": {"cls1": true}},
++"sessions": {"123456": {"classId": "cls1", "teacherId": "t1", "status":
++"active",
++"isMuted": false, "maxParticipants": 30, "startedAt": 1760000001000,
++"lastActiveAt": 1760000003000,
++"participants": {"stu1": {"displayName": "Test Student", "status":
++"active",
++"raisedHand": false, "isMuted": false, "lastSeen": 1760000003000}}}},
++"attendance": {"123456": {"stu1": {"displayName": "Test Student", "status":
++"active",
++"joinedAt": 1760000002000, "lastSeen": 1760000003000}}}
+ }
+-},
+-"classes": {
+-"class_001": {
+-"className": "Virtual Reality",
+-"teacherId": "teacher_001",
+-"status": "Active",
+-"activeRoomCode": "VR123"
+-}
+-},
+-"sessions": {
+-"VR123": {
+-"classId": "class_001",
+-"teacherId": "teacher_001",
+-"status": "Active",
+-"globalMute": false,
+-"participants": {
+-"user_001": {
+-"displayName": "Ali Khan",
+-"avatarId": "avatar01",
+-"isMuted": false,
+-"isSpeaking": false,
+-"handRaised": false
+-}
+-}
+-}
+-}
+-}
+-The JSON structure demonstrates how related data is organized using nested nodes instead
+-of relational tables. This approach provides flexibility, reduces schema constraints, and
+-supports efficient real-time synchronization, making it well suited for the collaborative
+-features of the proposed Immersive VR Environment.
++Related paths: sessions/{roomCode}/participantHistory/{uid},
++sessions/{roomCode}/whiteboard/strokes/{strokeId}, and
++users/{uid}/avatarConfig.
++The avatarUrl field may carry an avatar_config: value. Android strokes store
++color, size and points (x and y). Web clear can write whiteboard/clearedAt.
++A leave or disconnect can write leftAt. Timestamps are epoch milliseconds;
++Firebase server timestamps and client clock values both occur.
++The class-side roster records enrolled UIDs. The reverse index gives each student their
++class IDs. Web class status can be live, while Android writes in_session at start.
++Enrollment transactions apply to the class roster entry; the reverse index is written
++separately.
+ 3.3. Workflow Diagrams
+--- Original p. 117
++++ Revised p. 117
+@@ -8,3 +8,3 @@
+ Teacher Student
+-Select Role
++Saved Role
+ Teacher Dashboard Student Home
+@@ -25 +25,3 @@
+ Figure 3- 2: Overall System Workflow
++Login requires a verified email. The Android app reads the saved account role after sign-in. See
++Figure 3-3 for account creation and verification.
+--- Original p. 118
++++ Revised p. 118
+@@ -2,29 +2,26 @@
+ 3.3.2. User Management Workflow
+-The user management workflow illustrates registration, role selection, secure login,
+-password reset, profile editing, and avatar selection. It also shows the validation steps
+-performed before the user is allowed to access the appropriate dashboard. The complete
+-user management workflow is illustrated in Figure 3-3.
+-Start
+-Existing User?
++Figure 3-3 shows registration, verification, login, password reset and profile editing. The
++Android registration form requires a Student ID for the Student role. Password reset is
++shown with the limitation imposed by the checked-in database rules.
++Open Android app
++New account?
+ No
+-Register Account
+-Enter Name, Email &
+-Password
+-Yes Select User Role
+-Input Valid? No Show Field Error
+ Yes
+-Create Account
+-Login
+-Credentials Valid? Yes
+-No
+-No
+-Show Error Message
+-Forgot Password? Open Dashboard
++Register with email, password and role
++Student role also requires Student ID
++Request verification; save profile
++Sign out and show verification dialog Forgot password
++Query user record.
++Supplied rules deny
++the signed-out read.
++Show database error.
++Verify email; return to Login
++Enter email and password
++No: show error or
++Credentials valid and email verified? verification prompt;
++return to Login
+ Yes
+-Reset Password Edit Profile? Yes
+-Update Profile
+-Information
+-No Select Avatar
+-Save Profile
+-End
++Read saved role
++Teacher Dashboard or Student Home
++Profile edit / avatar settings
+ Figure 3- 3: User Management Workflow
+--- Original p. 119
++++ Revised p. 119
+@@ -2,7 +2,6 @@
+ 3.3.3. Class and Enrollment Workflow
+-The class and enrollment workflow shows how a teacher creates a new class or selects an
+-existing one and enrolls students using their registered email addresses. It also illustrates
+-how enrollment is validated, how the class roster is updated, and how the class is displayed
+-on the student’s home screen. The complete class and enrollment workflow is illustrated in
+-Figure 3-4.
++The teacher creates or selects a class, then identifies the student using email or Student ID.
++The clients use normalized or legacy lookup fields and reject ambiguous results. A roster
++transaction preserves an existing entry and the client then writes the student's reverse
++index. Figure 3-4 shows the workflow.
+ Start
+@@ -14,3 +13,3 @@
+ Save Class &
+-Generate 6-Digit Code
++Save Room Code
+ Class Added to
+@@ -19,3 +18,3 @@
+ No Enroll Student? Yes
+-Enter Student Email
++Email or Student ID
+ Valid Student? No Display Error Message
+--- Original p. 120
++++ Revised p. 120
+@@ -2,8 +2,6 @@
+ 3.3.4. Session Management Workflow
+-The session management workflow illustrates the complete lifecycle of a virtual classroom
+-session. It includes generating a room code, linking the session to a class, starting the
+-session, allowing students to join from the class card or with the room code, reconnecting
+-after temporary network loss, leaving the session, ending the session, and saving the
+-completed session in the history. The complete session management workflow is illustrated
+-in Figure 3-5.
++A teacher starts a class session using its stored room code when available. The Android
++app validates and normalizes codes before checking activity, class enrollment and the
++participant count. Presence, reconnection and session closure are distinct stages. History is
++keyed by room code. Figure 3-5 shows the normal join and leave paths.
+ Start
+@@ -12,3 +10,3 @@
+ Start Session
+-Create Session with 6-Digit Room Code
++Start with Class Room Code
+ Link Session to Selected Class
+@@ -28,3 +26,3 @@
+ Teacher Ends Class
+-Save Session History &
++Update Room Record &
+ Class Status Back to ‘Idle’
+--- Original p. 121
++++ Revised p. 121
+@@ -2,7 +2,6 @@
+ 3.3.5. Classroom Management Workflow
+-The classroom management workflow presents the teacher’s moderation activities during
+-a live classroom session. It includes viewing the participant list, monitoring raised hands,
+-applying global or selective mute controls, removing disruptive participants, and updating
+-the participant list and attendance when a student leaves or the class ends. The complete
+-classroom management workflow is illustrated in Figure 3-6.
++The teacher can view the roster, handle raised hands, mute participants and remove a
++participant. Removal records a timestamp. Android blocks reentry within five minutes of
++the recorded removal; after the cooldown a student may request approval. A teacher may
++approve or deny, and the student may cancel the pending request.
+ Start
+@@ -26 +25,4 @@
+ Figure 3- 6: Classroom Management Workflow
++If the student tries to rejoin during the five-minute cooldown, the client denies entry. After the
++cooldown: request -> pending -> teacher approves or denies. The student can cancel while
++waiting. Approval continues admission; denial or cancellation leaves the student out.
+--- Original p. 124
++++ Revised p. 124
+@@ -5,5 +5,5 @@
+ This chapter describes the coding standards and development environment used by the
+-team, explains the implementation of the major user stories with selected code snippets, and
+-presents the classroom scene, minimum requirements, limitations, assets and the plan for
+-publishing the application. The test cases that verify each feature are listed in Section 2.3.
++team, explains the implementation of the major user stories with selected code snippets,
++and presents the classroom scene, minimum requirements, limitations, assets and the plan
++for publishing the application. The planned test scenarios are listed in Section 2.3.
+ 4.1. Coding Standards
+--- Original p. 125
++++ Revised p. 125
+@@ -5,10 +5,7 @@
+ 4.1.4. Error Handling
+-User input is validated before any network request: names, emails, passwords, room codes
+-and class names are checked on the device, and errors are shown directly under the related
+-field. Before every important operation, the application checks the network connection
+-and shows “You are offline. Please check your internet connection.” when needed. Every
+-Firebase request has a failure listener that shows a clear message, and buttons are disabled
+-while a request is in progress to prevent duplicate submissions. In the VR classroom, failed
+-connections to the conferencing server are retried automatically with an alternative method
+-and server.
++The Android forms validate names, emails, passwords, room codes and class names in the
++relevant client flows. Form errors and request-state controls are implemented where
++described in the modules below. Firebase state listeners and Jitsi media retries serve
++different purposes. The Android student media path can retry meet.jit.si using BOSH after
++a WebSocket failure.
+ 4.1.5. Code Organization
+--- Original p. 126
++++ Revised p. 126
+@@ -10,10 +10,10 @@
+ 4.2.4. Database and Backend Services
+-Firebase Authentication provides email and password accounts and password reset. The
+-Firebase Realtime Database stores users, classes, enrollments, sessions, whiteboard strokes
+-and attendance and synchronizes them in real time. Both services are used on Firebase’s
+-free Spark plan, so the project does not require a paid server.
++Firebase Authentication manages email and password accounts. The reset flow is qualified
++in Section 4.3.1. Firebase Realtime Database stores users, classes, enrollments, sessions,
++whiteboard strokes and attendance. The Android Firebase BoM is 32.7.0 and the web
++SDK is 8.10.1. The active billing plan could not be verified.
+ 4.2.5. Real-Time Communication
+-Live audio, camera and screen sharing are provided by Jitsi Meet over WebRTC. The
+-VR classroom connects with the lib-jitsi-meet library, first to meet.jit.si and then to
+-alpha.jitsi.net as a fallback, while the teaching console embeds the Jitsi IFrame API.
++The teacher consoles use the Jitsi IFrame API. The Android VR client uses lib-jitsi-meet
++with meet.jit.si. Script loading can retry via alpha.jitsi.net; connection retry uses BOSH on
++the same primary host. These are separate fallback mechanisms.
+ 4.2.6. Virtual Reality Development
+--- Original p. 127
++++ Revised p. 127
+@@ -1,21 +1,14 @@
+ Software Development 127
+-Figure 4-1 illustrates the UML class diagram of the implemented software modules. The
+-diagram represents the static structure of the system by identifying the major classes,
+-their attributes, methods and the relationships among them. The classes model the
+-core functionalities of the system, including user management, class and enrollment
+-management, session management, participant interaction, attendance, and the WebVR
+-classroom.
+-The User class represents the teachers and students who use the system, while the Profile
+-and Avatar classes hold the personal details (registration number and department) and the
+-selected avatar. The Class, Enrollment and ClassroomSession classes handle class creation
+-with a six-digit code, student enrollment by email, announcements and schedules, and live
+-sessions with a capacity of 30 students. The Participant class represents a student inside
+-an active session and manages muting, raised hands and removal, and the Attendance class
+-records when each student joined and left. The VRClassroom, ClassroomEnvironment,
+-Whiteboard, Stroke and ScreenShare classes model the immersive classroom that runs in
+-the Android WebView: the 360-degree panorama, the synchronized whiteboard drawing,
+-and the teacher’s shared screen received through Jitsi.
+-The relationships between the classes are shown with standard UML notation, including
+-associations, aggregations and compositions. This class diagram serves as a bridge between
+-the software architecture presented in Chapter 3 and the implementation discussed in the
+-following sections.
++Figure 4-1 illustrates the conceptual UML domain model. It identifies classroom concepts
++and their relationships. Its model names and method labels describe responsibilities rather
++than Java classes or Firebase field definitions. Section 3.2.1 gives the actual storage paths.
++The User, Profile and Avatar concepts cover account identity, personal details and avatar
++selection. Class, Enrollment and ClassroomSession describe class membership and live
++sessions. Participant and Attendance describe presence, moderation and attendance
++records. The VR concepts describe the panorama, whiteboard and teacher presentation. In
++the implementation, Android screens are activities, data is read from Firebase snapshots,
++and VR rendering and media are handled by WebView scripts.
++The diagram uses standard UML associations, aggregations and compositions.
++RegisterActivity, LoginActivity and ProfileEditActivity implement account and profile
++screens. TeacherDashboardActivity and StudentHomeActivity implement class and join
++flows. TeacherSessionActivity and StudentSessionActivity bridge to the bundled consoles.
+--- Original p. 128
++++ Revised p. 128
+@@ -58,4 +58,11 @@
+ Figure 4- 1: UML Class Diagram
+-The major modules of the software are described below, grouped by epic. For each user
+-story, a code snippet is presented, followed by a description of its logic, the executed test
+-case planned in Chapter 2, and a short discussion of the result.
++Figure 4-1 is a conceptual domain model. The modules below are grouped by epic. Code
++excerpts, planned cases and available evidence are identified separately.
++Execution evidence
++Android: ./gradlew --offline --no-daemon :app:testDebugUnitTest, JDK 17.
++JUnit/Robolectric local run, 2 Dec 2026: 120 passed, 0 failed, 0 skipped.
++Web: npm test (node --test) discovered 0 tests. The web folder contains helpers and fixtures.
++A local pass is limited to the named assertion. Manual instructions and screenshots do not establish
++an executed scenario. No dated manual, browser, Firebase Emulator, integration, VR-device or
++live-media run was located. Unverified describes missing scenario evidence. Not run describes a
++specified run that was not executed in this review.
+--- Original p. 129
++++ Revised p. 129
+@@ -4,29 +4,19 @@
+ Code Snippet
+-1 private void saveUserToDatabase(String uid, String fullName, String email,
+-String role) {
+-2 Map<String, Object> userProfile = new HashMap<>();
+-3 userProfile.put("fullName", fullName);
+-4 userProfile.put("displayName", fullName);
+-5 userProfile.put("email", email);
+-6 userProfile.put("role", role);
+-7
+-8 mDatabase.child("users").child(uid).setValue(userProfile)
+-9 .addOnCompleteListener(task -> {
+-10 showLoading(false);
+-11 if (task.isSuccessful()) {
+-12 Toast.makeText(this, R.string.register_success, Toast.
+-LENGTH_SHORT).show();
+-13 navigateToDashboard(role);
+-14 } else {
+-15 Toast.makeText(this, getString(R.string.register_failed,
+-16 task.getException().getMessage()), Toast.LENGTH_LONG).show
+-();
+-17 }
+-18 });
+-19 }
++// RegisterActivity: relevant steps from the success path
++user.sendEmailVerification();
++saveUserToDatabase(user.getUid(), fullName, email, role, studentId);
++// saveUserToDatabase: relevant fields and successful profile write
++userProfile.put("role", role);
++userProfile.put("emailVerified", false);
++if (studentId != null) {
++userProfile.putAll(StudentIdentifier.profileFields(studentId));
++}
++// Successful users/{uid} write:
++mAuth.signOut();
++showVerificationSentDialog(email);
+ Description
+-After the input passes validation, the application creates the account in Firebase
+-Authentication and then stores the user’s profile, including the selected role, under
+-users/{uid}. The code snippet shows how the profile is saved and how the user is sent to
+-the dashboard of the selected role once the write succeeds. If the database write fails, the
+-error is shown instead of navigating.
++RegisterActivity validates a Student ID for students: 1 to 64 ASCII letters, digits or hyphens,
++including a letter or digit. It requests email verification and saves the profile, including the
++typed ID and a lowercase lookup key. After a successful profile write it signs out and opens a
++dialog with a return to Login. LoginActivity checks verification before routing to the saved
++role. Delivery of the verification email was not verified in the local suite.
+--- Original p. 130
++++ Revised p. 130
+@@ -2,4 +2,4 @@
+ Test Cases
+-Test case E1-US1-TC1 was executed with the inputs listed in Table 4-1; the expected result,
+-the actual result and the status of the test are reported in the same table.
++Table 4-1 records scenario E1-US1-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 1: Testcase: Successful Registration with Valid Details
+@@ -9,10 +9,10 @@
+ selected role.
+-Inputs Full name “Areeba Tariq”, a new email, password
+-“abc123” entered twice, role Student; tap Register.
+-Expected Result “Account created successfully!” is shown and Student
+-Home opens.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E1-US1-TC2 was executed with the inputs listed in Table 4-2; the expected result,
+-the actual result and the status of the test are reported in the same table.
++Inputs 1. Use an unused allowed email and matching passwords. 2. Select
++Student, enter BSE231099 and submit. 3. Verify the address and sign in.
++Expected Result Verification prompt and return to Login after sign-out. A
++verified sign-in opens Student Home.
++Actual Result Local view-existence checks passed. Registration unverified.
++Status Unverified
++Table 4-2 records scenario E1-US1-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 2: Testcase: Missing Role Rejection
+@@ -21,6 +21,6 @@
+ Test Case Description Verify that registration requires a role.
+-Inputs Fill all fields correctly, leave the role unselected, tap
+-Register.
++Inputs On the registration screen enter valid name, email and
++matching passwords. Leave the role unset and tap Register.
+ Expected Result Registration is blocked; “Please select your role” is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Local missing-role toast check passed.
++Status Passed (local check only)
+--- Original p. 131
++++ Revised p. 131
+@@ -1,4 +1,4 @@
+ Software Development 131
+-Test case E1-US1-TC3 was executed with the inputs listed in Table 4-3; the expected result,
+-the actual result and the status of the test are reported in the same table.
++Table 4-3 records scenario E1-US1-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 3: Testcase: Weak Password Validation
+@@ -11,6 +11,6 @@
+ shown under the password field.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E1-US1-TC4 was executed with the inputs listed in Table 4-4; the expected result,
+-the actual result and the status of the test are reported in the same table.
++Actual Result Local weak-password validation check passed.
++Status Passed (local check only)
++Table 4-4 records scenario E1-US1-TC4. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 4: Testcase: Duplicate Email Handling
+@@ -23,3 +23,3 @@
+ error is shown under the email field.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Local error-string formatting passed. Live rejection unverified.
++Status Unverified
+--- Original p. 132
++++ Revised p. 132
+@@ -1,4 +1,4 @@
+ Software Development 132
+-Test case E1-US1-TC5 was executed with the inputs listed in Table 4-5; the expected result,
+-the actual result and the status of the test are reported in the same table.
++Table 4-5 records scenario E1-US1-TC5. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 5: Testcase: Button Spam Protection
+@@ -10,7 +10,7 @@
+ one account is created.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Local view checks passed. Loading and account count unverified.
++Status Unverified
+ Discussion
+-The registration module successfully creates the user account, stores the selected role and
+-routes the user to the correct dashboard.
++Registration writes the profile and signs out on success. The local checks cover form
++behavior; email delivery and subsequent routing were not verified end to end.
+ E1-US2 – Secure Login
+--- Original p. 133
++++ Revised p. 133
+@@ -8,4 +8,4 @@
+ Test Cases
+-Test case E1-US2-TC1 was executed with the inputs listed in Table 4-6; the expected result,
+-the actual result and the status of the test are reported in the same table.
++Table 4-6 records scenario E1-US2-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 6: Testcase: Successful Login
+@@ -15,7 +15,7 @@
+ role.
+-Inputs Enter a registered teacher’s email and correct password,
+-tap Login.
++Inputs Use a verified teacher account. Enter the registered email and
++correct password, then tap Login.
+ Expected Result “Login successful!” is shown and the Teacher Dashboard
+ opens.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Local valid-input field checks passed. Routing unverified.
++Status Unverified
+--- Original p. 134
++++ Revised p. 134
+@@ -1,4 +1,4 @@
+ Software Development 134
+-Test case E1-US2-TC2 was executed with the inputs listed in Table 4-7; the expected result,
+-the actual result and the status of the test are reported in the same table.
++Table 4-7 records scenario E1-US2-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 7: Testcase: Incorrect Password Rejection
+@@ -10,6 +10,6 @@
+ under the password field.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E1-US2-TC3 was executed with the inputs listed in Table 4-8; the expected result,
+-the actual result and the status of the test are reported in the same table.
++Actual Result Local field checks passed. Wrong-password rejection unverified.
++Status Unverified
++Table 4-8 records scenario E1-US2-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 8: Testcase: Invalid Email Format Rejection
+@@ -21,3 +21,3 @@
+ Expected Result “Please enter a valid email” is shown under the email field.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Local invalid-email field check passed.
++Status Passed (local check only)
+--- Original p. 135
++++ Revised p. 135
+@@ -1,4 +1,4 @@
+ Software Development 135
+-Test case E1-US2-TC4 was executed with the inputs listed in Table 4-9; the expected result,
+-the actual result and the status of the test are reported in the same table.
++Table 4-9 records scenario E1-US2-TC4. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 9: Testcase: Offline Login Handling
+@@ -11,7 +11,7 @@
+ is shown; the app does not crash.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Activity stayed open locally. Offline message unverified.
++Status Unverified
+ Discussion
+-The login module successfully authenticates registered users and routes each user to the
+-dashboard of his or her role.
++The login code checks verification and uses the saved role. Local tests exercise validation
++and activity behavior; they do not establish live routing.
+ E1-US3 / E1-US4 / E1-US5 – 3D Avatar Selection, Password Reset and Profile Editing
+--- Original p. 136
++++ Revised p. 136
+@@ -2,11 +2,10 @@
+ Description
+-Password reset first checks that the email belongs to a registered user, by querying users
+-ordered by email, and only then asks Firebase to send the reset link. This gives the user
+-a clear “No account was found with that email address” message for typing mistakes.
+-The profile screen validates the name (letters and spaces only, at most 25 characters), the
+-registration ID, the department and the avatar, and then updates the profile in the database
+-and the display name in Firebase Authentication.
++ForgotPasswordActivity queries users by email before calling sendPasswordResetEmail.
++The supplied database rules require authentication for that query, so a signed-out request
++follows the database-error branch. Email delivery and the deployed rules were not
++verified. The profile screen validates the name, registration ID, department and avatar and
++updates the profile and Auth display name.
+ Test Cases
+-Test case E1-US3-TC1 was executed with the inputs listed in Table 4-10; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-10 records scenario E1-US3-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 10: Testcase: Avatar Selection Saves
+@@ -19,3 +18,3 @@
+ shown on Student Home.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 137
++++ Revised p. 137
+@@ -1,4 +1,4 @@
+ Software Development 137
+-Test case E1-US3-TC2 was executed with the inputs listed in Table 4-11; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-11 records scenario E1-US3-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 11: Testcase: Missing Avatar Rejection
+@@ -9,6 +9,6 @@
+ Expected Result Saving is blocked; “Please select a 3D avatar” is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E1-US3-TC3 was executed with the inputs listed in Table 4-12; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-12 records scenario E1-US3-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 12: Testcase: Offline Saving Block
+@@ -19,3 +19,3 @@
+ Expected Result Saving is blocked; the offline message is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 138
++++ Revised p. 138
+@@ -1,4 +1,4 @@
+ Software Development 138
+-Test case E1-US4-TC1 was executed with the inputs listed in Table 4-13; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-13 records scenario E1-US4-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 13: Testcase: Recovery Email Dispatch
+@@ -7,10 +7,10 @@
+ Test Case Description Verify that a reset link is sent to a registered email.
+-Inputs Enter a registered email on Reset Password, tap Send Reset
+-Link.
+-Expected Result “Password reset email sent!” is shown and the reset email
+-is received.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E1-US4-TC2 was executed with the inputs listed in Table 4-14; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Inputs Sign out with supplied RTDB rules in effect. Enter the registered
++test email, tap Send Reset Link and check the test inbox.
++Expected Result Target: reset email arrives. Supplied rules predict a database
++error before the request.
++Actual Result Supplied rules predict lookup denial. Mail run unverified.
++Status Unverified
++Table 4-14 records scenario E1-US4-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 14: Testcase: Unregistered Email Handling
+@@ -19,5 +19,5 @@
+ Test Case Description Verify that unknown emails are reported.
+-Inputs Enter an email with no account, tap Send Reset Link.
+-Expected Result “No account was found with that email address” is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Inputs Sign out and submit a valid email with no matching profile.
++Expected Result With supplied rules, the signed-out lookup reports a database error.
++Actual Result Supplied rules predict lookup denial. Live result unverified.
++Status Unverified
+--- Original p. 139
++++ Revised p. 139
+@@ -1,4 +1,4 @@
+ Software Development 139
+-Test case E1-US4-TC3 was executed with the inputs listed in Table 4-15; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-15 records scenario E1-US4-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 15: Testcase: Bad Email Format Block
+@@ -9,6 +9,6 @@
+ Expected Result “Please enter a valid email” is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E1-US5-TC1 was executed with the inputs listed in Table 4-16; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Local malformed-email field check passed.
++Status Passed (local check only)
++Table 4-16 records scenario E1-US5-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 16: Testcase: Profile Update
+@@ -21,3 +21,3 @@
+ name appears on the dashboard.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Local success-string check passed. Save unverified.
++Status Unverified
+--- Original p. 140
++++ Revised p. 140
+@@ -1,4 +1,4 @@
+ Software Development 140
+-Test case E1-US5-TC2 was executed with the inputs listed in Table 4-17; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-17 records scenario E1-US5-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 17: Testcase: Empty Name Field Block
+@@ -9,6 +9,6 @@
+ Expected Result Saving is blocked; “Please enter a display name” is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E1-US5-TC3 was executed with the inputs listed in Table 4-18; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Local empty-name test passed; fallback can mask failure.
++Status Unverified
++Table 4-18 records scenario E1-US5-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 18: Testcase: Code Input Is Treated as Text
+@@ -21,3 +21,3 @@
+ spaces” is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Local field check passed. Submit behavior unverified.
++Status Unverified
+--- Original p. 141
++++ Revised p. 141
+@@ -1,4 +1,4 @@
+ Software Development 141
+-Test case E1-US5-TC4 was executed with the inputs listed in Table 4-19; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-19 records scenario E1-US5-TC4. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 19: Testcase: Very Long Name Rejection
+@@ -10,8 +10,7 @@
+ alphabets” is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Local field check passed. Save-time limit unverified.
++Status Unverified
+ Discussion
+-The profile module successfully validates the avatar, name, registration ID and department
+-before saving them, and password reset gives clear feedback for unregistered or badly
+-formatted emails.
++The profile code validates the form before saving. The password-reset validation tests do
++not exercise the signed-out database lookup or prove email delivery.
+ 4.3.2. Epic 2 – Class and Session Management
+--- Original p. 142
++++ Revised p. 142
+@@ -5,10 +5,10 @@
+ Description
+-When a session starts, the teacher’s application writes the complete session record and
+-updates the class in a single multi-path update, so that the session and the class status never
+-disagree. The code snippet shows the record that is created. Each class receives a random
+-code between 100000 and 999999 that is checked against existing codes, with up to ten
+-attempts, and every session of the class reuses this permanent code.
++Android generates six digits and checks for existing keys on applicable paths. The web
++portal generates six uppercase letters or digits. Both reuse a saved class room code when
++available. The join validator trims input, accepts six ASCII letters or digits, and
++normalizes to uppercase for Firebase. The update groups session and class writes; it does
++not establish uniqueness across concurrent clients.
+ Test Cases
+-Test case E2-US1-TC1 was executed with the inputs listed in Table 4-20; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-20 records scenario E2-US1-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 20: Testcase: Standard Code Generation
+@@ -20,3 +20,3 @@
+ Expected Result The class card shows a six-digit code and the status Idle.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Local format check passed. Class creation unverified.
++Status Unverified
+--- Original p. 143
++++ Revised p. 143
+@@ -1,4 +1,4 @@
+ Software Development 143
+-Test case E2-US1-TC2 was executed with the inputs listed in Table 4-21; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-21 records scenario E2-US1-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 21: Testcase: Offline Failure Handling
+@@ -10,6 +10,6 @@
+ again.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E2-US1-TC3 was executed with the inputs listed in Table 4-22; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-22 records scenario E2-US1-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 22: Testcase: Code Uniqueness
+@@ -20,3 +20,3 @@
+ Expected Result Each class card shows a different six-digit code.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Random sample check passed. Collision handling unverified.
++Status Unverified
+--- Original p. 144
++++ Revised p. 144
+@@ -1,4 +1,4 @@
+ Software Development 144
+-Test case E2-US1-TC4 was executed with the inputs listed in Table 4-23; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-23 records scenario E2-US1-TC4. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 23: Testcase: Class Session Start
+@@ -10,32 +10,25 @@
+ home screens and the console opens.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+ Discussion
+-The session module successfully creates an active session linked to the class’s six-digit
+-room code and makes the class live for enrolled students.
++The start operation uses the class's room code and writes the new session state. The planned
++cases check the class card and session behavior; concurrent code generation remains unverified.
+ E2-US2 / E2-US8 – Join Session and Live Class Status
+ Code Snippet
+-1 if (!snapshot.exists()) { toast(R.string.error_room_not_found); return; }
+-2
+-3 DataSnapshot me = snapshot.child("participants").child(uid);
+-4 Boolean kicked = me.child("kicked").getValue(Boolean.class);
+-5 Long kickedAt = me.child("kickedAt").getValue(Long.class);
+-6 if (Boolean.TRUE.equals(kicked) && (kickedAt == null
+-7 || System.currentTimeMillis() - kickedAt < 300000L)) { // 5 minutes
+-8 toast("You were temporarily removed from this class."); return;
+-9 }
+-10 if (!isSessionActive(snapshot.child("status").getValue(String.class))) {
+-11 toast(R.string.error_room_expired); return;
+-12 }
+-13 if (!alreadyJoined && countActiveParticipants(snapshot.child("participants"))
+->= max) {
+-14 toast(R.string.error_room_full); return;
+-15 }
+-16 String classId = snapshot.child("classId").getValue(String.class);
+-17 if (!TextUtils.isEmpty(classId)) {
+-18 mDatabase.child("classes").child(classId).child("enrolledStudents").child(
+-uid).get()
+-19 .addOnSuccessListener(enrollment -> {
+-20 if (!enrollment.exists()) { toast(R.string.error_class_access_denied)
+-; return; }
+-21 continueVerifiedSession(roomCode, teacherId);
++// StudentHomeActivity.verifyRoomCode: implementation outline
++Validate and normalize the room code with JoinCodeValidator.
++Read sessions/{roomCode}; reject a missing, inactive or stale record.
++If removed within 300000 ms of kickedAt (or leftAt), reject
++temporarily.
++After cooldown, a removed student without approval needs a rejoin
++request.
++Read maxParticipants; use 30 if missing.
++For a new participant, reject when the active count meets the limit.
++Resolve teacherId, with teacherUid as fallback.
++If the session belongs to a class, require sign-in and check
++EnrollmentGate.
++If approval is needed, request it; otherwise continue the verified
++join.
++EnrollmentGate reads classes/{classId}/enrolledStudents/{uid}.
++It allows the standalone route when classId is absent.
++The admission checks run in the Android client.
+--- Original p. 145
++++ Revised p. 145
+@@ -1,13 +1,11 @@
+ Software Development 145
+-22 });
+-23 }
+ Description
+-The code snippet shows the admission checks performed when a student verifies a room
+-code. The checks run in order and stop at the first failure, each with its own message.
+-When all checks pass, the student is written to the participants, the participant history and
+-the attendance record, and a disconnect handler is registered so that the student is removed
+-from the live list if the connection drops.
++The client checks presence, liveness, capacity and enrollment before admitting a new
++student in the normal Android flow. After approval, the app updates participant state and
++later records attendance at session entry. Firebase onDisconnect marks entries as left. The
++default limit of 30 is a client admission target; concurrent admission and sustained media
++load were not verified.
+ Test Cases
+-Test case E2-US2-TC1 was executed with the inputs listed in Table 4-24; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-24 records scenario E2-US2-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 24: Testcase: Active Room Entry
+@@ -20,3 +18,3 @@
+ classroom opens.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Local format check passed. Join unverified.
++Status Unverified
+--- Original p. 146
++++ Revised p. 146
+@@ -1,4 +1,4 @@
+ Software Development 146
+-Test case E2-US2-TC2 was executed with the inputs listed in Table 4-25; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-25 records scenario E2-US2-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 25: Testcase: Unknown Code Rejection
+@@ -9,6 +9,6 @@
+ Expected Result “Room code not found” is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E2-US2-TC3 was executed with the inputs listed in Table 4-26; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-26 records scenario E2-US2-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 26: Testcase: Expired Code Rejection
+@@ -20,3 +20,3 @@
+ Expected Result “This room code is no longer active” is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 147
++++ Revised p. 147
+@@ -1,4 +1,4 @@
+ Software Development 147
+-Test case E2-US2-TC4 was executed with the inputs listed in Table 4-27; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-27 records scenario E2-US2-TC4. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 27: Testcase: Enrollment Enforcement
+@@ -12,6 +12,6 @@
+ you first.” is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E2-US2-TC5 was executed with the inputs listed in Table 4-28; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-28 records scenario E2-US2-TC5. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 28: Testcase: Full Room Capacity Rejection
+@@ -20,6 +20,9 @@
+ Test Case Description Verify the 30-student limit.
+-Inputs With 30 students in the session, a 31st student enters the
+-code.
++Inputs Seed 30 active participants in a test room. As a distinct enrolled
++student, enter its code and tap Verify Code.
+ Expected Result “This classroom is full” is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Local boundary arithmetic passed. Room load unverified.
++Status Unverified
++Capacity procedure: repeat at 29 and 30 active records, then attempt two simultaneous joins from 29.
++Record each client message and the final roster count. Use a separate live-media load run to assess
++sustained operation.
+--- Original p. 148
++++ Revised p. 148
+@@ -1,4 +1,4 @@
+ Software Development 148
+-Test case E2-US2-TC6 was executed with the inputs listed in Table 4-29; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-29 records scenario E2-US2-TC6. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 29: Testcase: Invalid Code Length
+@@ -6,9 +6,9 @@
+ User Story ID E2-US2
+-Test Case Description Verify that only six-digit codes are accepted.
++Test Case Description Verify that an input shorter than six characters is rejected.
+ Inputs Enter “12345” and tap Verify Code.
+-Expected Result “Please enter a valid 6-digit room code” is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E2-US8-TC1 was executed with the inputs listed in Table 4-30; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Expected Result "Room code must be exactly 6 characters" is shown.
++Actual Result Local short-code field check passed.
++Status Passed (local check only)
++Table 4-30 records scenario E2-US8-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 30: Testcase: Live Badge and Join Now
+@@ -19,3 +19,3 @@
+ Expected Result The student’s class card shows Live and a Join Now button.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 149
++++ Revised p. 149
+@@ -1,4 +1,4 @@
+ Software Development 149
+-Test case E2-US8-TC2 was executed with the inputs listed in Table 4-31; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-31 records scenario E2-US8-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 31: Testcase: Join Now
+@@ -9,8 +9,7 @@
+ Expected Result The student joins the session without typing the code.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+ Discussion
+-The join module successfully applies all admission checks, so only enrolled students can
+-enter an active session that has space, and the Live badge lets them join without typing the
+-code.
++The normal Android client applies admission checks and shows Join Now for an active
++class. Database authorization and full classroom entry are separate checks.
+ E2-US3 / E2-US4 / E2-US5 – Auto-Reconnect, Leave Session and End Session
+--- Original p. 150
++++ Revised p. 150
+@@ -4,4 +4,4 @@
+ Test Cases
+-Test case E2-US3-TC1 was executed with the inputs listed in Table 4-32; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-32 records scenario E2-US3-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 32: Testcase: Connection Fallback
+@@ -15,3 +15,7 @@
+ method and joins the class.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Local retry callback check passed. Media retry unverified.
++Status Unverified
++Media fallback procedure: start a live teacher session and verify normal audio first. On a controlled
++student network, block WebSocket transport while allowing HTTPS. Join and record the selected
++Jitsi transport and whether incoming audio resumes. Run Firebase roster and session restoration
++separately.
+--- Original p. 151
++++ Revised p. 151
+@@ -1,4 +1,4 @@
+ Software Development 151
+-Test case E2-US3-TC2 was executed with the inputs listed in Table 4-33; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-33 records scenario E2-US3-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 33: Testcase: Session Restore after Relaunch
+@@ -11,6 +11,6 @@
+ is back in the session.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E2-US3-TC3 was executed with the inputs listed in Table 4-34; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-34 records scenario E2-US3-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 34: Testcase: Reconnect to Closed Class
+@@ -23,3 +23,3 @@
+ longer active.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Local test has an unconditional pass. Scenario unverified.
++Status Unverified
+--- Original p. 152
++++ Revised p. 152
+@@ -1,4 +1,4 @@
+ Software Development 152
+-Test case E2-US4-TC1 was executed with the inputs listed in Table 4-35; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-35 records scenario E2-US4-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 35: Testcase: Clean Exit from VR
+@@ -9,6 +9,6 @@
+ Expected Result The leaving time is recorded and Student Home is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E2-US4-TC2 was executed with the inputs listed in Table 4-36; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-36 records scenario E2-US4-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 36: Testcase: Leave from Student Home
+@@ -20,3 +20,3 @@
+ cleared.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 153
++++ Revised p. 153
+@@ -1,4 +1,4 @@
+ Software Development 153
+-Test case E2-US4-TC3 was executed with the inputs listed in Table 4-37; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-37 records scenario E2-US4-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 37: Testcase: Force App Close Handling
+@@ -11,6 +11,6 @@
+ automatically.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E2-US5-TC1 was executed with the inputs listed in Table 4-38; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-38 records scenario E2-US5-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 38: Testcase: End for All Students
+@@ -23,3 +23,3 @@
+ and return to Student Home.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 154
++++ Revised p. 154
+@@ -1,4 +1,4 @@
+ Software Development 154
+-Test case E2-US5-TC2 was executed with the inputs listed in Table 4-39; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-39 records scenario E2-US5-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 39: Testcase: Class Returns to Idle
+@@ -9,6 +9,6 @@
+ Expected Result The class shows Idle and Join Now is not shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E2-US5-TC3 was executed with the inputs listed in Table 4-40; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-40 records scenario E2-US5-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 40: Testcase: End with Empty Room
+@@ -19,7 +19,7 @@
+ Expected Result The session closes without errors and appears in History.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+ Discussion
+-The session module successfully retries failed connections, restores interrupted sessions,
+-records leaving times and closes the session for every student when the teacher ends the
+-class.
++Firebase presence uses heartbeats and disconnect writes. The app checks stored sessions
++before restoring them. Session closure updates Firebase state; the separate Jitsi connection
++retries its media transport.
+--- Original p. 155
++++ Revised p. 155
+@@ -3,28 +3,17 @@
+ Code Snippet
+-1 mDatabase.child("users").orderByChild("email").equalTo(email).get()
+-2 .addOnSuccessListener(snapshot -> {
+-3 if (!snapshot.exists()) { toast(R.string.error_student_not_found);
+-return; }
+-4 for (DataSnapshot userSnap : snapshot.getChildren()) {
+-5 String studentUid = userSnap.getKey();
+-6 if (!"student".equals(userSnap.child("role").getValue(String.class)))
+-{
+-7 toast("This user is not a student"); return;
+-8 }
+-9 Map<String, Object> updates = new HashMap<>();
+-10 updates.put("classes/" + classId + "/enrolledStudents/" + studentUid
+-+ "/enrolledAt",
+-11 System.currentTimeMillis());
+-12 updates.put("enrollments/" + studentUid + "/" + classId, true);
+-13 mDatabase.updateChildren(updates)
+-14 .addOnSuccessListener(u -> toast(R.string.
+-student_enrolled_success));
+-15 }
+-16 });
+-17 // (the existing-enrollment check that shows "already enrolled" runs before the
+-update)
++// Enrollment flow in TeacherDashboardActivity and dashboard.html
++Classify the input as email or Student ID and normalize the lookup.
++Query email, or use universityIdKey with legacy universityId lookups.
++Filter to student matches and deduplicate by UID.
++Reject no match or an ambiguous match.
++Run a transaction at classes/{classId}/enrolledStudents/{uid}.
++Create the roster record only if absent; preserve the original
++timestamp.
++After the transaction, set enrollments/{uid}/{classId} to true.
++Refresh the index on a duplicate. Report a failed index write
++separately.
+ Description
+-A new class is saved with a unique six-digit code, generated by querying the classes indexed
+-by room code until an unused code is found. The code snippet shows enrollment by email:
+-the student is looked up through the email index, the role is checked, duplicate enrollment
+-is prevented, and the enrollment is written under both the class and the student.
++Both clients accept email or Student ID. A teacher account is excluded from eligible
++student matches. The roster transaction and reverse index write are separate operations. A
++failed index write may leave a roster entry without its reverse index until an enrollment
++retry repairs it.
+--- Original p. 156
++++ Revised p. 156
+@@ -2,4 +2,4 @@
+ Test Cases
+-Test case E2-US6-TC1 was executed with the inputs listed in Table 4-41; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-41 records scenario E2-US6-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 41: Testcase: Class Creation
+@@ -12,6 +12,6 @@
+ its code and Idle status.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E2-US6-TC2 was executed with the inputs listed in Table 4-42; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-42 records scenario E2-US6-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 42: Testcase: Empty Class Name
+@@ -22,3 +22,3 @@
+ Expected Result “Please enter a class name” is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 157
++++ Revised p. 157
+@@ -1,4 +1,4 @@
+ Software Development 157
+-Test case E2-US6-TC3 was executed with the inputs listed in Table 4-43; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-43 records scenario E2-US6-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 43: Testcase: Class Deletion
+@@ -10,6 +10,6 @@
+ disappears for the teacher and its students.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E2-US7-TC1 was executed with the inputs listed in Table 4-44; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-44 records scenario E2-US7-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 44: Testcase: Student Enrollment
+@@ -18,6 +18,6 @@
+ Test Case Description Verify enrolling a registered student.
+-Inputs Tap Enroll Student and enter a registered student’s email.
++Inputs As class owner, submit a student's email or ID. Check both indexes.
+ Expected Result “Student enrolled successfully” is shown; the class appears
+ on the student’s home screen.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 158
++++ Revised p. 158
+@@ -1,4 +1,4 @@
+ Software Development 158
+-Test case E2-US7-TC2 was executed with the inputs listed in Table 4-45; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-45 records scenario E2-US7-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 45: Testcase: Unknown Email
+@@ -9,6 +9,6 @@
+ Expected Result “No student found with this email” is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E2-US7-TC3 was executed with the inputs listed in Table 4-46; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-46 records scenario E2-US7-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 46: Testcase: Teacher Email Rejection
+@@ -18,4 +18,4 @@
+ Inputs Enter the email of a teacher account.
+-Expected Result “This user is not a student” is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Expected Result The account is rejected as no eligible student match.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 159
++++ Revised p. 159
+@@ -1,4 +1,4 @@
+ Software Development 159
+-Test case E2-US7-TC4 was executed with the inputs listed in Table 4-47; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-47 records scenario E2-US7-TC4. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 47: Testcase: Duplicate Enrollment
+@@ -9,8 +9,8 @@
+ Expected Result “Student is already enrolled in this class” is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+ Discussion
+-The class module successfully creates and deletes classes with validation, and the
+-enrollment module restricts enrollment to registered student accounts and prevents
+-duplicate enrollment.
++Class creation and deletion are implemented. Enrollment filters registered students and
++preserves existing roster entries. The subsequent student index write has its own success
++or failure result.
+ 4.3.3. Epic 3 – VR Classroom Environment
+--- Original p. 160
++++ Revised p. 160
+@@ -14,4 +14,4 @@
+ Test Cases
+-Test case E3-US1-TC1 was executed with the inputs listed in Table 4-48; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-48 records scenario E3-US1-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 48: Testcase: Standard Room Load
+@@ -23,3 +23,3 @@
+ shown and the status becomes “IN CLASS”.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 161
++++ Revised p. 161
+@@ -1,4 +1,4 @@
+ Software Development 161
+-Test case E3-US1-TC2 was executed with the inputs listed in Table 4-49; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-49 records scenario E3-US1-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 49: Testcase: No-Stream Placeholder
+@@ -9,6 +9,6 @@
+ Expected Result The projector shows a black screen.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E3-US1-TC3 was executed with the inputs listed in Table 4-50; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-50 records scenario E3-US1-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 50: Testcase: Panel Alignment
+@@ -20,6 +20,6 @@
+ the projector screen and whiteboard in the photograph.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+ Discussion
+-The VR classroom successfully renders the 360-degree classroom and aligns the projector
+-and whiteboard panels with the real classroom surfaces.
++The VR scene renders the panorama and places the projector and whiteboard panels.
++Device-specific alignment verification is not recorded.
+--- Original p. 162
++++ Revised p. 162
+@@ -21,4 +21,4 @@
+ Test Cases
+-Test case E3-US2-TC1 was executed with the inputs listed in Table 4-51; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-51 records scenario E3-US2-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 51: Testcase: VR Screen Split
+@@ -29,3 +29,3 @@
+ Expected Result The screen splits into two lens views with a centre divider.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 163
++++ Revised p. 163
+@@ -1,4 +1,4 @@
+ Software Development 163
+-Test case E3-US2-TC2 was executed with the inputs listed in Table 4-52; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-52 records scenario E3-US2-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 52: Testcase: Return to Normal View
+@@ -9,6 +9,6 @@
+ Expected Result The normal full-screen view returns.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E3-US2-TC3 was executed with the inputs listed in Table 4-53; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-53 records scenario E3-US2-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 53: Testcase: Rapid Toggle Stability
+@@ -20,3 +20,3 @@
+ continues.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 164
++++ Revised p. 164
+@@ -1,4 +1,4 @@
+ Software Development 164
+-Test case E3-US4-TC1 was executed with the inputs listed in Table 4-54; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-54 records scenario E3-US4-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 54: Testcase: Head Rotation Tracking
+@@ -11,6 +11,6 @@
+ movement.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E3-US4-TC2 was executed with the inputs listed in Table 4-55; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-55 records scenario E3-US4-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 55: Testcase: Touch Drag Fallback
+@@ -22,3 +22,3 @@
+ Expected Result The view rotates in the direction of the drag.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 165
++++ Revised p. 165
+@@ -1,4 +1,4 @@
+ Software Development 165
+-Test case E3-US4-TC3 was executed with the inputs listed in Table 4-56; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-56 records scenario E3-US4-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 56: Testcase: Looking Straight Up
+@@ -10,6 +10,6 @@
+ Expected Result The view rotates smoothly and does not flip upside down.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E3-US6-TC1 was executed with the inputs listed in Table 4-57; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-57 records scenario E3-US6-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 57: Testcase: Re-Centre
+@@ -21,3 +21,3 @@
+ whiteboard.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 166
++++ Revised p. 166
+@@ -1,4 +1,4 @@
+ Software Development 166
+-Test case E3-US6-TC2 was executed with the inputs listed in Table 4-58; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-58 records scenario E3-US6-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 58: Testcase: Automatic Centring in VR
+@@ -9,8 +9,7 @@
+ Expected Result The stereo view starts facing the board.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+ Discussion
+-The VR view successfully switches between normal and Cardboard modes, follows the
+-phone’s movement, and Fix Screen brings the projector screen and whiteboard back in
+-front of the student.
++The scene implements normal and stereo modes, motion input and Fix Screen. Device and
++headset behavior for the listed scenarios was not verified by the local suite.
+ E3-US3 / E3-US5 / E3-US7 – Bluetooth Navigation, VR Settings and In-VR Control
+--- Original p. 167
++++ Revised p. 167
+@@ -4,4 +4,4 @@
+ Test Cases
+-Test case E3-US3-TC1 was executed with the inputs listed in Table 4-59; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-59 records scenario E3-US3-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 59: Testcase: Controller Selection
+@@ -14,6 +14,6 @@
+ Expected Result The hand is raised and the button shows “HAND UP”.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E3-US3-TC2 was executed with the inputs listed in Table 4-60; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-60 records scenario E3-US3-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 60: Testcase: Controller View Rotation
+@@ -24,3 +24,3 @@
+ Expected Result The view rotates in the same direction.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 168
++++ Revised p. 168
+@@ -1,4 +1,4 @@
+ Software Development 168
+-Test case E3-US3-TC3 was executed with the inputs listed in Table 4-61; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-61 records scenario E3-US3-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 61: Testcase: Unsupported Key Ignoring
+@@ -10,6 +10,6 @@
+ Expected Result No action occurs and the app does not crash.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E3-US5-TC1 was executed with the inputs listed in Table 4-62; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-62 records scenario E3-US5-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 62: Testcase: Microphone Setting Change
+@@ -23,3 +23,3 @@
+ is on; the Mic button shows the muted state.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 169
++++ Revised p. 169
+@@ -1,4 +1,4 @@
+ Software Development 169
+-Test case E3-US5-TC2 was executed with the inputs listed in Table 4-63; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-63 records scenario E3-US5-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 63: Testcase: View Mode Change
+@@ -9,6 +9,6 @@
+ Expected Result The classroom is shown in two views for the VR headset.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E3-US5-TC3 was executed with the inputs listed in Table 4-64; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-64 records scenario E3-US5-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 64: Testcase: View Position Reset
+@@ -20,3 +20,3 @@
+ front of the student.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 170
++++ Revised p. 170
+@@ -1,4 +1,4 @@
+ Software Development 170
+-Test case E3-US5-TC4 was executed with the inputs listed in Table 4-65; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-65 records scenario E3-US5-TC4. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 65: Testcase: Settings Kept in Cardboard Mode
+@@ -12,6 +12,6 @@
+ show the same unmuted and hand-up states.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E3-US7-TC1 was executed with the inputs listed in Table 4-66; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-66 records scenario E3-US7-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 66: Testcase: Gaze Activation
+@@ -23,3 +23,3 @@
+ Expected Result A progress ring fills and the microphone toggles.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 171
++++ Revised p. 171
+@@ -1,4 +1,4 @@
+ Software Development 171
+-Test case E3-US7-TC2 was executed with the inputs listed in Table 4-67; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-67 records scenario E3-US7-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 67: Testcase: Gaze Cancel
+@@ -9,7 +9,7 @@
+ Expected Result The ring resets and no action is performed.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+ Discussion
+-The control console successfully lets the student change classroom settings and act inside
+-VR through gaze or a Bluetooth controller without removing the phone from the viewer.
++The in-room controls accept gaze and controller input. A physical-device compatibility
++matrix and the listed end-to-end results were not available.
+ 4.3.4. Epic 4 – Academic Presentation Tools
+--- Original p. 172
++++ Revised p. 172
+@@ -9,4 +9,4 @@
+ Test Cases
+-Test case E4-US1-TC1 was executed with the inputs listed in Table 4-68; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-68 records scenario E4-US1-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 68: Testcase: Screen Broadcast
+@@ -19,3 +19,3 @@
+ slides appear on the students’ projector.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 173
++++ Revised p. 173
+@@ -1,4 +1,4 @@
+ Software Development 173
+-Test case E4-US1-TC2 was executed with the inputs listed in Table 4-69; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-69 records scenario E4-US1-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 69: Testcase: Stop Sharing
+@@ -9,6 +9,6 @@
+ Expected Result The projector returns to showing a black screen.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E4-US1-TC3 was executed with the inputs listed in Table 4-70; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-70 records scenario E4-US1-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 70: Testcase: Student Share Restriction
+@@ -19,3 +19,3 @@
+ Expected Result No screen-sharing control is available to students.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 174
++++ Revised p. 174
+@@ -1,4 +1,4 @@
+ Software Development 174
+-Test case E4-US2-TC1 was executed with the inputs listed in Table 4-71; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-71 records scenario E4-US2-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 71: Testcase: Slide Change Updates
+@@ -7,9 +7,8 @@
+ Test Case Description Verify that projector content updates live.
+-Inputs While sharing, move to the next slide.
+-Expected Result The new slide appears on the projector within a few
+-seconds.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E4-US2-TC2 was executed with the inputs listed in Table 4-72; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Inputs Advance a shared slide; time its appearance on the projector.
++Expected Result The next slide appears. Record the elapsed time.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-72 records scenario E4-US2-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 72: Testcase: Text Legibility
+@@ -21,3 +20,3 @@
+ Expected Result The text is readable on the projector panel.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 175
++++ Revised p. 175
+@@ -1,4 +1,4 @@
+ Software Development 175
+-Test case E4-US2-TC3 was executed with the inputs listed in Table 4-73; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-73 records scenario E4-US2-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 73: Testcase: Camera Fallback
+@@ -10,6 +10,6 @@
+ Expected Result The camera video appears on the projector.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E4-US4-TC1 was executed with the inputs listed in Table 4-74; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-74 records scenario E4-US4-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 74: Testcase: Basic Audio Transmission
+@@ -20,3 +20,3 @@
+ Expected Result Students hear the teacher clearly.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 176
++++ Revised p. 176
+@@ -1,4 +1,4 @@
+ Software Development 176
+-Test case E4-US4-TC2 was executed with the inputs listed in Table 4-75; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-75 records scenario E4-US4-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 75: Testcase: Student Starts Muted
+@@ -9,6 +9,6 @@
+ Expected Result The mic button shows “MIC: MUTED”.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E4-US4-TC3 was executed with the inputs listed in Table 4-76; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-76 records scenario E4-US4-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 76: Testcase: Mic Permission Denied State
+@@ -19,6 +19,6 @@
+ Expected Result The student hears the teacher; the microphone stays muted.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+ Discussion
+-The communication module successfully displays the teacher’s shared screen or camera on
+-the classroom projector in real time and delivers live audio, with students joining muted.
++Jitsi supplies the media tracks and the scene can display shared video. The local tests do not
++verify live transport, WebView screen capture or the student microphone state across devices.
+--- Original p. 178
++++ Revised p. 178
+@@ -2,4 +2,4 @@
+ Test Cases
+-Test case E4-US3-TC1 was executed with the inputs listed in Table 4-77; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-77 records scenario E4-US3-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 77: Testcase: Drawing Synchronization
+@@ -11,6 +11,6 @@
+ classroom.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E4-US3-TC2 was executed with the inputs listed in Table 4-78; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-78 records scenario E4-US3-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 78: Testcase: Clear Board
+@@ -21,3 +21,3 @@
+ Expected Result The whiteboard is cleared for all students.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 179
++++ Revised p. 179
+@@ -1,4 +1,4 @@
+ Software Development 179
+-Test case E4-US3-TC3 was executed with the inputs listed in Table 4-79; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-79 records scenario E4-US3-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 79: Testcase: Colours and Eraser
+@@ -11,6 +11,6 @@
+ for all students.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E4-US3-TC4 was executed with the inputs listed in Table 4-80; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-80 records scenario E4-US3-TC4. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 80: Testcase: Student Write-Permission Block
+@@ -22,6 +22,6 @@
+ students.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+ Discussion
+-The whiteboard module successfully synchronizes the teacher’s strokes, colours and clear
+-actions to every student’s classroom.
++The whiteboard code stores strokes and listens for changes. The listed multi-client visual
++and authorization outcomes were not verified in an integration run.
+--- Original p. 181
++++ Revised p. 181
+@@ -2,4 +2,4 @@
+ Test Cases
+-Test case E5-US1-TC1 was executed with the inputs listed in Table 4-81; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-81 records scenario E5-US1-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 81: Testcase: New Student Added
+@@ -11,6 +11,6 @@
+ count increases.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E5-US1-TC2 was executed with the inputs listed in Table 4-82; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-82 records scenario E5-US1-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 82: Testcase: Disconnected Student Removed
+@@ -21,3 +21,3 @@
+ Expected Result The student is removed from the roster.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 182
++++ Revised p. 182
+@@ -1,4 +1,4 @@
+ Software Development 182
+-Test case E5-US1-TC3 was executed with the inputs listed in Table 4-83; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-83 records scenario E5-US1-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 83: Testcase: Empty Roster Message
+@@ -10,6 +10,6 @@
+ 0.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E5-US2-TC1 was executed with the inputs listed in Table 4-84; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-84 records scenario E5-US2-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 84: Testcase: Global Mute
+@@ -21,3 +21,3 @@
+ class”.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 183
++++ Revised p. 183
+@@ -1,4 +1,4 @@
+ Software Development 183
+-Test case E5-US2-TC2 was executed with the inputs listed in Table 4-85; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-85 records scenario E5-US2-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 85: Testcase: Teacher Mic Bypass
+@@ -9,6 +9,6 @@
+ Expected Result Students still hear the teacher.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E5-US2-TC3 was executed with the inputs listed in Table 4-86; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-86 records scenario E5-US2-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 86: Testcase: Student Override Block
+@@ -21,3 +21,3 @@
+ is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 184
++++ Revised p. 184
+@@ -1,4 +1,4 @@
+ Software Development 184
+-Test case E5-US2-TC4 was executed with the inputs listed in Table 4-87; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-87 records scenario E5-US2-TC4. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 87: Testcase: Late Joiner Mute
+@@ -9,6 +9,6 @@
+ Expected Result The new student’s microphone is muted on entry.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E5-US3-TC1 was executed with the inputs listed in Table 4-88; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-88 records scenario E5-US3-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 88: Testcase: Targeted Mute
+@@ -20,3 +20,3 @@
+ the teacher”.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 185
++++ Revised p. 185
+@@ -1,4 +1,4 @@
+ Software Development 185
+-Test case E5-US3-TC2 was executed with the inputs listed in Table 4-89; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-89 records scenario E5-US3-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 89: Testcase: Targeted Unmute
+@@ -9,6 +9,6 @@
+ Expected Result The student’s status changes to unmuted.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E5-US3-TC3 was executed with the inputs listed in Table 4-90; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-90 records scenario E5-US3-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 90: Testcase: Mute Already Muted Student
+@@ -19,3 +19,3 @@
+ Expected Result The state remains muted and no error occurs.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 186
++++ Revised p. 186
+@@ -1,4 +1,4 @@
+ Software Development 186
+-Test case E5-US4-TC1 was executed with the inputs listed in Table 4-91; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-91 records scenario E5-US4-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 91: Testcase: Remove Action
+@@ -10,6 +10,6 @@
+ session” and leaves the classroom.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E5-US4-TC2 was executed with the inputs listed in Table 4-92; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-92 records scenario E5-US4-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 92: Testcase: Rejoin Block
+@@ -18,6 +18,6 @@
+ Test Case Description Verify the five-minute lockout.
+-Inputs The removed student enters the code again within five
+-minutes.
+-Expected Result “You were temporarily removed from this class.” is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Inputs After removal, retry before and after 5 min; test teacher
++decisions.
++Expected Result Block during cooldown; then wait for approval or denial.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 187
++++ Revised p. 187
+@@ -1,4 +1,4 @@
+ Software Development 187
+-Test case E5-US4-TC3 was executed with the inputs listed in Table 4-93; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-93 records scenario E5-US4-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 93: Testcase: Cancel Removal
+@@ -9,6 +9,6 @@
+ Expected Result The student remains in the session.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E5-US5-TC1 was executed with the inputs listed in Table 4-94; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-94 records scenario E5-US5-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 94: Testcase: Raise Hand Indicator
+@@ -20,3 +20,3 @@
+ roster shows “Has a Question”.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 188
++++ Revised p. 188
+@@ -1,4 +1,4 @@
+ Software Development 188
+-Test case E5-US5-TC2 was executed with the inputs listed in Table 4-95; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-95 records scenario E5-US5-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 95: Testcase: Lower Hand
+@@ -9,6 +9,6 @@
+ Expected Result The indicator is removed for the student and the teacher.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E5-US5-TC3 was executed with the inputs listed in Table 4-96; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-96 records scenario E5-US5-TC3. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 96: Testcase: Spamming Block
+@@ -20,7 +20,6 @@
+ freeze.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+ Discussion
+-The moderation module successfully keeps the participant roster up to date and applies
+-Mute All, selective muting, removal and raise-hand updates in real time while keeping the
+-teacher’s microphone active.
++The roster and moderation code read and write attendance and participant state. The listed
++multi-client effects on audio, removal and hand-raise indicators remain unverified.
+--- Original p. 190
++++ Revised p. 190
+@@ -2,4 +2,4 @@
+ Test Cases
+-Test case E5-US6-TC1 was executed with the inputs listed in Table 4-97; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-97 records scenario E5-US6-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 97: Testcase: Announcement Posting
+@@ -11,6 +11,6 @@
+ “Announcement: Quiz on Monday”.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E5-US7-TC1 was executed with the inputs listed in Table 4-98; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-98 records scenario E5-US7-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 98: Testcase: Attendance List
+@@ -22,3 +22,3 @@
+ duration; “2 students attended” is shown.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+--- Original p. 191
++++ Revised p. 191
+@@ -1,4 +1,4 @@
+ Software Development 191
+-Test case E5-US7-TC2 was executed with the inputs listed in Table 4-99; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Table 4-99 records scenario E5-US7-TC2. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 99: Testcase: Attendance Export
+@@ -7,10 +7,10 @@
+ Test Case Description Verify exporting the report.
+-Inputs Tap Export / Share Report on Android, or Export
+-Attendance (CSV) on the web console.
++Inputs With seeded attendance, tap Share Report on Android. In a separate
++browser run select Export Attendance (CSV). Compare fields.
+ Expected Result The share sheet opens with the report text; on the web a
+ CSV file is downloaded.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
+-Test case E5-US8-TC1 was executed with the inputs listed in Table 4-100; the expected
+-result, the actual result and the status of the test are reported in the same table.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
++Table 4-100 records scenario E5-US8-TC1. The actual-result cell identifies the available evidence
++and the status states its scope.
+ Table 4- 100: Testcase: Previous Meetings List
+@@ -19,9 +19,11 @@
+ Test Case Description Verify the History tab.
+-Inputs After ending two sessions, open History.
+-Expected Result Both sessions are listed with code, date and time, and
+-participant count.
+-Actual Result Passed. The actual result matched the expected result.
+-Status Passed
++Inputs End two sessions; inspect History with distinct and reused keys.
++Expected Result Distinct keys can show two entries; a reused key leaves one.
++Actual Result Could not verify the scenario from available evidence.
++Status Unverified
+ Discussion
+-The announcement, attendance and history modules successfully deliver class updates to
+-enrolled students, produce exportable attendance records and list previous meetings.
++The announcement and attendance modules provide class updates and export controls. History reads one closed session entry per
++room code. Android replaces the session record when a saved key is reused; web updates the same record. Attendance is also keyed
++by room and student, so separate meeting records are not guaranteed.
++History and attendance use the room key. Separate records for repeated meetings require a
++meeting-instance key in the application.
+--- Original p. 192
++++ Revised p. 192
+@@ -25,4 +25,4 @@
+ 4.5. Software Minimum Requirements
+-The minimum software and hardware requirements for running the system are listed in
+-Table 4-101. The student requirements match those of a typical mid-range Android phone,
+-which keeps the system accessible to the target users.
++Table 4-101 lists configured platform requirements and suggested equipment. Section 2.6
++gives the distinction between a configured minimum and unverified hardware
++recommendations.
+--- Original p. 193
++++ Revised p. 193
+@@ -6,5 +6,6 @@
+ dashboard
+-Memory 3 GB RAM recommended 4 GB RAM
+-Storage About 70 MB free for the About 70 MB (Android)
+-application
++Memory 3 3 GB suggested 4 GB suggested
++Storage A Release APK about 61 MB; installed Android: same APK; browser:
++size unmeasured installed size not applicable
++a
+ Sensors Gyroscope (rotation sensor) Not required
+@@ -12,4 +13,4 @@
+ WebGL Edge (latest)
+-Network Wi-Fi or 4G, at least 2 Mbps Wi-Fi or broadband, at least 5
+-Mbps for screen sharing
++Network WStable internet; minimum bitrate Stable internet; minimum bitrate
++unverified unverified
+ Accessories Google Cardboard-compatible Microphone; webcam
+--- Original p. 194
++++ Revised p. 194
+@@ -1,16 +1,16 @@
+ Software Development 194
+-4.6.3. Fixed Viewpoint and No Avatars
+-The classroom is a photograph, so the student views it from a fixed seat and cannot walk
+-around. Students do not see each other as avatars, and audio is not spatial.
++4.6.3. Fixed Viewpoint and Avatar Display
++Students view the scene from a fixed seat. The Android scene renders avatars; audio is
++conveyed through the conference without a documented spatial audio implementation.
+ 4.6.4. Dependence on Public Conferencing Servers
+-Live media currently uses the public Jitsi servers meet.jit.si and alpha.jitsi.net,
+-which provide no service-level guarantee. A production deployment would use a dedicated
+-Jitsi server or a commercial plan.
++The primary classroom connection is meet.jit.si. The alternate host is a script-load
++fallback; the Android VR connection's BOSH retry targets the primary host. A dedicated
++or commercial service is a future option.
+ 4.6.5. Screen Sharing from a Desktop Browser
+-Screen sharing is performed from the teacher’s live console in a desktop browser; the
+-console inside the Android application supports the teacher’s microphone and camera.
++Both teacher consoles expose a screen-sharing control. A supported desktop browser is the
++intended route; successful WebView screen capture and a compatibility matrix were not verified.
+ 4.6.6. Maximum Participant Capacity
+-Each session accepts up to 30 students to keep the conference stable on mobile networks.
++Android targets 30 students by default. Concurrent and sustained capacity were not verified.
+ 4.6.7. Platform Support
+-The student application is available only for Android. iOS devices are not supported.
++The native student app targets Android. A separate browser viewer exists; its full support is unverified.
+ 4.7. General Assets
+@@ -18 +18,5 @@
+ was created by the team, which avoids licensing issues.
++Classroom avatars
++The preset picker stores avatarId. The editor saves avatarConfig and an avatarUrl string
++prefixed with avatar_config:. The Android VR scene reads participant and teacher avatar data
++and builds procedural models or uses supported model assets.
+--- Original p. 195
++++ Revised p. 195
+@@ -16,4 +16,4 @@
+ 4.8. Online Market Store
+-The application is prepared for distribution through the Google Play Store, the main channel
+-for Android applications in Pakistan.
++A local release APK is available. Firebase Hosting is configured for the static portal; live
++deployment, Play submission and publication were not verified.
+ 4.8.1. Google Play
+@@ -30 +30,3 @@
+ and then to production.
++Release configuration requires review of distributed signing material before sharing builds.
++Credential validity and server configuration were not verified.
