@@ -1,5 +1,8 @@
 package com.vrclassroom.app;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
@@ -669,6 +672,8 @@ public class TeacherDashboardActivity extends AppCompatActivity {
         MaterialButton btnStart = card.findViewById(R.id.btnStartSession);
         MaterialButton btnEnd = card.findViewById(R.id.btnEndClassSession);
         MaterialButton btnDelete = card.findViewById(R.id.btnDeleteClass);
+        MaterialButton btnShare = card.findViewById(R.id.btnShareClass);
+        MaterialButton btnChat = card.findViewById(R.id.btnClassChat);
         android.widget.ImageButton btnEdit = card.findViewById(R.id.btnEditClass);
         View rosterToggle = card.findViewById(R.id.llStudentRosterToggle);
         LinearLayout rosterList = card.findViewById(R.id.llStudentRosterList);
@@ -773,6 +778,17 @@ public class TeacherDashboardActivity extends AppCompatActivity {
             btnQuickPost.setOnClickListener(v -> showAnnouncementDialog(classId));
         }
         btnSchedule.setOnClickListener(v -> showScheduleDialog(classId));
+        if (btnShare != null) {
+            btnShare.setOnClickListener(v -> showShareClassDialog(classId, name, classRoomCode));
+        }
+        if (btnChat != null) {
+            btnChat.setOnClickListener(v -> {
+                Intent chatIntent = new Intent(TeacherDashboardActivity.this, ClassChatActivity.class);
+                chatIntent.putExtra(ClassChatActivity.EXTRA_CLASS_ID, classId);
+                chatIntent.putExtra(ClassChatActivity.EXTRA_CLASS_NAME, name != null ? name : "Class Chat");
+                startActivity(chatIntent);
+            });
+        }
         rosterToggle.setOnClickListener(v -> {
             boolean expanding = rosterList.getVisibility() != View.VISIBLE;
             rosterList.setVisibility(expanding ? View.VISIBLE : View.GONE);
@@ -1254,6 +1270,40 @@ public class TeacherDashboardActivity extends AppCompatActivity {
                                 });
                     }
                 });
+    }
+
+    private void showShareClassDialog(String classId, String className, String roomCode) {
+        if (TextUtils.isEmpty(roomCode)) {
+            Toast.makeText(this, "Class code is not available yet.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final String displayClassName = !TextUtils.isEmpty(className) ? className : "VR Class";
+        final String inviteLink = "https://immersivevrclassroom.web.app/join.html?code=" + roomCode;
+        final String message = "Join \"" + displayClassName + "\" on VR Classroom!\n\n"
+                + "Class Code: " + roomCode + "\n"
+                + "Invitation Link: " + inviteLink;
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.share_class_title)
+                .setMessage(message)
+                .setPositiveButton(R.string.share_class_share_via, (d, w) -> {
+                    Intent sendIntent = new Intent(Intent.ACTION_SEND);
+                    sendIntent.setType("text/plain");
+                    sendIntent.putExtra(Intent.EXTRA_SUBJECT, "Join " + displayClassName);
+                    sendIntent.putExtra(Intent.EXTRA_TEXT, message);
+                    startActivity(Intent.createChooser(sendIntent, getString(R.string.share_class_title)));
+                })
+                .setNeutralButton(R.string.share_class_copy_code, (d, w) -> copyToClipboard("Class Code", roomCode))
+                .setNegativeButton(R.string.share_class_copy_link, (d, w) -> copyToClipboard("Invitation Link", inviteLink))
+                .show();
+    }
+
+    private void copyToClipboard(String label, String text) {
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(ClipData.newPlainText(label, text));
+            Toast.makeText(this, label + " copied!", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void confirmLogout() {

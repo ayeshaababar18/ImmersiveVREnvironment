@@ -35,14 +35,28 @@
       ".read": "auth != null",
       ".indexOn": ["roomCode", "teacherId"],
       "$classId": {
-        ".write": "auth != null && ((!data.exists() && newData.child('teacherId').val() === auth.uid) || (data.exists() && data.child('teacherId').val() === auth.uid))"
+        ".write": "auth != null && ((!data.exists() && newData.child('teacherId').val() === auth.uid) || (data.exists() && data.child('teacherId').val() === auth.uid))",
+        "enrolledStudents": {
+          "$studentUid": {
+            ".write": "auth != null && auth.uid === $studentUid && root.child('classes').child($classId).exists() && !data.exists() && newData.exists()"
+          }
+        }
       }
     },
     "enrollments": {
       "$studentUid": {
         ".read": "auth != null && auth.uid === $studentUid",
         "$classId": {
-          ".write": "auth != null && root.child('classes').child($classId).child('teacherId').val() === auth.uid"
+          ".write": "auth != null && (root.child('classes').child($classId).child('teacherId').val() === auth.uid || (auth.uid === $studentUid && root.child('classes').child($classId).exists()))"
+        }
+      }
+    },
+    "classChats": {
+      "$classId": {
+        ".read": "auth != null && (root.child('classes').child($classId).child('teacherId').val() === auth.uid || root.child('classes').child($classId).child('enrolledStudents').child(auth.uid).exists() || root.child('enrollments').child(auth.uid).child($classId).exists())",
+        ".indexOn": ["timestamp"],
+        "$messageId": {
+          ".write": "auth != null && newData.exists() && !data.exists() && newData.child('senderId').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 1000 && (root.child('classes').child($classId).child('teacherId').val() === auth.uid || root.child('classes').child($classId).child('enrolledStudents').child(auth.uid).exists() || root.child('enrollments').child(auth.uid).child($classId).exists())"
         }
       }
     },

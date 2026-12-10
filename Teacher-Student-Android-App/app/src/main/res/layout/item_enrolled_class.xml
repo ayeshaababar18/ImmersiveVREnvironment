@@ -187,6 +187,17 @@
             android:textStyle="bold"
             android:padding="4dp" />
 
+        <!-- Class Chat button -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnClassChat"
+            style="@style/Widget.VRClassroom.NeonOutlineButton"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="10dp"
+            android:text="@string/btn_class_chat"
+            android:textAllCaps="false"
+            android:textSize="13sp" />
+
         <!-- Join button (shown when class is live) -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnJoinClass"

@@ -310,4 +310,26 @@ Please verify your email via the link sent to your inbox before logging in.</str
     <string name="vr_classroom_icon_description">VR classroom</string>
     <string name="preparing_vr_classroom">Preparing secure VR classroom…</string>
     <string name="unity_token_failed">Could not securely open the VR classroom. Check your internet connection, sign in again, and retry.</string>
+
+    <!-- ============== Class Chat & Share Class ============== -->
+    <string name="title_class_chat">Class Chat</string>
+    <string name="subtitle_class_chat">Real-time class messaging</string>
+    <string name="chat_empty_state">No messages yet. Start the conversation!</string>
+    <string name="hint_type_message">Type a message…</string>
+    <string name="btn_send">Send</string>
+    <string name="btn_back">Back</string>
+    <string name="btn_class_chat">Class Chat</string>
+    <string name="btn_share_class">Share Class</string>
+    <string name="chat_access_denied">You do not have access to this class chat.</string>
+    <string name="btn_join_class_with_code">+ Join Class</string>
+    <string name="dialog_join_class_title">Join a Class</string>
+    <string name="hint_enter_class_code">Enter 6-character class code</string>
+    <string name="join_class_success">Enrolled in %1$s!</string>
+    <string name="join_class_already_enrolled">You are already enrolled in %1$s.</string>
+    <string name="join_class_not_found">No class found with code %1$s.</string>
+    <string name="share_class_title">Share Class</string>
+    <string name="share_class_copy_code">Copy Code</string>
+    <string name="share_class_copy_link">Copy Invite Link</string>
+    <string name="share_class_share_via">Share…</string>
+    <string name="copied_to_clipboard">Copied to clipboard</string>
 </resources>

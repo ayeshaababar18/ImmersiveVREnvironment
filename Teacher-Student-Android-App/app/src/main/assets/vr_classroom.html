@@ -942,6 +942,14 @@
       </svg>
       <span class="hlabel">Board</span>
     </button>
+    <button class="hbtn" id="btn-live-chat" onclick="toggleLiveChat()" title="Class Chat" style="position:relative;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+      </svg>
+      <span class="hlabel">Chat</span>
+      <span id="live-chat-badge" style="display:none; position:absolute; top:4px; right:6px; width:8px; height:8px; border-radius:50%; background:#3b82f6;"></span>
+    </button>
     <span class="hsep"></span>
     <button class="hbtn end" onclick="endClass()" title="Leave Class">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -4655,6 +4663,86 @@
         }, 1600);
       }
     });
+  </script>
+
+  <!-- Live Class Side Chat Drawer -->
+  <div id="live-chat-drawer" style="display:none; position:fixed; top:14px; right:14px; bottom:90px; width:min(330px, 88vw); background:rgba(15, 23, 42, 0.92); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); border:1px solid rgba(255,255,255,0.16); border-radius:16px; z-index:100001; flex-direction:column; overflow:hidden; box-shadow:0 20px 40px rgba(0,0,0,0.6); color:#f8fafc; font-family:'Inter', sans-serif;">
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 14px; border-bottom:1px solid rgba(255,255,255,0.1);">
+      <strong style="font-size:14px;">💬 Class Chat</strong>
+      <button onclick="toggleLiveChat(false)" style="background:transparent; border:none; color:#94a3b8; font-size:16px; cursor:pointer; padding:2px 6px;">✕</button>
+    </div>
+    <div id="live-chat-messages" style="flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:8px;">
+      <div id="live-chat-empty" style="text-align:center; color:#94a3b8; font-size:12px; margin-top:24px;">No messages yet. Say hello!</div>
+    </div>
+    <form onsubmit="sendLiveChatMessage(event)" style="display:flex; gap:8px; padding:10px; border-top:1px solid rgba(255,255,255,0.1); background:rgba(15, 23, 42, 0.96);">
+      <input id="live-chat-input" type="text" maxlength="1000" placeholder="Type a message..." autocomplete="off" style="flex:1; background:#1e293b; border:1px solid rgba(255,255,255,0.14); border-radius:10px; color:#f8fafc; padding:8px 10px; font-size:13px; outline:none;">
+      <button type="submit" style="background:#3b82f6; color:#fff; border:none; border-radius:10px; padding:8px 12px; font-size:13px; font-weight:600; cursor:pointer;">Send</button>
+    </form>
+  </div>
+
+  <script>
+    (function () {
+      var chatOpen = false;
+      var seenIds = {};
+
+      function esc(s) {
+        return String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      window.toggleLiveChat = function (force) {
+        var drawer = document.getElementById('live-chat-drawer');
+        var badge = document.getElementById('live-chat-badge');
+        if (!drawer) return;
+        chatOpen = typeof force === 'boolean' ? force : !chatOpen;
+        drawer.style.display = chatOpen ? 'flex' : 'none';
+        if (chatOpen && badge) badge.style.display = 'none';
+        if (chatOpen) {
+          var box = document.getElementById('live-chat-messages');
+          if (box) box.scrollTop = box.scrollHeight;
+        }
+      };
+
+      window.onLiveChatMessage = function (msg) {
+        if (!msg || !msg.id || seenIds[msg.id]) return;
+        seenIds[msg.id] = true;
+        var box = document.getElementById('live-chat-messages');
+        var empty = document.getElementById('live-chat-empty');
+        if (empty) empty.style.display = 'none';
+        if (!box) return;
+
+        var isMine = !!msg.isMine;
+        var bubble = document.createElement('div');
+        bubble.style.cssText = 'max-width:85%; align-self:' + (isMine ? 'flex-end' : 'flex-start') + '; background:' + (isMine ? 'rgba(59,130,246,0.24)' : 'rgba(30,41,59,0.92)') + '; border:1px solid ' + (isMine ? 'rgba(59,130,246,0.5)' : 'rgba(255,255,255,0.1)') + '; border-radius:12px; padding:8px 10px;';
+        var timeStr = msg.timestamp ? new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+        var roleTag = msg.senderRole === 'teacher' ? ' <span style="font-size:10px; color:#93c5fd; font-weight:700;">TEACHER</span>' : '';
+        bubble.innerHTML = '<div style="font-size:11px; font-weight:600; color:#93c5fd; margin-bottom:2px;">' + esc(msg.senderName || 'User') + roleTag + '</div>'
+          + '<div style="font-size:13px; color:#f8fafc; word-break:break-word;">' + esc(msg.text || '') + '</div>'
+          + '<div style="font-size:10px; color:#94a3b8; text-align:right; margin-top:3px;">' + esc(timeStr) + '</div>';
+        box.appendChild(bubble);
+        box.scrollTop = box.scrollHeight;
+
+        if (!chatOpen && !isMine) {
+          var badge = document.getElementById('live-chat-badge');
+          if (badge) badge.style.display = 'block';
+        }
+      };
+
+      window.sendLiveChatMessage = function (e) {
+        if (e) e.preventDefault();
+        var input = document.getElementById('live-chat-input');
+        if (!input) return;
+        var text = input.value.trim();
+        if (!text) return;
+        if (window.AndroidBridge && window.AndroidBridge.sendLiveClassChat) {
+          window.AndroidBridge.sendLiveClassChat(text);
+          input.value = '';
+        }
+      };
+    })();
   </script>
 </body>
 

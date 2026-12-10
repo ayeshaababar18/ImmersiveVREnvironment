@@ -1,9 +1,13 @@
 package com.vrclassroom.app;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.os.Build;
+import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import android.content.SharedPreferences;
 import android.os.Bundle;
@@ -12,6 +16,7 @@ import android.os.Looper;
 import android.text.InputFilter;
 import android.text.TextUtils;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -31,13 +36,17 @@ import com.google.firebase.database.DataSnapshot;
 import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
+import com.google.firebase.database.MutableData;
+import com.google.firebase.database.Transaction;
 import com.google.firebase.database.ValueEventListener;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class StudentHomeActivity extends AppCompatActivity {
 
@@ -111,6 +120,9 @@ public class StudentHomeActivity extends AppCompatActivity {
     private final List<DatabaseReference> classRefs = new ArrayList<>();
     private final List<ValueEventListener> classListeners = new ArrayList<>();
     private final Map<String, String> lastClassStatuses = new HashMap<>();
+    private final Map<String, String> lastClassAnnouncements = new HashMap<>();
+    private final Set<String> knownEnrolledClassIds = new HashSet<>();
+    private boolean enrollmentsInitialLoaded = false;
     private final Map<String, Boolean> classExpanded = new HashMap<>();
     private ValueEventListener enrollmentListener;
     private DatabaseReference enrollmentRef;
@@ -164,8 +176,24 @@ public class StudentHomeActivity extends AppCompatActivity {
                 new JoinCodeInputFilter(), new InputFilter.LengthFilter(JoinCodeValidator.LENGTH) });
         setupClickListeners();
         loadWelcomeMessage();
+        ClassroomNotificationHelper.ensureChannel(this);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this,
+                    new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1002);
+        }
+        ClassroomNotificationService.start(this);
         loadEnrolledClasses();
         restorePreviousSessionIfActive();
+        handleInviteIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleInviteIntent(intent);
     }
 
     private void initViews() {
@@ -233,6 +261,7 @@ public class StudentHomeActivity extends AppCompatActivity {
         btnEditProfile.setOnClickListener(v -> startActivity(new Intent(StudentHomeActivity.this, ProfileEditActivity.class)));
         btnLogout.setOnClickListener(v -> {
             leaveCurrentRoom();
+            ClassroomNotificationService.stop(this);
             mAuth.signOut();
             Intent intent = new Intent(StudentHomeActivity.this, LoginActivity.class);
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
@@ -252,6 +281,10 @@ public class StudentHomeActivity extends AppCompatActivity {
         if (btnTabClasses != null) {
             btnTabClasses.setOnClickListener(v -> switchStudentTab(false));
         }
+        MaterialButton btnJoinClassWithCode = findViewById(R.id.btnJoinClassWithCode);
+        if (btnJoinClassWithCode != null) {
+            btnJoinClassWithCode.setOnClickListener(v -> showJoinClassDialog());
+        }
         if (cardQuickSwitchClasses != null) {
             cardQuickSwitchClasses.setOnClickListener(v -> switchStudentTab(false));
         }
@@ -261,6 +294,7 @@ public class StudentHomeActivity extends AppCompatActivity {
         if (navLogout != null) {
             navLogout.setOnClickListener(v -> {
                 leaveCurrentRoom();
+                ClassroomNotificationService.stop(this);
                 mAuth.signOut();
                 Intent intent = new Intent(StudentHomeActivity.this, LoginActivity.class);
                 intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
@@ -1153,15 +1187,21 @@ public class StudentHomeActivity extends AppCompatActivity {
                 llMyClasses.removeAllViews();
                 if (!snapshot.exists() || !snapshot.hasChildren()) {
                     tvNoEnrolledClasses.setVisibility(View.VISIBLE);
+                    enrollmentsInitialLoaded = true;
                     return;
                 }
                 tvNoEnrolledClasses.setVisibility(View.GONE);
                 for (DataSnapshot entry : snapshot.getChildren()) {
                     String classId = entry.getKey();
                     if (!TextUtils.isEmpty(classId)) {
+                        if (enrollmentsInitialLoaded && !knownEnrolledClassIds.contains(classId)) {
+                            notifyNewEnrollment(classId);
+                        }
+                        knownEnrolledClassIds.add(classId);
                         attachClassListener(classId);
                     }
                 }
+                enrollmentsInitialLoaded = true;
             }
             @Override
             public void onCancelled(@NonNull DatabaseError error) {}
@@ -1213,6 +1253,16 @@ public class StudentHomeActivity extends AppCompatActivity {
                 TextView tvSchedule = card.findViewById(R.id.tvNextSchedule);
                 TextView tvAnnouncement = card.findViewById(R.id.tvLatestAnnouncement);
                 MaterialButton btnJoin = card.findViewById(R.id.btnJoinClass);
+                MaterialButton btnChat = card.findViewById(R.id.btnClassChat);
+                if (btnChat != null) {
+                    btnChat.setOnClickListener(v -> {
+                        Intent chatIntent = new Intent(StudentHomeActivity.this, ClassChatActivity.class);
+                        chatIntent.putExtra(ClassChatActivity.EXTRA_CLASS_ID, classId);
+                        chatIntent.putExtra(ClassChatActivity.EXTRA_CLASS_NAME,
+                                name != null ? name : "Class Chat");
+                        startActivity(chatIntent);
+                    });
+                }
 
                 // Setup details & expansion toggle
                 View llClassDetails = card.findViewById(R.id.llClassDetails);
@@ -1276,6 +1326,15 @@ public class StudentHomeActivity extends AppCompatActivity {
                 } else {
                     tvAnnouncement.setText(R.string.no_announcement);
                     tvAnnouncement.setTextColor(getResources().getColor(R.color.text_hint));
+                }
+
+                String prevAnnouncement = lastClassAnnouncements.get(classId);
+                if (prevAnnouncement == null) {
+                    lastClassAnnouncements.put(classId, announcement != null ? announcement : "");
+                } else if (!TextUtils.isEmpty(announcement) && !announcement.equals(prevAnnouncement)) {
+                    lastClassAnnouncements.put(classId, announcement);
+                    String title = "📢 " + item.name + " Announcement";
+                    Toast.makeText(StudentHomeActivity.this, title + ": " + announcement, Toast.LENGTH_LONG).show();
                 }
 
                 // Load teacher name
@@ -1407,9 +1466,8 @@ public class StudentHomeActivity extends AppCompatActivity {
 
             String lastStatus = lastClassStatuses.get(classId);
             if (!"in_session".equals(lastStatus)) {
-                Toast.makeText(StudentHomeActivity.this,
-                        getString(R.string.notification_class_started_message, className != null ? className : "Class"),
-                        Toast.LENGTH_LONG).show();
+                String liveMsg = getString(R.string.notification_class_started_message, className != null ? className : "Class");
+                Toast.makeText(StudentHomeActivity.this, liveMsg, Toast.LENGTH_LONG).show();
             }
             lastClassStatuses.put(classId, "in_session");
         } else {
@@ -1621,6 +1679,177 @@ public class StudentHomeActivity extends AppCompatActivity {
                 etRoomCode.setText("");
             }
         }
+    }
+
+    private void handleInviteIntent(Intent intent) {
+        if (intent == null) return;
+        String inviteCode = intent.getStringExtra("inviteCode");
+        if (TextUtils.isEmpty(inviteCode) && intent.getData() != null) {
+            inviteCode = intent.getData().getQueryParameter("code");
+        }
+        if (!TextUtils.isEmpty(inviteCode)) {
+            intent.removeExtra("inviteCode");
+            switchStudentTab(false);
+            enrollInClassByCode(inviteCode, true);
+        }
+    }
+
+    private void showJoinClassDialog() {
+        final EditText input = new EditText(this);
+        input.setHint(R.string.hint_enter_class_code);
+        input.setFilters(new InputFilter[]{
+                new JoinCodeInputFilter(), new InputFilter.LengthFilter(JoinCodeValidator.LENGTH)
+        });
+        input.setSingleLine(true);
+
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(pad, pad / 2, pad, 0);
+        container.addView(input);
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.dialog_join_class_title)
+                .setView(container)
+                .setPositiveButton("Join", (d, w) -> {
+                    String code = input.getText() != null ? input.getText().toString() : "";
+                    enrollInClassByCode(code, false);
+                })
+                .setNegativeButton(R.string.btn_cancel, null)
+                .show();
+    }
+
+    private void enrollInClassByCode(String rawCode, boolean confirmWithDialog) {
+        FirebaseUser user = mAuth.getCurrentUser();
+        if (user == null) return;
+        JoinCodeValidator.Result r = JoinCodeValidator.validate(rawCode);
+        if (!r.ok) {
+            Toast.makeText(this, JoinCodeValidator.messageResId(r.reason), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final String code = r.code;
+        mDatabase.child("classes").orderByChild("roomCode").equalTo(code)
+                .addListenerForSingleValueEvent(new ValueEventListener() {
+                    @Override
+                    public void onDataChange(@NonNull DataSnapshot snapshot) {
+                        if (!snapshot.exists() || !snapshot.hasChildren()) {
+                            Toast.makeText(StudentHomeActivity.this,
+                                    getString(R.string.join_class_not_found, code),
+                                    Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        DataSnapshot classSnap = snapshot.getChildren().iterator().next();
+                        final String classId = classSnap.getKey();
+                        if (TextUtils.isEmpty(classId)) return;
+                        String className = classSnap.child("name").getValue(String.class);
+                        if (TextUtils.isEmpty(className)) className = "Class";
+                        final String finalClassName = className;
+
+                        boolean alreadyInClass = classSnap.child("enrolledStudents").child(user.getUid()).exists();
+                        mDatabase.child("enrollments").child(user.getUid()).child(classId)
+                                .addListenerForSingleValueEvent(new ValueEventListener() {
+                                    @Override
+                                    public void onDataChange(@NonNull DataSnapshot enrollSnap) {
+                                        if (alreadyInClass && enrollSnap.exists()) {
+                                            Toast.makeText(StudentHomeActivity.this,
+                                                    getString(R.string.join_class_already_enrolled, finalClassName),
+                                                    Toast.LENGTH_SHORT).show();
+                                            return;
+                                        }
+                                        if (confirmWithDialog) {
+                                            String teacherName = classSnap.child("teacherName").getValue(String.class);
+                                            String msg = "Join \"" + finalClassName + "\""
+                                                    + (!TextUtils.isEmpty(teacherName) ? " by " + teacherName : "")
+                                                    + "?";
+                                            new AlertDialog.Builder(StudentHomeActivity.this)
+                                                    .setTitle(R.string.dialog_join_class_title)
+                                                    .setMessage(msg)
+                                                    .setPositiveButton("Join", (d, w) -> performSelfEnrollment(user, classId, finalClassName))
+                                                    .setNegativeButton(R.string.btn_cancel, null)
+                                                    .show();
+                                        } else {
+                                            performSelfEnrollment(user, classId, finalClassName);
+                                        }
+                                    }
+
+                                    @Override
+                                    public void onCancelled(@NonNull DatabaseError error) {
+                                        Toast.makeText(StudentHomeActivity.this,
+                                                FirebaseErrorParser.getFriendlyErrorMessage(error.toException(), StudentHomeActivity.this),
+                                                Toast.LENGTH_SHORT).show();
+                                    }
+                                });
+                    }
+
+                    @Override
+                    public void onCancelled(@NonNull DatabaseError error) {
+                        Toast.makeText(StudentHomeActivity.this,
+                                FirebaseErrorParser.getFriendlyErrorMessage(error.toException(), StudentHomeActivity.this),
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
+    }
+
+    private void performSelfEnrollment(FirebaseUser user, String classId, String className) {
+        final String displayName = !TextUtils.isEmpty(user.getDisplayName())
+                ? user.getDisplayName()
+                : (!TextUtils.isEmpty(user.getEmail()) ? user.getEmail() : "Student");
+        mDatabase.child("classes").child(classId).child("enrolledStudents").child(user.getUid())
+                .runTransaction(new Transaction.Handler() {
+                    @NonNull
+                    @Override
+                    public Transaction.Result doTransaction(@NonNull MutableData currentData) {
+                        if (currentData.getValue() != null) {
+                            return Transaction.abort();
+                        }
+                        Map<String, Object> record = new HashMap<>();
+                        record.put("enrolledAt", System.currentTimeMillis());
+                        record.put("source", "invite_link");
+                        record.put("name", displayName);
+                        if (!TextUtils.isEmpty(user.getEmail())) {
+                            record.put("email", user.getEmail());
+                        }
+                        currentData.setValue(record);
+                        return Transaction.success(currentData);
+                    }
+
+                    @Override
+                    public void onComplete(DatabaseError error, boolean committed, DataSnapshot currentData) {
+                        if (error != null) {
+                            Toast.makeText(StudentHomeActivity.this,
+                                    FirebaseErrorParser.getFriendlyErrorMessage(error.toException(), StudentHomeActivity.this),
+                                    Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        mDatabase.child("enrollments").child(user.getUid()).child(classId).setValue(true)
+                                .addOnSuccessListener(unused -> {
+                                    Toast.makeText(StudentHomeActivity.this,
+                                            committed
+                                                    ? getString(R.string.join_class_success, className)
+                                                    : getString(R.string.join_class_already_enrolled, className),
+                                            Toast.LENGTH_SHORT).show();
+                                })
+                                .addOnFailureListener(e -> Toast.makeText(StudentHomeActivity.this,
+                                        FirebaseErrorParser.getFriendlyErrorMessage(e, StudentHomeActivity.this),
+                                        Toast.LENGTH_LONG).show());
+                    }
+                });
+    }
+
+    private void notifyNewEnrollment(String classId) {
+        mDatabase.child("classes").child(classId).child("name")
+                .addListenerForSingleValueEvent(new ValueEventListener() {
+                    @Override
+                    public void onDataChange(@NonNull DataSnapshot snapshot) {
+                        String className = snapshot.getValue(String.class);
+                        if (TextUtils.isEmpty(className)) className = "a new class";
+                        String msg = "You have been enrolled in " + className + ".";
+                        Toast.makeText(StudentHomeActivity.this, msg, Toast.LENGTH_LONG).show();
+                    }
+
+                    @Override
+                    public void onCancelled(@NonNull DatabaseError error) {}
+                });
     }
 
     private long countActiveParticipants(DataSnapshot participants) {

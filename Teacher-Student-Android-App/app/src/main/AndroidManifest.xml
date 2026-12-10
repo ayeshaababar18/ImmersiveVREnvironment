@@ -20,6 +20,8 @@
         android:required="false" />
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-feature
         android:glEsVersion="0x00020000"
         android:required="true" />
@@ -43,10 +45,28 @@
         <!-- ============================================================= -->
         <activity
             android:name=".LoginActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="vrclassroom"
+                    android:host="join" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="immersivevrclassroom.web.app"
+                    android:pathPrefix="/join" />
             </intent-filter>
         </activity>
 
@@ -129,6 +149,16 @@
             android:name=".AvatarCustomizationActivity"
             android:exported="false"
             android:theme="@style/Theme.VRClassroom" />
+
+        <activity
+            android:name=".ClassChatActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <service
+            android:name=".ClassroomNotificationService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
     </application>
 

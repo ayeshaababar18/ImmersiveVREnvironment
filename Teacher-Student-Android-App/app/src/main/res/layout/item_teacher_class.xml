@@ -276,6 +276,41 @@
                     android:maxLines="2"
                     android:ellipsize="none" />
             </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnShareClass"
+                    style="@style/NeonButton.Text"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:text="@string/btn_share_class"
+                    android:textAllCaps="false"
+                    android:textSize="12sp"
+                    android:singleLine="false"
+                    android:maxLines="2"
+                    android:ellipsize="none" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnClassChat"
+                    style="@style/NeonButton.Text"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/btn_class_chat"
+                    android:textAllCaps="false"
+                    android:textSize="12sp"
+                    android:singleLine="false"
+                    android:maxLines="2"
+                    android:ellipsize="none" />
+            </LinearLayout>
         </LinearLayout>
         <!-- UI_ISSUE_06 — Student Roster Accordion -->
         <LinearLayout

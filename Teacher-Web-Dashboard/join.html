@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Join Class | Immersive VR Classroom</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <style>
+        :root {
+            --bg-base: #090d16;
+            --bg-surface: #0f172a;
+            --bg-elevated: #1e293b;
+            --border: rgba(255, 255, 255, 0.10);
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --text-main: #f8fafc;
+            --text-secondary: #94a3b8;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            min-height: 100vh;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: radial-gradient(circle at top, #172554 0%, var(--bg-base) 65%);
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .card {
+            width: 100%;
+            max-width: 440px;
+            background: rgba(15, 23, 42, 0.90);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 28px;
+            box-shadow: 0 24px 48px rgba(0, 0, 0, 0.55);
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+        .brand-badge {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+        h1 { font-size: 20px; font-weight: 700; }
+        .subtitle { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+        .code-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            padding: 8px 14px;
+            border-radius: 10px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 15px;
+            font-weight: 700;
+            color: #93c5fd;
+            margin: 12px 0 18px;
+        }
+        .form-group { margin-bottom: 14px; }
+        .form-group label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+        }
+        .form-control {
+            width: 100%;
+            padding: 11px 14px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: var(--bg-elevated);
+            color: var(--text-main);
+            font-size: 14px;
+            outline: none;
+        }
+        .form-control:focus { border-color: var(--primary); }
+        .btn {
+            width: 100%;
+            padding: 12px 16px;
+            border: none;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease;
+            text-decoration: none;
+            display: inline-block;
+            text-align: center;
+        }
+        .btn-primary { background: var(--primary); color: #fff; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-success { background: var(--success); color: #fff; }
+        .btn-secondary {
+            background: var(--bg-elevated);
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            margin-top: 10px;
+        }
+        .status-box {
+            padding: 14px;
+            border-radius: 12px;
+            font-size: 13px;
+            line-height: 1.5;
+            margin-bottom: 16px;
+            border: 1px solid var(--border);
+            background: rgba(30, 41, 59, 0.65);
+        }
+        .status-box.success { border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.12); color: #a7f3d0; }
+        .status-box.error { border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.12); color: #fecaca; }
+        .status-box.info { border-color: rgba(59, 130, 246, 0.45); background: rgba(59, 130, 246, 0.12); color: #bfdbfe; }
+        .class-summary {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+        .class-summary h2 { font-size: 17px; margin-bottom: 6px; }
+        .class-summary p { font-size: 13px; color: var(--text-secondary); margin-top: 3px; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="brand">
+            <div class="brand-badge">🎓</div>
+            <div>
+                <h1>Join VR Classroom</h1>
+                <div class="subtitle">Student Class Invitation</div>
+            </div>
+        </div>
+
+        <div id="invite-code-pill" class="code-pill hidden">
+            <span>CLASS CODE:</span>
+            <span id="display-code">------</span>
+        </div>
+
+        <div id="status-banner" class="status-box info hidden"></div>
+
+        <!-- Code entry if opened without ?code= -->
+        <div id="code-entry-section" class="hidden">
+            <div class="form-group">
+                <label for="manual-code-input">Enter 6-character Class Code</label>
+                <input id="manual-code-input" class="form-control" maxlength="6" placeholder="e.g. 482910" style="text-transform:uppercase; font-family:'JetBrains Mono', monospace;">
+            </div>
+            <button id="btn-apply-code" class="btn btn-primary" type="button">Continue</button>
+        </div>
+
+        <!-- Login section when student is not signed in -->
+        <div id="login-section" class="hidden">
+            <div class="status-box info">
+                Please sign in with your student account to join this class.
+            </div>
+            <form id="login-form">
+                <div class="form-group">
+                    <label for="login-email">Student Email</label>
+                    <input id="login-email" type="email" class="form-control" required placeholder="student@gmail.com">
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Password</label>
+                    <input id="login-password" type="password" class="form-control" required placeholder="Enter your password">
+                </div>
+                <button id="btn-login" type="submit" class="btn btn-primary">Sign In &amp; Continue</button>
+            </form>
+            <a id="btn-open-app-login" class="btn btn-secondary" href="#">Open in VR Classroom Android App</a>
+        </div>
+
+        <!-- Authenticated join section -->
+        <div id="join-section" class="hidden">
+            <div id="class-summary" class="class-summary hidden">
+                <h2 id="summary-class-name">Class Name</h2>
+                <p id="summary-class-subject"></p>
+                <p id="summary-class-teacher"></p>
+            </div>
+            <button id="btn-confirm-join" class="btn btn-success hidden" type="button">Join Class</button>
+            <a id="btn-open-app-done" class="btn btn-primary hidden" href="#">Open VR Classroom App</a>
+            <button id="btn-sign-out" class="btn btn-secondary" type="button">Sign Out / Switch Account</button>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyD0gjJbKWJpi8UkNispGFHN3jnxZKKshxE",
+            databaseURL: "https://immersivevrclassroom-default-rtdb.firebaseio.com",
+            projectId: "immersivevrclassroom",
+            storageBucket: "immersivevrclassroom.firebasestorage.app"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.database();
+
+        const params = new URLSearchParams(window.location.search);
+        let inviteCode = (params.get('code') || '').trim().toUpperCase();
+
+        const codePill = document.getElementById('invite-code-pill');
+        const displayCode = document.getElementById('display-code');
+        const statusBanner = document.getElementById('status-banner');
+        const codeEntrySection = document.getElementById('code-entry-section');
+        const loginSection = document.getElementById('login-section');
+        const joinSection = document.getElementById('join-section');
+        const classSummary = document.getElementById('class-summary');
+        const btnConfirmJoin = document.getElementById('btn-confirm-join');
+        const btnOpenAppDone = document.getElementById('btn-open-app-done');
+        const btnOpenAppLogin = document.getElementById('btn-open-app-login');
+
+        function setStatus(msg, type) {
+            statusBanner.textContent = msg;
+            statusBanner.className = 'status-box ' + (type || 'info');
+            statusBanner.classList.remove('hidden');
+        }
+
+        function clearStatus() {
+            statusBanner.classList.add('hidden');
+        }
+
+        function updateAppLinks() {
+            const appUrl = 'vrclassroom://join?code=' + encodeURIComponent(inviteCode);
+            btnOpenAppLogin.href = appUrl;
+            btnOpenAppDone.href = appUrl;
+        }
+
+        function refreshCodeUI() {
+            if (inviteCode && /^[A-Z0-9]{6}$/.test(inviteCode)) {
+                displayCode.textContent = inviteCode;
+                codePill.classList.remove('hidden');
+                codeEntrySection.classList.add('hidden');
+                updateAppLinks();
+                return true;
+            }
+            codePill.classList.add('hidden');
+            codeEntrySection.classList.remove('hidden');
+            return false;
+        }
+
+        document.getElementById('btn-apply-code').addEventListener('click', () => {
+            const val = document.getElementById('manual-code-input').value.trim().toUpperCase();
+            if (!/^[A-Z0-9]{6}$/.test(val)) {
+                setStatus('Please enter a valid 6-character class code.', 'error');
+                return;
+            }
+            inviteCode = val;
+            clearStatus();
+            refreshCodeUI();
+            if (auth.currentUser) {
+                loadClassAndProceed(auth.currentUser);
+            } else {
+                loginSection.classList.remove('hidden');
+            }
+        });
+
+        document.getElementById('login-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-password').value;
+            const btn = document.getElementById('btn-login');
+            btn.disabled = true;
+            btn.textContent = 'Signing in...';
+            clearStatus();
+
+            auth.signInWithEmailAndPassword(email, password)
+                .catch(err => {
+                    setStatus(err.message || 'Sign in failed.', 'error');
+                })
+                .finally(() => {
+                    btn.disabled = false;
+                    btn.textContent = 'Sign In & Continue';
+                });
+        });
+
+        document.getElementById('btn-sign-out').addEventListener('click', () => {
+            auth.signOut();
+        });
+
+        auth.onAuthStateChanged((user) => {
+            const hasCode = refreshCodeUI();
+            if (!user) {
+                joinSection.classList.add('hidden');
+                if (hasCode) {
+                    loginSection.classList.remove('hidden');
+                } else {
+                    loginSection.classList.add('hidden');
+                }
+                return;
+            }
+
+            loginSection.classList.add('hidden');
+            if (!hasCode) {
+                joinSection.classList.add('hidden');
+                return;
+            }
+
+            if (!user.emailVerified) {
+                joinSection.classList.remove('hidden');
+                classSummary.classList.add('hidden');
+                btnConfirmJoin.classList.add('hidden');
+                setStatus('Please verify your email address before joining a class.', 'error');
+                return;
+            }
+
+            loadClassAndProceed(user);
+        });
+
+        function loadClassAndProceed(user) {
+            joinSection.classList.remove('hidden');
+            classSummary.classList.add('hidden');
+            btnConfirmJoin.classList.add('hidden');
+            btnOpenAppDone.classList.add('hidden');
+            setStatus('Checking class details...', 'info');
+
+            db.ref('users/' + user.uid).once('value').then(userSnap => {
+                const userVal = userSnap.val() || {};
+                if (userVal.role === 'teacher') {
+                    setStatus('You are signed in as a Teacher. Invitation links are for student enrollment.', 'info');
+                    return null;
+                }
+
+                return db.ref('classes').orderByChild('roomCode').equalTo(inviteCode).once('value').then(snap => {
+                    if (!snap.exists()) {
+                        setStatus('No class found with code ' + inviteCode + '.', 'error');
+                        return;
+                    }
+                    let classId = null;
+                    let classData = null;
+                    snap.forEach(child => {
+                        if (!classId) {
+                            classId = child.key;
+                            classData = child.val() || {};
+                        }
+                    });
+                    if (!classId) return;
+
+                    document.getElementById('summary-class-name').textContent = classData.name || 'Class';
+                    document.getElementById('summary-class-subject').textContent = 'Subject: ' + (classData.subject || 'General');
+                    document.getElementById('summary-class-teacher').textContent = 'Teacher: ' + (classData.teacherName || 'Instructor');
+                    classSummary.classList.remove('hidden');
+
+                    const alreadyInClass = Boolean(classData.enrolledStudents && classData.enrolledStudents[user.uid]);
+                    return db.ref('enrollments/' + user.uid + '/' + classId).once('value').then(enrollSnap => {
+                        if (alreadyInClass && enrollSnap.exists()) {
+                            setStatus('You are already enrolled in "' + (classData.name || 'this class') + '".', 'success');
+                            btnOpenAppDone.classList.remove('hidden');
+                            return;
+                        }
+                        clearStatus();
+                        btnConfirmJoin.classList.remove('hidden');
+                        btnConfirmJoin.onclick = () => enrollStudent(user, userVal, classId, classData);
+                    });
+                });
+            }).catch(err => {
+                setStatus(err.message || 'Could not load class information.', 'error');
+            });
+        }
+
+        function enrollStudent(user, userVal, classId, classData) {
+            btnConfirmJoin.disabled = true;
+            btnConfirmJoin.textContent = 'Joining...';
+            const studentName = userVal.fullName || userVal.displayName || user.displayName || user.email || 'Student';
+            const studentEmail = userVal.email || user.email || '';
+
+            const classPath = 'classes/' + classId + '/enrolledStudents/' + user.uid;
+            const indexPath = 'enrollments/' + user.uid + '/' + classId;
+
+            db.ref(classPath).transaction(current => {
+                if (current !== null) return; // already enrolled
+                return {
+                    enrolledAt: Date.now(),
+                    source: 'invite_link',
+                    name: studentName,
+                    email: studentEmail
+                };
+            }).then(result => {
+                return db.ref(indexPath).set(true).then(() => {
+                    btnConfirmJoin.classList.add('hidden');
+                    btnOpenAppDone.classList.remove('hidden');
+                    if (result.committed) {
+                        setStatus('Successfully enrolled in "' + (classData.name || 'Class') + '"!', 'success');
+                    } else {
+                        setStatus('You are already enrolled in "' + (classData.name || 'Class') + '".', 'success');
+                    }
+                });
+            }).catch(err => {
+                setStatus(err.message || 'Enrollment failed.', 'error');
+            }).finally(() => {
+                btnConfirmJoin.disabled = false;
+                btnConfirmJoin.textContent = 'Join Class';
+            });
+        }
+    </script>
+</body>
+</html>

@@ -11,6 +11,7 @@ import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.widget.Toast;
+import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.InputDevice;
 import android.view.MotionEvent;
@@ -26,14 +27,22 @@ import android.content.pm.PackageManager;
 
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.database.ChildEventListener;
+import com.google.firebase.database.DataSnapshot;
+import com.google.firebase.database.DatabaseError;
 import com.google.firebase.database.DatabaseReference;
 import com.google.firebase.database.FirebaseDatabase;
+import com.google.firebase.database.Query;
 import com.google.firebase.database.ServerValue;
+import com.google.firebase.database.ValueEventListener;
+import org.json.JSONObject;
 import android.os.Handler;
 import android.os.Looper;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 public class StudentSessionActivity extends AppCompatActivity {
 
@@ -60,6 +69,12 @@ public class StudentSessionActivity extends AppCompatActivity {
 
     private com.google.firebase.database.ValueEventListener sessionListener;
     private com.google.firebase.database.ValueEventListener participantListener;
+    private String liveClassId;
+    private String liveStudentName = "Student";
+    private Query liveChatQuery;
+    private ChildEventListener liveChatListener;
+    private final Set<String> liveChatSeenIds = new HashSet<>();
+    private volatile boolean liveChatInitialLoaded = false;
     private final Handler listenerRetryHandler = new Handler(Looper.getMainLooper());
     private final Runnable participantRetryRunnable = new Runnable() {
         @Override
@@ -182,6 +197,7 @@ public class StudentSessionActivity extends AppCompatActivity {
         }
         markStudentLeft();
         detachModerationListeners();
+        detachLiveChatListener();
         super.onDestroy();
         SessionAudioHelper.restoreNormalAudio(this);
     }
@@ -316,6 +332,7 @@ public class StudentSessionActivity extends AppCompatActivity {
         webView.loadUrl("https://appassets.androidplatform.net/assets/vr_classroom.html");
         
         attachModerationListeners();
+        attachLiveChatListener();
     }
 
     private class WebAppInterface {
@@ -398,6 +415,28 @@ public class StudentSessionActivity extends AppCompatActivity {
         @JavascriptInterface
         public void setVrActive(boolean active) {
             isVrActive = active;
+        }
+
+        @JavascriptInterface
+        public void sendLiveClassChat(String text) {
+            if (TextUtils.isEmpty(liveClassId) || mAuth == null) return;
+            FirebaseUser user = mAuth.getCurrentUser();
+            if (user == null) return;
+            String trimmed = text != null ? text.trim() : "";
+            if (trimmed.isEmpty() || trimmed.length() > 1000) return;
+
+            Map<String, Object> msgData = new HashMap<>();
+            msgData.put("senderId", user.getUid());
+            msgData.put("senderName", liveStudentName);
+            msgData.put("senderRole", "student");
+            msgData.put("text", trimmed);
+            msgData.put("timestamp", ServerValue.TIMESTAMP);
+
+            mDatabase.child("classChats").child(liveClassId).push().setValue(msgData)
+                    .addOnFailureListener(e -> runOnUiThread(() ->
+                            Toast.makeText(StudentSessionActivity.this,
+                                    FirebaseErrorParser.getFriendlyErrorMessage(e, StudentSessionActivity.this),
+                                    Toast.LENGTH_SHORT).show()));
         }
 
         @JavascriptInterface
@@ -691,5 +730,119 @@ public class StudentSessionActivity extends AppCompatActivity {
             return true;
         }
         return super.onGenericMotionEvent(event);
+    }
+
+    private void attachLiveChatListener() {
+        if (mAuth == null || mDatabase == null || TextUtils.isEmpty(roomCode)) return;
+        FirebaseUser user = mAuth.getCurrentUser();
+        if (user == null) return;
+
+        if (!TextUtils.isEmpty(user.getDisplayName())) {
+            liveStudentName = user.getDisplayName();
+        } else if (!TextUtils.isEmpty(user.getEmail())) {
+            liveStudentName = user.getEmail();
+        }
+        mDatabase.child("users").child(user.getUid()).child("fullName")
+                .addListenerForSingleValueEvent(new ValueEventListener() {
+                    @Override
+                    public void onDataChange(@androidx.annotation.NonNull DataSnapshot snapshot) {
+                        String n = snapshot.getValue(String.class);
+                        if (!TextUtils.isEmpty(n)) liveStudentName = n;
+                    }
+                    @Override
+                    public void onCancelled(@androidx.annotation.NonNull DatabaseError error) {}
+                });
+
+        mDatabase.child("sessions").child(roomCode).child("classId")
+                .addListenerForSingleValueEvent(new ValueEventListener() {
+                    @Override
+                    public void onDataChange(@androidx.annotation.NonNull DataSnapshot snapshot) {
+                        String cid = snapshot.getValue(String.class);
+                        if (!TextUtils.isEmpty(cid)) {
+                            liveClassId = cid;
+                            startListeningToClassChat(cid);
+                        }
+                    }
+                    @Override
+                    public void onCancelled(@androidx.annotation.NonNull DatabaseError error) {}
+                });
+    }
+
+    private void startListeningToClassChat(String classId) {
+        detachLiveChatListener();
+        liveChatInitialLoaded = false;
+        liveChatSeenIds.clear();
+        liveChatQuery = mDatabase.child("classChats").child(classId).orderByChild("timestamp").limitToLast(100);
+
+        liveChatQuery.addListenerForSingleValueEvent(new ValueEventListener() {
+            @Override
+            public void onDataChange(@androidx.annotation.NonNull DataSnapshot snapshot) {
+                liveChatInitialLoaded = true;
+            }
+            @Override
+            public void onCancelled(@androidx.annotation.NonNull DatabaseError error) {
+                liveChatInitialLoaded = true;
+            }
+        });
+
+        liveChatListener = new ChildEventListener() {
+            @Override
+            public void onChildAdded(@androidx.annotation.NonNull DataSnapshot snapshot, String previousChildName) {
+                String id = snapshot.getKey();
+                if (id == null || liveChatSeenIds.contains(id)) return;
+                liveChatSeenIds.add(id);
+
+                String senderId = snapshot.child("senderId").getValue(String.class);
+                String senderName = snapshot.child("senderName").getValue(String.class);
+                String senderRole = snapshot.child("senderRole").getValue(String.class);
+                String text = snapshot.child("text").getValue(String.class);
+                Long ts = snapshot.child("timestamp").getValue(Long.class);
+                long timestamp = ts != null ? ts : System.currentTimeMillis();
+
+                try {
+                    JSONObject obj = new JSONObject();
+                    obj.put("id", id);
+                    obj.put("senderId", senderId != null ? senderId : "");
+                    obj.put("senderName", senderName != null ? senderName : "User");
+                    obj.put("senderRole", senderRole != null ? senderRole : "student");
+                    obj.put("text", text != null ? text : "");
+                    obj.put("timestamp", timestamp);
+                    FirebaseUser current = mAuth != null ? mAuth.getCurrentUser() : null;
+                    boolean isMine = current != null && current.getUid().equals(senderId);
+                    obj.put("isMine", isMine);
+
+                    final String jsonStr = obj.toString();
+                    runOnUiThread(() -> {
+                        if (webView != null) {
+                            webView.evaluateJavascript("if(window.onLiveChatMessage) window.onLiveChatMessage(" + jsonStr + ");", null);
+                        }
+                        if (liveChatInitialLoaded && !isMine && !TextUtils.isEmpty(text)) {
+                            String displaySender = !TextUtils.isEmpty(senderName) ? senderName : "Classmate";
+                            Toast.makeText(StudentSessionActivity.this,
+                                    "💬 " + displaySender + ": " + text,
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                } catch (Exception ignored) {}
+            }
+
+            @Override
+            public void onChildChanged(@androidx.annotation.NonNull DataSnapshot snapshot, String previousChildName) {}
+            @Override
+            public void onChildRemoved(@androidx.annotation.NonNull DataSnapshot snapshot) {}
+            @Override
+            public void onChildMoved(@androidx.annotation.NonNull DataSnapshot snapshot, String previousChildName) {}
+            @Override
+            public void onCancelled(@androidx.annotation.NonNull DatabaseError error) {}
+        };
+        liveChatQuery.addChildEventListener(liveChatListener);
+    }
+
+    private void detachLiveChatListener() {
+        if (liveChatQuery != null && liveChatListener != null) {
+            liveChatQuery.removeEventListener(liveChatListener);
+        }
+        liveChatQuery = null;
+        liveChatListener = null;
     }
 }

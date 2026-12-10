@@ -13,6 +13,8 @@ package com.vrclassroom.app;
 // =============================================================================
 
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -84,6 +86,33 @@ public class LoginActivity extends AppCompatActivity {
 
         // Set up click listeners
         setupClickListeners();
+
+        captureInviteFromIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        captureInviteFromIntent(intent);
+    }
+
+    private void captureInviteFromIntent(Intent intent) {
+        if (intent == null) return;
+        String code = intent.getStringExtra("inviteCode");
+        if (TextUtils.isEmpty(code) && intent.getData() != null) {
+            Uri data = intent.getData();
+            code = data.getQueryParameter("code");
+        }
+        if (!TextUtils.isEmpty(code)) {
+            JoinCodeValidator.Result r = JoinCodeValidator.validate(code);
+            if (r.ok) {
+                getSharedPreferences("VRClassroomInvitePrefs", MODE_PRIVATE)
+                        .edit()
+                        .putString("pending_invite_code", r.code)
+                        .apply();
+            }
+        }
     }
 
     @Override
@@ -288,6 +317,12 @@ public class LoginActivity extends AppCompatActivity {
                         return;
                     }
 
+                    SharedPreferences invitePrefs = getSharedPreferences("VRClassroomInvitePrefs", MODE_PRIVATE);
+                    String pendingInviteCode = invitePrefs.getString("pending_invite_code", null);
+                    if (!TextUtils.isEmpty(pendingInviteCode)) {
+                        invitePrefs.edit().remove("pending_invite_code").apply();
+                    }
+
                     Intent intent;
                     if ("teacher".equals(role)) {
                         // Route to the Teacher Dashboard
@@ -297,6 +332,9 @@ public class LoginActivity extends AppCompatActivity {
                         // Route to the Student Home (default for "student" role)
                         intent = new Intent(LoginActivity.this,
                                             StudentHomeActivity.class);
+                        if (!TextUtils.isEmpty(pendingInviteCode)) {
+                            intent.putExtra("inviteCode", pendingInviteCode);
+                        }
                     }
 
                     // Clear the back stack so the user can't press Back to
