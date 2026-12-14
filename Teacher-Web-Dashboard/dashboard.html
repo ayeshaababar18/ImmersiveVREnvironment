@@ -449,6 +449,7 @@
         .cards-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            align-items: start;
             gap: 24px;
         }
         .class-card {
@@ -543,16 +544,80 @@
         }
         .class-meta {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
-            gap: 16px;
+            gap: 4px 16px;
             margin-top: 14px;
             font-size: 12px;
             color: var(--text-secondary);
         }
-        .class-meta span {
+        .class-meta > span {
             display: flex;
             align-items: center;
             gap: 6px;
+        }
+        .class-enrollment-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-height: 28px;
+            margin-left: -6px;
+            padding: 4px 8px 4px 6px;
+            border: 0;
+            border-radius: var(--radius-sm);
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            cursor: pointer;
+        }
+        .class-enrollment-toggle:hover,
+        .class-enrollment-toggle[aria-expanded="true"] {
+            background: var(--primary-light);
+            color: var(--text-main);
+        }
+        .class-enrollment-toggle::after {
+            content: '';
+            width: 6px;
+            height: 6px;
+            margin-left: 2px;
+            border: solid currentColor;
+            border-width: 0 1.5px 1.5px 0;
+            transform: translateY(-2px) rotate(45deg);
+        }
+        .class-enrollment-toggle[aria-expanded="true"]::after {
+            transform: translateY(2px) rotate(225deg);
+        }
+        .class-enrollment-toggle:focus-visible,
+        .class-enrollment-panel:focus-visible {
+            outline: 2px solid var(--border-focus);
+            outline-offset: 2px;
+        }
+        .class-enrollment-panel {
+            max-height: 13rem;
+            overflow-y: auto;
+            overflow-wrap: anywhere;
+            margin-top: 8px;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            background: var(--bg-base);
+            color: var(--text-secondary);
+            font-size: 12px;
+            line-height: 1.5;
+        }
+        .class-enrollment-list {
+            list-style: none;
+        }
+        .class-enrollment-list li + li {
+            border-top: 1px solid var(--border);
+            margin-top: 8px;
+            padding-top: 8px;
+        }
+        .class-enrollment-list strong {
+            display: block;
+            color: var(--text-main);
+            font-size: 13px;
+            font-weight: 600;
         }
 
         .class-card-actions {
@@ -2474,6 +2539,7 @@ function rosterRowModel(p) {
                 });
             } else {
                 currentAuthUser = null;
+                document.getElementById('classes-grid').replaceChildren();
                 if (overlay) overlay.style.display = 'flex';
             }
         });
@@ -2774,16 +2840,23 @@ function rosterRowModel(p) {
 
         function loadTeacherClasses() {
             if (!currentAuthUser) return;
+            const teacherUid = currentAuthUser.uid;
             // Re-registering (Refresh button, re-login) must not stack listeners.
             if (classesQueryRef && classesQueryHandler) classesQueryRef.off('value', classesQueryHandler);
-            classesQueryRef = db.ref('classes').orderByChild('teacherId').equalTo(currentAuthUser.uid);
+            classesQueryRef = db.ref('classes').orderByChild('teacherId').equalTo(teacherUid);
             classesQueryRef
                 .on('value', classesQueryHandler = snap => {
+                    if (currentAuthUser?.uid !== teacherUid) return;
                     teacherClasses = {};
                     let totalStudentsCount = 0;
                     let activeCount = 0;
 
                     const grid = document.getElementById('classes-grid');
+                    const expandedRosters = new Set(Array.from(
+                        grid.querySelectorAll('.class-enrollment-toggle[aria-expanded="true"]'),
+                        button => button.getAttribute('aria-controls')
+                    ));
+                    const focusedId = document.activeElement.id;
                     grid.innerHTML = '';
 
                     if (!snap.exists()) {
@@ -2814,6 +2887,8 @@ function rosterRowModel(p) {
                     const hasAnyLiveClass = activeCount > 0 || Boolean(activeLiveRoomCode && activeLiveClassId);
                     classEntries.forEach(({ classId, data, isLive, stuCount }) => {
                         const blockedByLive = !isLive && hasAnyLiveClass;
+                        const rosterId = `class-enrollment-${classId}`;
+                        const rosterIdAttr = escapeHtml(rosterId);
                         const card = document.createElement('div');
                         card.className = 'class-card';
                         card.innerHTML = `
@@ -2831,9 +2906,15 @@ function rosterRowModel(p) {
                                     <span>📋</span>
                                 </div>
                                 <div class="class-meta">
-                                    <span>👥 ${stuCount} Students Enrolled</span>
+                                    <button type="button" class="class-enrollment-toggle" id="${rosterIdAttr}-toggle"
+                                        aria-expanded="false" aria-controls="${rosterIdAttr}">
+                                        <span aria-hidden="true">👥</span>
+                                        ${stuCount} ${stuCount === 1 ? 'Student' : 'Students'} Enrolled
+                                    </button>
                                     <span>📅 ${data.createdAt ? new Date(data.createdAt).toLocaleDateString() : 'Active'}</span>
                                 </div>
+                                <div class="class-enrollment-panel" id="${rosterIdAttr}" role="region"
+                                    aria-labelledby="${rosterIdAttr}-toggle" tabindex="0" hidden></div>
                             </div>
                             <div class="class-card-actions">
                                 ${isLive ? `
@@ -2863,6 +2944,22 @@ function rosterRowModel(p) {
                             </div>
                         `;
                         grid.appendChild(card);
+
+                        const rosterToggle = card.querySelector('.class-enrollment-toggle');
+                        const rosterPanel = card.querySelector('.class-enrollment-panel');
+                        let rosterLoaded = false;
+                        const setRosterExpanded = expanded => {
+                            rosterToggle.setAttribute('aria-expanded', String(expanded));
+                            rosterPanel.hidden = !expanded;
+                            if (expanded && !rosterLoaded) {
+                                renderClassEnrollment(rosterPanel, data.enrolledStudents);
+                                rosterLoaded = true;
+                            }
+                        };
+                        rosterToggle.addEventListener('click', () => setRosterExpanded(rosterPanel.hidden));
+                        if (expandedRosters.has(rosterId)) setRosterExpanded(true);
+                        if (focusedId === rosterToggle.id) rosterToggle.focus({ preventScroll: true });
+                        if (focusedId === rosterPanel.id) rosterPanel.focus({ preventScroll: true });
                     });
 
                     document.getElementById('stat-total-classes').innerText = Object.keys(teacherClasses).length;
@@ -3189,6 +3286,43 @@ function rosterRowModel(p) {
         }
 
         // ── STUDENT ROSTER ──
+        function getEnrolledStudentIdentity(enrollment, profile = {}) {
+            const record = enrollment || {};
+            return {
+                name: profile.fullName || profile.displayName || record.name || 'Enrolled Student',
+                email: profile.email || record.email || ''
+            };
+        }
+
+        function renderClassEnrollment(panel, enrollments) {
+            const students = Object.entries(enrollments || {});
+            if (!students.length) {
+                panel.textContent = 'No students enrolled yet.';
+                return;
+            }
+
+            const list = document.createElement('ul');
+            list.className = 'class-enrollment-list';
+            list.setAttribute('role', 'list');
+            for (const [uid, enrollment] of students) {
+                const item = list.appendChild(document.createElement('li'));
+                const name = item.appendChild(document.createElement('strong'));
+                const email = item.appendChild(document.createElement('span'));
+                const showIdentity = profile => {
+                    const student = getEnrolledStudentIdentity(enrollment, profile);
+                    name.textContent = student.name;
+                    email.textContent = student.email || 'Email unavailable';
+                };
+                showIdentity();
+                db.ref('users/' + uid).once('value').then(snapshot => {
+                    if (panel.isConnected) showIdentity(snapshot.val() || {});
+                }).catch(() => {
+                    // Keep the saved enrollment details if the profile cannot be read.
+                });
+            }
+            panel.appendChild(list);
+        }
+
         function populateRosterClassDropdown() {
             const select = document.getElementById('roster-class-selector');
             const currentVal = select.value;
@@ -3258,10 +3392,9 @@ function rosterRowModel(p) {
                     tbody.innerHTML = '';
                     userSnaps.forEach((userSnap, i) => {
                         const studentUid = uids[i];
-                        const enrolled = students.get(studentUid);
-                        const userData = userSnap.val() || {};
-                        const name = userData.fullName || userData.displayName || enrolled.name || "Enrolled Student";
-                        const email = userData.email || enrolled.email || "N/A";
+                        const { name, email: studentEmail } =
+                            getEnrolledStudentIdentity(students.get(studentUid), userSnap.val() || {});
+                        const email = studentEmail || "N/A";
 
                         // Display-only dedupe: never list the same email twice (nothing is deleted).
                         if (email !== "N/A") {
